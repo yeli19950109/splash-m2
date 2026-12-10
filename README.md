@@ -79,19 +79,21 @@ only lists what would go. Model weights stay in the Hugging Face cache
 (`~/.cache/huggingface/hub`); delete a model's `models--<org>--<name>` folder
 there to free its space.
 
-## Which model for your Mac
+## Models
 
-| Memory | Model | `--model` | Weights |
-|---|---|---|---|
-| 36 GB or more | Qwen4-35B-A3B, MoE, fastest, 1M context, reads images | `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` | 23 GB |
-| 64 GB | Qwen3.8-Flash-Next, MoE | `ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0` | 66 GB |
-| 64 GB | Flint | `unsloth/flint-GGUF:UD-Q4_K_XL` | 25 GB |
-| 36 GB or more | Qwen3.8-27B, dense | `mlx-community/Qwen3.8-27B-4bit` | 15 GB |
-| 36 GB or more | Qwen3.6-35B-A3B, MoE | `mlx-community/Qwen3.6-35B-A3B-4bit` | 20 GB |
-| 36 GB or more | Inkling-2-Mini, MoE, reads images | `unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M` | 17 GB |
-| 36 GB or more | Qwen3.8-27B as GGUF, other quants | `unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M` | 17 GB |
-| 24 GB | a smaller GGUF quant | `unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS` | |
-| 16 GB | Ternary Bonsai 2, a 27B in 7 GB | `prism-ml/Ternary-Bonsai-2-27B-gguf:PQ2_0` | 7 GB |
+| Model | Memory | `--model` | Weights | Notes |
+|---|---|---|---|---|
+| Qwen4-35B-A3B | 36 GB or more | `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` | 23 GB | MoE, fastest, 1M context, reads images |
+| Qwen3.8-Flash-Next | 64 GB | `ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0` | 66 GB | MoE |
+| Flint | 64 GB | `unsloth/flint-GGUF:UD-Q4_K_XL` | 25 GB | |
+| Qwen3.8-27B | 36 GB or more | `mlx-community/Qwen3.8-27B-4bit` | 15 GB | Dense |
+| Qwen3.6-35B-A3B | 36 GB or more | `mlx-community/Qwen3.6-35B-A3B-4bit` | 20 GB | MoE |
+| Inkling-2-Mini | 36 GB or more | `unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M` | 17 GB | MoE, reads images |
+| Qwen3.8-27B | 36 GB or more | `unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M` | 17 GB | Other GGUF quants available |
+| Qwen3.8-27B | 24 GB | `unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS` | | Smaller GGUF quant |
+
+For a 16 GB Mac, Ternary Bonsai 2 packs a 27B model into 7 GB. See the
+memory setting and launch command below.
 
 The old `incoai/...-Splash` packages no longer load since Splash 1.3; serve
 the MLX checkpoint of the same model instead.
