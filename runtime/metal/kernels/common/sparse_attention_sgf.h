@@ -20,21 +20,30 @@ constant constexpr uint kSparseSgfBlocks = 32 / SPLASH_ATTENTION_BLOCK_TOKENS;
 static_assert(SplashSparsePartitionBlocks % kSparseSgfBlocks == 0,
               "a partition unit is whole register steps");
 
-template <typename CacheElement> struct SparseScratch {
+template <typename CacheElement, uint Group> struct SparseScratch {
   using Staged = typename SplashKvFormat<CacheElement>::Staged;
+  static constexpr constant uint kStagedQueryBlocks = is_same<CacheElement, int8_t>::value ? 1u : 0u;
+  static constexpr constant bool StageKeys = is_same<CacheElement, int8_t>::value;
+  static constexpr constant uint kValStride = StageKeys ? 36u : 32u;
+  static constexpr constant uint kKeyStride = 260u;
   uint entries[kSparseSgfBlocks];
   SplashKvPage pages[kSparseSgfBlocks];
   uint places[kSparseSgfBlocks];
-  alignas(16) Staged values[SPLASH_KV_HEAD_DIMENSION * 32];
+  uint query_stage[kStagedQueryBlocks > 0u ? kStagedQueryBlocks * 8 * 32 * Group : 1u];
+  alignas(16) Staged values[SPLASH_KV_HEAD_DIMENSION * kValStride];
+  alignas(16) int8_t keys[StageKeys ? 32u * kKeyStride : 16u];
+  float key_scales[StageKeys ? 32u : 1u];
+  float value_scales[StageKeys ? 32u : 1u];
 };
 
 // Copies the step's values, token-major in the cache, into the stage as
 // [dimension][token]; tokens of a slot past the list's end are zero.
-template <uint KVHeads, typename CacheElement>
-inline void sparse_gather_values(threadgroup SparseScratch<CacheElement> &scratch,
+template <uint KVHeads, typename CacheElement, uint Group>
+inline void sparse_gather_values(threadgroup SparseScratch<CacheElement, Group> &scratch,
                                  const SplashKvAddressing<KVHeads, SPLASH_KV_HEAD_DIMENSION, CacheElement> addressing,
                                  uint thread_index, uint threads) {
   constexpr uint D = SPLASH_KV_HEAD_DIMENSION;
+  constexpr uint kValStride = SparseScratch<CacheElement, Group>::kValStride;
   if constexpr (is_same<CacheElement, SplashKvNvfp4>::value) {
     using Bytes = SplashKvPageBytes<KVHeads, D, CacheElement>;
     constexpr uint Block = SplashKvFormat<CacheElement>::ScaleBlock;
@@ -53,10 +62,10 @@ inline void sparse_gather_values(threadgroup SparseScratch<CacheElement> &scratc
       const uint first = block * Block;
 #pragma unroll
       for (uint i = 0; i < Block / 4; ++i) {
-        scratch.values[(first + 2 * i) * 32 + token] = as_type<bfloat2>(low[i]).x;
-        scratch.values[(first + 2 * i + 1) * 32 + token] = as_type<bfloat2>(low[i]).y;
-        scratch.values[(first + Block / 2 + 2 * i) * 32 + token] = as_type<bfloat2>(high[i]).x;
-        scratch.values[(first + Block / 2 + 2 * i + 1) * 32 + token] = as_type<bfloat2>(high[i]).y;
+        scratch.values[(first + 2 * i) * kValStride + token] = as_type<bfloat2>(low[i]).x;
+        scratch.values[(first + 2 * i + 1) * kValStride + token] = as_type<bfloat2>(low[i]).y;
+        scratch.values[(first + Block / 2 + 2 * i) * kValStride + token] = as_type<bfloat2>(high[i]).x;
+        scratch.values[(first + Block / 2 + 2 * i + 1) * kValStride + token] = as_type<bfloat2>(high[i]).y;
       }
     }
   } else {
@@ -75,7 +84,57 @@ inline void sparse_gather_values(threadgroup SparseScratch<CacheElement> &scratc
       thread const CacheElement *element = reinterpret_cast<thread const CacheElement *>(&data);
 #pragma unroll
       for (uint e = 0; e < PerChunk; ++e)
-        scratch.values[(first + e) * 32 + token] = element[e];
+        scratch.values[(first + e) * kValStride + token] = element[e];
+    }
+  }
+}
+
+// Cooperatively stages both transposed values and token-major INT8 keys/scales
+// into threadgroup memory once per 32-token step so the G simdgroups avoid
+// duplicate device reads of keys and page table lookups.
+template <uint KVHeads, typename CacheElement, uint Group>
+inline void sparse_gather_kv(threadgroup SparseScratch<CacheElement, Group> &scratch,
+                             const SplashKvAddressing<KVHeads, SPLASH_KV_HEAD_DIMENSION, CacheElement> addressing,
+                             uint thread_index, uint threads) {
+  constexpr uint D = SPLASH_KV_HEAD_DIMENSION;
+  constexpr uint PerChunk = 16 / sizeof(CacheElement);
+  constexpr uint RowChunks = D / PerChunk;
+  constexpr bool StageKeys = SparseScratch<CacheElement, Group>::StageKeys;
+  constexpr uint kValStride = SparseScratch<CacheElement, Group>::kValStride;
+  constexpr uint kKeyStride = SparseScratch<CacheElement, Group>::kKeyStride;
+  for (uint chunk = thread_index; chunk < 32 * RowChunks; chunk += threads) {
+    const uint token = chunk / RowChunks, first = chunk % RowChunks * PerChunk;
+    const uint slot = token / SPLASH_ATTENTION_BLOCK_TOKENS;
+    uint4 v_data = 0;
+    uint4 k_data = 0;
+    if (scratch.entries[slot] != SplashSparseNoEntry) {
+      const SplashKvPageTensors<CacheElement> tensors = addressing.page(scratch.pages[slot]);
+      const uint page_token =
+          scratch.places[slot] * SPLASH_ATTENTION_BLOCK_TOKENS + token % SPLASH_ATTENTION_BLOCK_TOKENS;
+      v_data = *reinterpret_cast<device const uint4 *>(tensors.values + ulong(page_token) * D + first);
+      if constexpr (StageKeys) {
+        k_data = *reinterpret_cast<device const uint4 *>(tensors.keys + ulong(page_token) * D + first);
+        if (first == 0) {
+          scratch.key_scales[token] = tensors.key_scales[page_token];
+          scratch.value_scales[token] = tensors.value_scales[page_token];
+        }
+      }
+    } else if constexpr (StageKeys) {
+      if (first == 0) {
+        scratch.key_scales[token] = 1.0f;
+        scratch.value_scales[token] = 1.0f;
+      }
+    }
+    thread const CacheElement *element = reinterpret_cast<thread const CacheElement *>(&v_data);
+#pragma unroll
+    for (uint e = 0; e < PerChunk; ++e)
+      scratch.values[(first + e) * kValStride + token] = element[e];
+    if constexpr (StageKeys) {
+      threadgroup uint *k_dst = reinterpret_cast<threadgroup uint *>(scratch.keys + token * kKeyStride + first);
+      k_dst[0] = k_data.x;
+      k_dst[1] = k_data.y;
+      k_dst[2] = k_data.z;
+      k_dst[3] = k_data.w;
     }
   }
 }
@@ -91,7 +150,7 @@ __attribute__((always_inline)) inline void sparse_tile(
     device const bfloat *tile_queries, device const SplashKvPage *page_table, SplashKvLayer kv, uint kv_head,
     uint first_position, uint active_rows, device const uint *list, uint count, device const uint *locations,
     device const SplashKvPage *location_pages, uint splits, uint split, device float *partials,
-    device float *statistics, ulong slot, threadgroup SparseScratch<CacheElement> &scratch,
+    device float *statistics, ulong slot, threadgroup SparseScratch<CacheElement, QueryHeadsPerKVHead> &scratch,
     SplashAttentionTree tree, device const uint *attended, uint sg, uint lane) {
   using Format = SplashKvFormat<CacheElement>;
   using Stored = typename Format::Stored;
@@ -99,8 +158,8 @@ __attribute__((always_inline)) inline void sparse_tile(
   constexpr bool Quantized = Format::TokenScales;
   constexpr bool Packed = is_same<CacheElement, SplashKvNvfp4>::value;
   constexpr uint G = QueryHeadsPerKVHead;
+  constexpr uint Threads = 32 * G;
   constexpr uint M = 8 * G;
-  constexpr uint N = 32;
   constexpr uint D = SPLASH_KV_HEAD_DIMENSION;
   constexpr uint BlockTokens = SPLASH_ATTENTION_BLOCK_TOKENS;
   constexpr uint PageBlocks = SplashKvPageTokens / BlockTokens;
@@ -131,16 +190,26 @@ __attribute__((always_inline)) inline void sparse_tile(
     ancestors = uint2(tree.rows[tile_row.x].ancestors & (attended ? attended[tile_row.x] : ~0u),
                       tree.rows[tile_row.y].ancestors & (attended ? attended[tile_row.y] : ~0u));
 
-  uint queries[4][8];
+  constexpr uint kStagedQueryBlocks = SparseScratch<CacheElement, G>::kStagedQueryBlocks;
+  static_assert(kStagedQueryBlocks <= 3u, "at least one query block stays in registers");
+  static_assert(sizeof(SparseScratch<CacheElement, G>) <= 32768u, "SparseScratch exceeds 32 KiB");
+  uint queries[4 - kStagedQueryBlocks][8];
   {
     device const ushort *q0 = reinterpret_cast<device const ushort *>(tile_queries) + row * D;
     device const ushort *q1 = q0 + D;
 #pragma unroll
-    for (uint b = 0; b < 4; ++b)
+    for (uint b = 0; b < kStagedQueryBlocks; ++b)
 #pragma unroll
       for (uint t = 0; t < 8; ++t) {
         const uint d = 64 * b + block_dimension(fm, t);
-        queries[b][t] = uint(q0[d]) | (uint(q1[d]) << 16);
+        scratch.query_stage[(b * 8 + t) * Threads + thread_index] = uint(q0[d]) | (uint(q1[d]) << 16);
+      }
+#pragma unroll
+    for (uint b = kStagedQueryBlocks; b < 4; ++b)
+#pragma unroll
+      for (uint t = 0; t < 8; ++t) {
+        const uint d = 64 * b + block_dimension(fm, t);
+        queries[b - kStagedQueryBlocks][t] = uint(q0[d]) | (uint(q1[d]) << 16);
       }
   }
   float2 output[32];
@@ -173,13 +242,21 @@ __attribute__((always_inline)) inline void sparse_tile(
       }
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    sparse_gather_values<KVHeads, CacheElement>(scratch, addressing, thread_index, 32 * G);
+    constexpr bool StageKeys = SparseScratch<CacheElement, G>::StageKeys;
+    constexpr uint kValStride = SparseScratch<CacheElement, G>::kValStride;
+    constexpr uint kKeyStride = SparseScratch<CacheElement, G>::kKeyStride;
+    if constexpr (StageKeys) {
+      sparse_gather_kv<KVHeads, CacheElement, G>(scratch, addressing, thread_index, Threads);
+      threadgroup_barrier(mem_flags::mem_threadgroup);
+    } else {
+      sparse_gather_values<KVHeads, CacheElement, G>(scratch, addressing, thread_index, Threads);
+    }
 
     // This lane's four score tokens page_token(fm, s): which rows attend
-    // each, its key rows, and for INT8 its scales.
+    // each, and for INT8 its staged scales (or device keys/scales when unstaged).
     bool2 allowed[4];
-    device const Stored *key_rows[4];
-    device const uchar *key_block_scales[4] = {};
+    device const Stored *key_rows[StageKeys ? 1 : 4];
+    device const uchar *key_block_scales[Packed ? 4 : 1] = {};
     float key_scale[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     float value_scale[4] = {1.0f, 1.0f, 1.0f, 1.0f};
 #pragma unroll
@@ -192,15 +269,22 @@ __attribute__((always_inline)) inline void sparse_tile(
                              (position < anchor.x || ((ancestors.x >> min(position - anchor.x, 31u)) & 1u)),
                          valid && ((entry >> tile_row.y) & 1u) && position < causal_end.y &&
                              (position < anchor.y || ((ancestors.y >> min(position - anchor.y, 31u)) & 1u)));
-      key_rows[s] = nullptr;
-      if (valid) {
-        const SplashKvPageTensors<CacheElement> tensors = addressing.page(scratch.pages[slot_index]);
-        const uint page_token_index = scratch.places[slot_index] * BlockTokens + token % BlockTokens;
-        key_rows[s] = tensors.keys + ulong(page_token_index) * (Bytes::TokenData / sizeof(Stored));
-        if constexpr (Packed) key_block_scales[s] = tensors.key_scales + ulong(page_token_index) * Bytes::TokenScale;
+      if constexpr (StageKeys) {
         if constexpr (Quantized) {
-          key_scale[s] = tensors.key_scales[page_token_index];
-          value_scale[s] = tensors.value_scales[page_token_index];
+          key_scale[s] = scratch.key_scales[token];
+          value_scale[s] = scratch.value_scales[token];
+        }
+      } else {
+        key_rows[s] = nullptr;
+        if (valid) {
+          const SplashKvPageTensors<CacheElement> tensors = addressing.page(scratch.pages[slot_index]);
+          const uint page_token_index = scratch.places[slot_index] * BlockTokens + token % BlockTokens;
+          key_rows[s] = tensors.keys + ulong(page_token_index) * (Bytes::TokenData / sizeof(Stored));
+          if constexpr (Packed) key_block_scales[s] = tensors.key_scales + ulong(page_token_index) * Bytes::TokenScale;
+          if constexpr (Quantized) {
+            key_scale[s] = tensors.key_scales[page_token_index];
+            value_scale[s] = tensors.value_scales[page_token_index];
+          }
         }
       }
     }
@@ -209,13 +293,23 @@ __attribute__((always_inline)) inline void sparse_tile(
 #pragma unroll
     for (uint s = 0; s < 4; ++s)
       scores[s] = float2(0.0f);
+    const auto qk_block = [&](uint b, auto get_q) {
+      float2 qf[8];
 #pragma unroll
-    for (uint b = 0; b < 4; ++b)
+      for (uint t = 0; t < 8; ++t)
+        qf[t] = bfloat_pair(get_q(t));
 #pragma unroll
       for (uint s = 0; s < 4; ++s) {
         KeyRun<Staged> run{};
         const uint first = 64 * b + 8 * fn;
-        if (key_rows[s]) {
+        if constexpr (StageKeys) {
+          const uint token = page_token(fm, s);
+          if (scratch.entries[token / BlockTokens] != SplashSparseNoEntry) {
+            threadgroup const uint *kp =
+                reinterpret_cast<threadgroup const uint *>(scratch.keys + token * kKeyStride + first);
+            run.words = uint4(kp[0], kp[1], kp[2], kp[3]);
+          }
+        } else if (key_rows[s]) {
           if constexpr (Packed) {
             const uint block = first / Format::ScaleBlock;
             splash_nvfp4_expand(reinterpret_cast<device const uint2 *>(key_rows[s])[block],
@@ -226,8 +320,15 @@ __attribute__((always_inline)) inline void sparse_tile(
         }
 #pragma unroll
         for (uint t = 0; t < 8; ++t)
-          mma(scores[s], run.step(t), bfloat_pair(queries[b][t]));
+          mma(scores[s], run.step(t), qf[t]);
       }
+    };
+#pragma unroll
+    for (uint b = 0; b < kStagedQueryBlocks; ++b)
+      qk_block(b, [&](uint t) { return scratch.query_stage[(b * 8 + t) * Threads + thread_index]; });
+#pragma unroll
+    for (uint b = kStagedQueryBlocks; b < 4; ++b)
+      qk_block(b, [&](uint t) { return queries[b - kStagedQueryBlocks][t]; });
 
     float2 local_max(-INFINITY);
 #pragma unroll
@@ -269,12 +370,13 @@ __attribute__((always_inline)) inline void sparse_tile(
       weights[s] = float2(allowed[s].x ? float(bfloat(probability[s].x * value_scale[s])) : 0.0f,
                           allowed[s].y ? float(bfloat(probability[s].y * value_scale[s])) : 0.0f);
 
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    threadgroup const Staged *value_row = scratch.values + fm * N + 4 * fn;
+    if constexpr (!StageKeys)
+      threadgroup_barrier(mem_flags::mem_threadgroup);
+    threadgroup const Staged *value_row = scratch.values + fm * kValStride + 4 * fn;
 #pragma unroll
     for (uint d = 0; d < 32; ++d) {
       ValueRun<Staged> run;
-      run.load(value_row + d * 8 * N);
+      run.load(value_row + d * 8 * kValStride);
       mma(output[d], run.step(0), weights[0]);
       mma(output[d], run.step(1), weights[1]);
       mma(output[d], run.step(2), weights[2]);

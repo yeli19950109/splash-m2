@@ -113,7 +113,8 @@ template <> struct ValueRun<int8_t> {
     words = *reinterpret_cast<device const uint2 *>(values);
   }
   void load(threadgroup const int8_t *values) {
-    words = *reinterpret_cast<threadgroup const uint2 *>(values);
+    threadgroup const uint *p = reinterpret_cast<threadgroup const uint *>(values);
+    words = uint2(p[0], p[1]);
   }
   half2 step(uint s) const {
     return int8_pair((s < 2 ? words.x : words.y) >> (8 * (s & 1)));

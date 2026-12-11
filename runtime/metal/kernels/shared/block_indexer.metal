@@ -370,12 +370,17 @@ struct IndexerScoreTile {
 
 // The tile's query heads: `rows` rows from `queries` (the first's heads),
 // zero past them.
+template <bool Swizzle>
 inline void indexer_load_queries(threadgroup IndexerScoreTile &tile, device const bfloat *queries, uint rows,
                                  uint tid) {
   device const uint4 *source = reinterpret_cast<device const uint4 *>(queries);
-  for (uint chunk = tid; chunk < kScoreRows * kHeads * kScoreChunks; chunk += kScoreThreads)
-    reinterpret_cast<threadgroup uint4 *>(tile.q)[chunk] =
-        chunk / (kHeads * kScoreChunks) < rows ? source[chunk] : uint4(0);
+  threadgroup uint4 *dest = reinterpret_cast<threadgroup uint4 *>(tile.q);
+  for (uint chunk = tid; chunk < kScoreRows * kHeads * kScoreChunks; chunk += kScoreThreads) {
+    const uint row = chunk / kScoreChunks;
+    const uint c = chunk % kScoreChunks;
+    const uint dst = Swizzle ? (row * kScoreChunks + (c ^ (row & 7))) : chunk;
+    dest[dst] = chunk / (kHeads * kScoreChunks) < rows ? source[chunk] : uint4(0);
+  }
 }
 
 // A bfloat in threadgroup memory widened to exact fp32.
@@ -395,23 +400,32 @@ inline void indexer_tile_products_sgf(threadgroup IndexerScoreTile &tile, uint s
                 "eight simdgroups of two 8x8 output tiles each");
   threadgroup_barrier(mem_flags::mem_threadgroup);
   // C[m][n] = sum_d Q[m][d] K[n][d]: A = Q[m0 + fm][d0 + fn, + 1] and B =
-  // K^T[d0 + fm][n0 + fn, + 1].
+  // K^T[d0 + fm][n0 + fn, + 1], reading XOR-swizzled 16-byte chunks.
   const sgmatrix::Lane l = sgmatrix::lane_map(lane);
   const uint m0 = 8 * (sg / 2), n0 = 16 * (sg % 2);
-  threadgroup const bfloat *a = tile.q + (m0 + l.fm) * D + l.fn;
-  threadgroup const bfloat *b0 = tile.k + (n0 + l.fn) * D + l.fm;
-  threadgroup const bfloat *b1 = b0 + 8 * D;
+  const uint rq = m0 + l.fm, rk0 = n0 + l.fn, rk1 = rk0 + 1;
+  const uint q_swiz = rq & 7, k0_swiz = rk0 & 7, k1_swiz = rk1 & 7;
+  threadgroup const uint4 *q4 = reinterpret_cast<threadgroup const uint4 *>(tile.q) + rq * kScoreChunks;
+  threadgroup const uint4 *k0_4 = reinterpret_cast<threadgroup const uint4 *>(tile.k) + rk0 * kScoreChunks;
+  threadgroup const uint4 *k1_4 = reinterpret_cast<threadgroup const uint4 *>(tile.k) + rk1 * kScoreChunks;
+  threadgroup const uint4 *k2_4 = k0_4 + 8 * kScoreChunks;
+  threadgroup const uint4 *k3_4 = k1_4 + 8 * kScoreChunks;
   float2 c0(0.0f), c1(0.0f);
-  for (uint d0 = 0; d0 < D; d0 += 8) {
-    const float2 a_pair(indexer_widen(a + d0), indexer_widen(a + d0 + 1));
-    sgmatrix::mma_acc<float>(c0, a_pair, float2(indexer_widen(b0 + d0), indexer_widen(b0 + D + d0)));
-    sgmatrix::mma_acc<float>(c1, a_pair, float2(indexer_widen(b1 + d0), indexer_widen(b1 + D + d0)));
+  for (uint c = 0; c < kScoreChunks; ++c) {
+    const uint ap = reinterpret_cast<threadgroup const uint *>(q4 + (c ^ q_swiz))[l.fn >> 1];
+    const float2 a_pair(as_type<float>(ap << 16), as_type<float>(ap & 0xFFFF0000u));
+    const float b00 = indexer_widen(reinterpret_cast<threadgroup const bfloat *>(k0_4 + (c ^ k0_swiz)) + l.fm);
+    const float b01 = indexer_widen(reinterpret_cast<threadgroup const bfloat *>(k1_4 + (c ^ k1_swiz)) + l.fm);
+    const float b10 = indexer_widen(reinterpret_cast<threadgroup const bfloat *>(k2_4 + (c ^ k0_swiz)) + l.fm);
+    const float b11 = indexer_widen(reinterpret_cast<threadgroup const bfloat *>(k3_4 + (c ^ k1_swiz)) + l.fm);
+    sgmatrix::mma_acc<float>(c0, a_pair, float2(b00, b01));
+    sgmatrix::mma_acc<float>(c1, a_pair, float2(b10, b11));
   }
   // `products` aliases `k` (IndexerScoreTile, #992): every simdgroup reads
   // its keys before any writes its products, as indexer_tile_products
   // stores its dots only after a barrier.
   threadgroup_barrier(mem_flags::mem_threadgroup);
-  threadgroup float *row = tile.products + (m0 + l.fm) * N + n0 + l.fn;
+  threadgroup float *row = tile.products + rq * N + n0 + l.fn;
   row[0] = c0.x;
   row[1] = c0.y;
   row[8] = c1.x;
@@ -448,14 +462,18 @@ inline float indexer_tile_score(threadgroup const IndexerScoreTile &tile, uint r
 }
 
 // Key `key` of the tile, blocks of the index from block0: zero past `blocks`.
+template <bool Swizzle>
 inline void indexer_load_index(threadgroup IndexerScoreTile &tile, device const SplashKvPage *index_table,
                                uint offset, uint block0, uint blocks, uint tid) {
+  threadgroup uint4 *dest = reinterpret_cast<threadgroup uint4 *>(tile.k);
   for (uint chunk = tid; chunk < kScoreBlocks * kScoreChunks; chunk += kScoreThreads) {
-    const uint block = block0 + chunk / kScoreChunks;
+    const uint row = chunk / kScoreChunks;
+    const uint c = chunk % kScoreChunks;
+    const uint block = block0 + row;
     uint4 data = 0;
     if (block < blocks)
-      data = reinterpret_cast<device const uint4 *>(indexer_block_key(index_table, offset, block))[chunk % kScoreChunks];
-    reinterpret_cast<threadgroup uint4 *>(tile.k)[chunk] = data;
+      data = reinterpret_cast<device const uint4 *>(indexer_block_key(index_table, offset, block))[c];
+    dest[Swizzle ? (row * kScoreChunks + (c ^ (row & 7))) : chunk] = data;
   }
 }
 
@@ -474,8 +492,8 @@ inline void indexer_score(device const bfloat *queries, device const SplashKvPag
   // grow with the row.
   const uint complete = (p.first_position + p.row_offset + last) / kBlock;
   if (block0 >= complete || complete <= p.top_blocks) return;
-  indexer_load_queries(tile, queries + (ulong(p.row_offset) + row0) * kHeads * kDimension, last - row0, tid);
-  indexer_load_index(tile, index_table, p.index_offset, block0, complete, tid);
+  indexer_load_queries<Register>(tile, queries + (ulong(p.row_offset) + row0) * kHeads * kDimension, last - row0, tid);
+  indexer_load_index<Register>(tile, index_table, p.index_offset, block0, complete, tid);
   if constexpr (Register)
     indexer_tile_products_sgf(tile, sg, lane);
   else
@@ -538,19 +556,20 @@ inline void indexer_score_tree(
   const bool own = group.x + 1 == groups.x;
   if ((anchor + row0 + rows) / kBlock <= p.top_blocks || (!own && block0 >= history)) return;
   const uint first = lane.first + row0;
-  indexer_load_queries(tile, queries + ulong(first) * kHeads * kDimension, rows, tid);
+  indexer_load_queries<Register>(tile, queries + ulong(first) * kHeads * kDimension, rows, tid);
   if (own) {
+    threadgroup uint4 *k_dest = reinterpret_cast<threadgroup uint4 *>(tile.k);
     for (uint chunk = tid; chunk < kScoreBlocks * kScoreChunks; chunk += kScoreThreads) {
       const uint row = chunk / kScoreChunks;
+      const uint c = chunk % kScoreChunks;
       uint4 data = 0;
       if (row < lane.rows && (anchor + tree[lane.first + row].depth) % kBlock == kBlock - 1)
-        data = reinterpret_cast<device const uint4 *>(block_keys +
-                                                      (ulong(lane.first) + row) * kDimension)[chunk % kScoreChunks];
-      reinterpret_cast<threadgroup uint4 *>(tile.k)[chunk] = data;
+        data = reinterpret_cast<device const uint4 *>(block_keys + (ulong(lane.first) + row) * kDimension)[c];
+      k_dest[Register ? (row * kScoreChunks + (c ^ (row & 7))) : chunk] = data;
     }
   } else {
-    indexer_load_index(tile, SPLASH_LANE_BINDING(batch, index_table0, index_table1, index_table2, index_table3, index_table4, index_table5, index_table6, index_table7),
-                       p.index_offset, block0, history, tid);
+    indexer_load_index<Register>(tile, SPLASH_LANE_BINDING(batch, index_table0, index_table1, index_table2, index_table3, index_table4, index_table5, index_table6, index_table7),
+                                 p.index_offset, block0, history, tid);
   }
   if constexpr (Register)
     indexer_tile_products_sgf(tile, sg, lane_index);
@@ -736,6 +755,18 @@ inline void indexer_select_row(device const float *s, uint complete, uint words,
         if ((v & prefix_mask) == prefix)
           atomic_fetch_add_explicit(&x.histogram[(v >> shift) & (bins - 1)], 1u, memory_order_relaxed);
       }
+    } else if (high == 30) {
+      uint local_bin0 = 0;
+      for (uint b = tid; b < complete; b += Threads) {
+        const uint bin = (as_type<uint>(s[b]) >> shift) & (bins - 1);
+        if (bin == 0u)
+          ++local_bin0;
+        else
+          atomic_fetch_add_explicit(&x.histogram[bin], 1u, memory_order_relaxed);
+      }
+      const uint sg_bin0 = simd_sum(local_bin0);
+      if (lane == 0 && sg_bin0)
+        atomic_fetch_add_explicit(&x.histogram[0], sg_bin0, memory_order_relaxed);
     } else {
       for (uint b = tid; b < complete; b += Threads) {
         const uint v = as_type<uint>(s[b]);
