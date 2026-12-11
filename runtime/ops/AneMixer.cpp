@@ -113,13 +113,15 @@ void addDequantDispatch(metal::CommandGraph &graph, const QuantizedSegment &seg,
 
 bool AneMixer::configuredEnabled() noexcept {
   const char *env = std::getenv("SPLASH_ANE_MIXER");
-  if (!env || !*env) return false;
+  // Enabled by default on m2max when the model and memory plan allow it; set SPLASH_ANE_MIXER=0 or --disable-ane to opt out.
+  if (!env || !*env) return true;
   return std::string_view(env) != "0" && std::string_view(env) != "off" && std::string_view(env) != "false";
 }
 
 bool AneMixer::configuredSplit() noexcept {
   const char *env = std::getenv("SPLASH_ANE_MIXER_SPLIT");
-  if (!env || !*env) return true;
+  // Default to gates-only (664 MiB, zero GPU spin-wait on 38-core M2 Max); set SPLASH_ANE_MIXER_SPLIT=1 for V/Q + gates.
+  if (!env || !*env) return false;
   return std::string_view(env) != "0" && std::string_view(env) != "off" && std::string_view(env) != "false";
 }
 
