@@ -5,7 +5,7 @@
 **先用 `--census on --experts on` 拿到融合命令内的真实耗时占比与专家行数直方图，再按工作负载分轨推进，而非按单一线性顺序盲排。** 在 `m2max` 前期底座（`1.8.0-m1`、MoE `narrow()` 8 行直读、列分块优化及默认 gates-only ANE Mixer）之上，**第 0–4 项现已完成实测筛选与合入（`67d58c5a`）**，完整端到端与内核对比见 [真实模型基准测试报告](./m2-max-benchmark-results.md)：
 
 - **长上下文与预填充轨**：已完成 **Sparse Attention INT8 KV + Query 暂存**（Item 1，该内核解码 `-18.5%` ~ `-19.9%`、4K 预填充 `-11.4%`）、**Block Indexer XOR Swizzle + 零分 SIMD 归约**（Item 2，16K `score_tree` `-19.5%`）与 **MMA Prefill 128 线程 Split-K Staging**（Item 3，保留 `SplitStage = true`，经硬件归因剔除两项 38 核负收益改动）；后续面向超长上下文（`>= 64K`）推进 **QSA 历史分段 Top-K**（Item 7）及 **GDN Prefill v8 对照实测**（Item 8）。
-- **DFlash2 正常服务轨**：已将 Apple7/8 MMA `narrow()` 原地直读放宽至 **`16` 行**（Item 4，16-row 单步耗时下降 `-7.4%` ~ `-8.5%`，单 lane 验证阶段 `moe_gather_rows` 清零）。融合普查确认 `moe_expert_gguf_mma_m8` 现占 DFlash2 单步 **38%–41%**（每层约 `7–11` 个专家落在 `2–4` 条路由），**3–4 行独立寄存器列路径**（Item 6）成为当前剩余解码候选中天花板最高的一项；CPU 侧可并行启动 **查找续写集中度观测**（Item 5）与低风险微优化（Item 9）。
+- **DFlash2 正常服务轨**：已将 Apple7/8 MMA `narrow()` 原地直读放宽至 **`16` 行**（Item 4，16-row 单步耗时下降 `-7.4%` ~ `-8.5%`，单 lane 验证阶段 `moe_gather_rows` 清零）。已对 **3–4 行独立寄存器列路径**（Item 6）完成三种寄存器架构实现与微基准实测：受 Apple8 单间接调度 PSO 静态寄存器高水位悬崖与 `8×8×8` 硬件 `simdgroup_matrix` MMA 指令吞吐优势双重制约，3–4 行标量列路径在 8–16 行 `pooled` 验证下慢于 8-row MMA 约 `10.5%`，已通过全 96 组格式逐位测试并归档至独立分支 `exp/m2max-moe-column-3-4-rows`（`85e21579`），保持 `m2max` 主分支干净；后续 CPU 侧可推进 **查找续写集中度观测**（Item 5）与低风险微优化（Item 9）。
 - **纯单 token 解码轨**：在离线评测场景下可按需评估 **`rows == 1` 无分组静态网格快路径**（Item 10）。
 
 本文基于源码对比与 38 核 M2 Max 硬件实测持续演进；所有新增内核与校准参数严格门控在 Apple7/8，保持 Apple9+ 执行计划零变更。
@@ -44,7 +44,7 @@ Splash 相对链接以当前 `m2max` (`67d58c5a`) 为准。三个外部参考仓
 | **3** | ✅ 部分采用 (`67d58c5a`) | 长上下文 / Prefill | MMA Prefill 128 线程 Split-K Staging | PR #144 | **保留 `SplitStage=true`**（`split_bf16/bf16` 比值改善）；剔除两项退化子改动 | `kStride=kStep+4`（2-way bank conflict）与窄 N 分档（38 核尾波）实测退化已回退 |
 | **4** | ✅ 已完成 (`67d58c5a`) | DFlash2 服务 | 放宽 Apple7/8 MMA `narrow()` 至 `16` 行 | Splash `narrow()` + PR #144 | **16-row 单步 `-7.4%` ~ `-8.5%`**（中位 `38.92 ms`），单 lane 解码 `moe_gather_rows` 清零 | 多 lane `17–32` 行免 gather 收益面窄，留作多并发可选扩展 |
 | **5** | ⏳ 待推进 | DFlash2 服务 | 查找候选续写集中度信号（CPU 观测先行） | llama.cpp | 抑制发散前缀的无效复制链，把验证预算留给 DFlash2 | 纯 CPU、可并行实施；用有效 tok/s 而非接受率判优 |
-| **6** | ⏳ 待推进（高价值） | DFlash2 服务 | 3–4 行专家独立寄存器列路径 | Strata、llama.cpp | `mma_m8` 占 DFlash2 步 **38%–41%**，每层 `7–11` 个专家落在 `2–4` 路由 | Apple8 寄存器悬崖风险；必须编写与 1–2 行完全隔离的独立模板 |
+| **6** | ❌ 实测归档 (`85e21579`) | DFlash2 服务 | 3–4 行专家独立寄存器列路径 | Strata、llama.cpp | 三种寄存器设计均通过验证但 8–16 行 `pooled` 慢于 8-row MMA **+10.5%** | Apple8 同 PSO 静态寄存器悬崖 + `8×8×8` 矩阵单元快于 96–128 条标量 FMA；已归档 `exp/m2max-moe-column-3-4-rows` |
 | **7** | ⏳ 待推进（>=64K 优先） | 长上下文 / Prefill | QSA 历史分段 Top-K | MLX-LM | 16K 下 Indexer 仅占预填充 `0.76%`；主要面向 `>=64K–1M` 压进 48 MB SLC | 归并内核须足够轻，避免在 `<=16K` 引入额外开销 |
 | **8** | ⏳ 待推进 | 长上下文 / Prefill | GDN Prefill v8（2 行/线程）对比 `1.8.0-m1` BF16 暂存 | PR #144 | `gdn_scan` 占 4K/16K 预填充 `5.3%–5.9%`（16K `782 ms`），`prepare` 占 `0.5%` | 须与 `1.8.0-m1` BF16 暂存做 ABBA 对照；量级跃迁需 chunkwise MMA |
 | **9** | ⏳ 待推进 | 低风险微优化 | `ple.key/value` 复用 `PreparedInput`、`draft` vec4、`dispatch_apply`、`hyper_mix_vec4`、`gguf_float` `_r8`、MLX `DirectSpanChain` | PR #144 | 单项占比多在 `<0.5%`（`0.05–0.3 ms`/步），可按需独立切片合入 | 逐项独立验证，确保不改变 Apple9+ 行为 |
@@ -136,13 +136,22 @@ Apple7/8 的 MMA `RoutedInputPair`（[moe_gguf_mma.metal](../runtime/metal/kerne
 
 ---
 
-## 6. 3–4 行专家有效行数的独立寄存器路径（Strata / llama.cpp，⏳ 待推进 · 当前最高解码天花板）
+## 6. 3–4 行专家有效行数的独立寄存器路径（❌ 实测否决并归档 · `exp/m2max-moe-column-3-4-rows` / `85e21579`）
 
-当前 `GGUF_COLUMN_ROWS = 2` 到 8-row staged MMA 之间存在明显断层：命中 3–4 行的专家 tile 会直接进入 8 行 MMA（产生 50%–62.5% 的行填充与每步双屏障）。
+针对 `GGUF_COLUMN_ROWS = 2` 到 8-row staged MMA 之间的 3–4 行区间（DFlash2 单步每层约 `6.8–11.4` 个去重专家落在 `2–4` 条路由），已在 38 核 M2 Max 上实现并对比了三种 `MOE_MMA_COLUMN_ROWS = 4` 寄存器列路径设计（`gguf-moe-benchmark 35b 30`，`q4k/q5k/q80`，表中为专家 `passes` 中位耗时）：
 
-- **第 0 步实测数据支撑**：`--experts on` 已证实 DFlash2 单步每层激活的 `18–31` 个去重专家中，稳定有 **`6.8–11.4` 个专家（约占去重专家数的 `35%–40%`）落在 `2–4` 条路由区间**；同时在 Item 1–4 落地后，`moe_expert_gguf_mma_m8_gate_up`（`7.53–8.61 ms`）+ `moe_expert_gguf_mma_m8_down`（`4.09–4.64 ms`）占整个融合解码步的 **`37.5%–41.0%`**，是当前解码路径上最大的单一算子簇。
-- **严防 Apple7/8 寄存器悬崖**：[gguf_column_tile.h](../runtime/metal/kernels/common/gguf_column_tile.h#L110) 历史实测连 2 行常驻寄存器都曾导致 M1 Max 1-row 慢 14%，且 `ec0a7e02` 也专门做了单行寄存器降压。因此**绝不能直接调大 `GGUF_COLUMN_ROWS`**，必须为 3 行、4 行编写严格隔离的独立模板路径（分别针对 Gate/Up 和 Down），确保 1–2 行路径的寄存器数和指令序列零污染，并先用 `gguf-moe-benchmark` 验证 3–4 行微基准确实快于 8-row MMA tile。
-- **正确性**：与 MMA 路径求和顺序可能不同，需单独核对误差上界与哨兵越界保护。
+| 方案 | 1 行 `pooled` | 2 行 `pooled` | 4 行 `pooled` | 8 行 `pooled` | 16 行 `pooled` | 硬件表现与根因 |
+|---|---:|---:|---:|---:|---:|---|
+| **基线（`m2max` `67d58c5a`，`<=2` 行列路径 + `3–8` 行 MMA）** | **`0.0777 ms`** (`239 GB/s`) | `0.1875 ms` (`148 GB/s`) | **`0.2200 ms`** (`81%` col) | **`0.2867 ms`** (`44%` col) | **`0.4710 ms`** (`41%` col) | 1 行保住最高 SIMD 驻留率，3–8 行走硬件 `8×8×8` MMA |
+| **方案 A：`#pragma nounroll` 无预取 `column_dot_compact4`** | `0.0785 ms` (`236 GB/s`) | `0.2083 ms` (`133 GB/s`) | `0.2812 ms` (`100%` col) | `0.3434 ms` (`87%` col) | `0.5203 ms` (`84%` col) | 避开了寄存器悬崖，但缺失 `next w` 流水预取且标量 FMA 开销过高 |
+| **方案 B：精确行数展开 + 流水预取 `column_dot_exact<1..4>`** | `0.1117 ms` (`166 GB/s`) | `0.1900 ms` (`146 GB/s`) | `0.2313 ms` (`100%` col) | `0.3270 ms` (`87%` col) | `0.5287 ms` (`84%` col) | 同 PSO 内 4 行展开分支抬高全局静态寄存器水位，连带拖慢 1 行 `-31%` 带宽 |
+| **方案 C：`simd_broadcast` 激活 + `hi_v[4]` 半块权重 + 流水预取** | `0.1072 ms` (`173 GB/s`) | **`0.1826 ms`** (`152 GB/s`) | `0.2275 ms` (`100%` col) | `0.3171 ms` (`87%` col) | `0.5205 ms` (`84%` col) | 三方案最快且通过全 96 组格式 `gguf-moe` 逐位测试，但 8/16 行仍慢 `+10.5%` |
+
+### 38 核 M2 Max 硬件结论（为何不合入主分支）
+
+1. **单间接调度 PSO 的全局静态寄存器水位法则**：Splash 的 `moe_expert_gguf_mma_m8_gate_up` 与 `_down` 通过单次间接调度（`grid = (column_tiles, live_tiles, 1)`）在同一个 `MTLComputePipelineState` 内混合执行 1–8 行专家 tile。Apple8 硬件按整个 PSO 的**最坏分支静态寄存器水位**分配线程组驻留槽位；即便方案 C 用 `simd_broadcast` 将激活压至每线程 4 个标量并将暂存权重减半为 `hi_v[4]`（8 寄存器），保留软件流水预取仍使 PSO 跨过 Apple8 驻留悬崖（连从未执行 4 行分支的 1 行步带宽也从 `239 GB/s` 跌至 `173 GB/s`）。而若拆成两次独立间接调度以隔离 PSO，每步新增 80 次内核启动与额外分组开销远超微秒级收益。
+2. **Apple8 `8×8×8` `simdgroup_matrix` MMA 对 3–4 行标量 FMA 的算力压制**：即便在完全未跨越寄存器悬崖的方案 A 中，8–16 行 `pooled` 依然慢于 8-row MMA。原因在于 `accumulate<F, 1>` 仅用 **4 条 `8×8×8` 硬件矩阵指令（约 16 个矩阵周期）** 即可完成全部 `8×32×32` 乘加（配合 `RoutedInputPair` 无多余行访存），而 3–4 行标量列路径每 32 输入组需执行 **96–128 条标量 FP32 FMA（外加 32 次 `simd_broadcast`）**，算术周期超出单核 DRAM 权重传输窗口，使原本访存受限的 3–4 行 tile 转为 ALU 受限。
+3. **留档说明**：方案 C 的完整逐位一致实现（`gguf_moe_test` 全 96 组量化格式与流式槽位置换 `PASS`）已独立归档至分支 `exp/m2max-moe-column-3-4-rows`（`85e21579`），`m2max` 主分支保持 `GGUF_COLUMN_ROWS = 2` 干净状态。
 
 ---
 
@@ -204,6 +213,7 @@ MLX-LM 的 Qwen4 索引器在较长查询批次中沿历史块分段计算分数
 
 | 项目 | 来源 | 暂缓 / 拒绝原因（含 38 核 M2 Max 实测结论） |
 |---|---|---|
+| **3–4 行专家独立寄存器列路径（`MOE_MMA_COLUMN_ROWS = 4`）** | Strata、llama.cpp | **38 核 M2 Max 实测否决并归档（`exp/m2max-moe-column-3-4-rows` / `85e21579`）**：① 同间接调度 PSO 内引入 4 行流水寄存器路径会抬高整个 `m8` PSO 的静态寄存器水位（1 行带宽从 `239` 跌至 `166–173 GB/s`）；② Apple8 `8×8×8` `simdgroup_matrix` MMA（4 条矩阵指令）在 3–4 行上快于 96–128 条标量 FP32 FMA，8/16 行 `pooled` 实测慢 `+10.5%` |
 | **MMA Prefill `kStride = kStep + 4`（18 word）** | PR #144 | **38 核 M2 Max 实测否决**：`18 * 7 + 2,3 = 128, 129 ≡ 0, 1 (mod 32)` 在 `mma_group` 全部 32 lane 上产生 2-way threadgroup bank conflict，4K 预填充退化 **`+105 ms`**（`q4k`/`q6k`/`moe_m32` 普慢 4%–7%）；必须保持 `kStride = kStep + 8`（20 word） |
 | **`kMmaNarrowNPrefillTiers` / `kMmaShortKPrefillTiers`** | PR #144 | **38 核 M2 Max 实测否决**：`N = 256`（`hyper.down`）在 2048 行取消 Split-K 后 `grid = 128`，在 32 核 M1 Max 为 `4.00` 整波，但在 **38 核 M2 Max** 为 `128 / 38 = 3.37` 波，尾波闲置导致 4K 预填充退化 **`+37.6 ms`** |
 | **`indexer_select_row<1024>` 局部 `vals[8]` 缓存** | PR #144 衍生尝试 | **16K 普查实测否决**：1024 线程 TG 中对局部数组做动态循环下标访问触发编译器栈溢出（`alloca` spill），16K `block_indexer_select_tree` 每次调用反慢 `+1.2 us` |
