@@ -139,6 +139,23 @@ std::array<uint32_t, Count> passFormats(std::array<uint32_t, Count> formats) {
   return formats;
 }
 
+// With a single input row, every routed expert and the shared expert read
+// that same row. Pair lanes only for column formats whose normal pass sums
+// whole groups in order. The split formats use a different reduction.
+bool pairedInput(const MoePlan &plan, const BlockMoeWeights &weights) {
+  const MoeShape shape = plan.shape();
+  if (!plan.configuration().pairSingleRow || !plan.narrow() || plan.rows() != 1 ||
+      plan.configuration().ggufTile != MoeGgufTile::Mma || shape.sharedSlices != 1 || shape.gateSoftcap ||
+      shape.hiddenSize % 64 != 0)
+    return false;
+  const auto supported = [](uint32_t f) {
+    return f == GGUF_FMT_Q4K || f == GGUF_FMT_Q6K || f == GGUF_FMT_IQ4XS;
+  };
+  return weights.gate.routed.formatId == weights.up.routed.formatId &&
+         weights.gate.shared.formatId == weights.up.shared.formatId &&
+         supported(weights.gate.routed.formatId) && supported(weights.gate.shared.formatId);
+}
+
 // The expert passes over the grouped tiles `range` names (MOE_TILES_*), each
 // on the grid of those live tiles that the grouping wrote (MoeTileCount),
 // within the column tiles of `group` and maximumTiles(), the routed experts in
@@ -219,13 +236,17 @@ void addExperts(metal::CommandGraph &graph, const MoeBuffers &buffers, const Blo
     graph.addresses(weights.chunks.planes());
     return;
   }
+  const bool paired = pairedInput(plan, weights);
   metal::BufferList gateUpBuffers{
       (direct || plan.narrow()) ? buffers.input : scratch.groupedInput, scratch.tileDescriptors, scratch.tileCount,
       direct ? scratch.groupedRoutes : gate.shared.plane0, gate.shared.plane1Slot(), gate.shared.meta,
       up.shared.plane0, up.shared.plane1Slot(), up.shared.meta, scratch.expertIntermediate, slots,
-      weights.expertScales, scratch.groupedRoutes};
-  graph.add(kernel(gateUpPartitions) + (mixed ? "_gate_up_mixed" : "_gate_up") + slices + activation +
-                (direct ? "_routed8" : ""),
+      weights.expertScales};
+  // The dedicated kernel reads the only input row directly. Other passes
+  // keep grouped routes in slot 12 for the in-place multi-row path.
+  if (!paired) gateUpBuffers.push_back(scratch.groupedRoutes);
+  const std::string pass = paired ? "_paired_gate_up" : mixed ? "_gate_up_mixed" : "_gate_up";
+  graph.add(kernel(gateUpPartitions) + pass + slices + activation + (direct ? "_routed8" : ""),
             std::move(gateUpBuffers), gateUpParams, {group.gate_up_columns, tiles, 1}, gateUpGrid,
             {GGUF_STAGED_THREADS * gateUpPartitions, 1, 1});
   graph.specialize(gateUpFormats);
@@ -286,7 +307,7 @@ MoeGroupParams groupParams(const MoePlan &plan, const BlockMoeWeights &weights) 
     return std::ranges::all_of(formats, [&](uint32_t f) { return predicate(f, plan.tileRows()); });
   };
   const bool split = plan.configuration().ggufTile == MoeGgufTile::Mma &&
-                     (supports(moe_mma_split_format) ||
+                     (pairedInput(plan, weights) || supports(moe_mma_split_format) ||
                       (plan.configuration().pairColumnLanes && plan.rows() <= GGUF_COLUMN_ROWS &&
                        shape.hiddenSize % 64 == 0 && supports(moe_mma_grid_column_format)));
   return {plan.rows(),

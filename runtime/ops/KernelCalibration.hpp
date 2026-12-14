@@ -278,6 +278,8 @@ struct MoeCalibration final {
   uint32_t wideTileRoutes;
   uint32_t softcapPrefillSmallTileRoutes = 1;
   bool pairColumnLanes = false;
+  // Dedicated single-row pass, independent of the general per-tile lane pairing.
+  bool pairSingleRow = false;
 };
 
 // The DFlash2 draft's decode kernels: the threadgroups every four cores keep
@@ -975,6 +977,7 @@ inline KernelCalibration KernelCalibration::of(const DeviceCapabilities &device)
     if (device.appleGpuFamily == 7) moe = kApple7Moe;
     moe.narrowRows = kApple10MoeNarrowRows;
     moe.pairColumnLanes = cores >= kApple7PairColumnFromCores;
+    moe.pairSingleRow = device.appleGpuFamily == 8 && device.gpuCoreCount == 38;
     attention = kApple9Attention;
     attention.cores = cores;
     attention.memoryBytesPerSecond = device.memoryBytesPerSecond;

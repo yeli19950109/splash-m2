@@ -436,6 +436,8 @@ struct MoeConfig final {
   bool chainedPasses = false;
   // Pair SIMD lanes over adjacent weight groups on the MMA column tile.
   bool pairColumnLanes = false;
+  // Dedicated single-row pass, independent of the general per-tile lane pairing.
+  bool pairSingleRow = false;
   bool operator==(const MoeConfig &) const = default;
 };
 
