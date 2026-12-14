@@ -713,11 +713,9 @@ void int8ExpertRoutings() {
   });
 }
 
-// A MoE step of at most the device's narrow rows reads its rows in place
-// (MoeCalibration::narrowRows): Apple10 and Apple11 decode steps of 9 to 16
-// rows run 16-row tiles, Apple7/8 keep 8-row tiles while reading in place up
-// to 16 rows, and Apple9 gathers 9 to 16 rows onto 8-row tiles; steps of up
-// to 8 rows and narrow prefill chunks match their decode in-place policy.
+// All devices read up to 8 rows in place. At 9 to 16 rows Apple7 through
+// Apple9 gather onto 8-row tiles. Apple10 and Apple11 still read in place,
+// using 16-row tiles for decode and 8-row tiles for prefill.
 void narrowMoeSteps() {
   for (const auto [family, cores] : kDevices) {
     const ExecutionPlans plans(device(family, cores), Int8Activations::On);
@@ -731,7 +729,7 @@ void narrowMoeSteps() {
                               shape.sharedSlices == 1 && !shape.gateSoftcap && shape.hiddenSize % 64 == 0;
           test::require(plan.configuration().pairSingleRow == paired,
                         "paired gate/up must stay on single-row steps of the 38-core Apple8");
-          const bool inPlace = rows <= 8 || family <= 8 || family >= 10;
+          const bool inPlace = rows <= 8 || family >= 10;
           const uint32_t tile = step == StepKind::Decode && rows > 8 && family >= 10 ? 16 : 8;
           test::require(plan.narrow() == inPlace && plan.tileRows() == tile,
                         std::to_string(family) + "," + std::to_string(cores) + " " + std::string(f.family) + ": a " +
@@ -1766,8 +1764,7 @@ int main(int argc, char **argv) {
                  "alone, Q8_0 ones under none\n";
     narrowMoeSteps();
     std::cout << "PASS kernel selection: a MoE decode step of 9 to 16 rows reads them in place on 16-row tiles on "
-                 "Apple10 and Apple11, reads them in place on 8-row tiles on Apple7 and Apple8, and gathers them onto "
-                 "8-row tiles on Apple9, on "
+                 "Apple10 and Apple11 and gathers them onto 8-row tiles on Apple7 through Apple9, on "
               << std::size(kDevices) << " devices\n";
     chainedMoeSteps();
     std::cout << "PASS kernel selection: a MoE decode step of up to 64 rows chains its passes in one K partition "

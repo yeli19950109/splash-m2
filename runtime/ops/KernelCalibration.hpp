@@ -886,17 +886,13 @@ inline constexpr MoePartitionLaw kApple10MoePartitions{kApple10StagedLaw.tile, 1
 // than the Max's. 1.7.5: derive the edge per core.
 inline constexpr MoePartitionLaw kApple10ProMoePartitions{kApple10StagedLaw.tile, 2, 12};
 
-// A step of at most MoeCalibration::narrowRows rows reads its rows in place,
-// each staged expert tile multiplying all of them (16 at 9 to 16 rows) however
-// few route to its expert, and a decode step of 9 rows up to them runs 16-row
-// expert tiles on the staged passes. Apple7 and Apple8 also take
-// MOE_NARROW_ROWS, keeping 8-row MMA tiles whose RoutedInputPair indexes only
-// each tile's live routed rows without multiplying unused step rows. Apple10
-// and Apple11 take MOE_NARROW_ROWS: their neural accelerators multiply beside
-// the dequantization, so the gather the step saves is worth more. Apple9 takes
-// an 8-row tile's: it multiplies on the FP32 pipe that dequantizes, so its
-// steps of 9 to 16 rows gather their routed rows onto 8-row tiles, the same
-// bits; Qwen3.6-35B-A3B UD-Q4_K_M's 16-row decode step took 19.18 ms so
+// Apple7 through Apple9 read up to 8 rows in place and gather 9 to 16
+// rows onto 8-row tiles. On M2 Max, avoiding the gather at 16 rows did
+// not improve fused decode time with the 8-row MMA kernels.
+// Apple10 and Apple11 read up to MOE_NARROW_ROWS in place, using 16-row
+// tiles for 9 to 16 decode rows. Their neural accelerators multiply beside
+// the dequantization. Apple9 multiplies on the FP32 pipe that dequantizes:
+// Qwen3.6-35B-A3B UD-Q4_K_M's 16-row decode step took 19.18 ms gathered
 // against 20.10 in place on 16-row tiles (80-core M3 Ultra).
 inline constexpr uint32_t kApple10MoeNarrowRows = MOE_NARROW_ROWS;
 inline constexpr uint32_t kApple9MoeNarrowRows = 8;
@@ -975,7 +971,7 @@ inline KernelCalibration KernelCalibration::of(const DeviceCapabilities &device)
   if (gpu == GpuClass::Apple10) moe.partitions = pro ? kApple10ProMoePartitions : kApple10MoePartitions;
   if (gpu == GpuClass::Apple7) {
     if (device.appleGpuFamily == 7) moe = kApple7Moe;
-    moe.narrowRows = kApple10MoeNarrowRows;
+    moe.narrowRows = kApple9MoeNarrowRows;
     moe.pairColumnLanes = cores >= kApple7PairColumnFromCores;
     moe.pairSingleRow = device.appleGpuFamily == 8 && device.gpuCoreCount == 38;
     attention = kApple9Attention;
