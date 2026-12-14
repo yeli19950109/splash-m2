@@ -2,12 +2,12 @@
 
 2026-12-14 · Apple M2 Max (38-core Apple8) · Qwen4-35B-A3B · Splash `m2max`
 
-**12 月 14 日复查。** Strata 更新到 `68d642db`，推理源码未变。对代码回写工作负载，建议优先评估 JSON 转义和 diff 行前缀查找。临时原型在两个单 lane 样例上减少了验证轮次，普通对话尚无收益证据。详见[第 5.1 节的设备对照与限制](#51-strata-复查与-m2-max-实测2026-12-14)。
+**12 月 14 日更新。** `m2max` 已合入 [Shadow SAM（#168）](https://github.com/paperniuk/splash/pull/168) 的 `97e1ad57`，在自适应验证时为代码回写提供 JSON 转义和 diff 行前缀候选。升级时需同时更新 Python 服务端和原生引擎。详见[第 5.1 节的适用条件和实测限制](#51-strata-复查与-m2-max-实测2026-12-14)。
 
 **当前分支基于 1.8.1。** `fde4e64a` 合入上游，`3ffb048b` 修复 HyperLow 输出差异，`2b851e15` 加入单行 MoE 专用内核。`67d58c5a` 的第 1–3 项保留，第 4 项在 12 月 14 日独立复测后撤回。详见[分支复测](./m2-max-benchmark-results.md#7-单独复测-moe-原地读取上限)。
 
 - **长上下文与预填充轨**：已完成 **Sparse Attention INT8 KV + Query 暂存**（Item 1，该内核解码 `-18.5%` ~ `-19.9%`、4K 预填充 `-11.4%`）、**Block Indexer XOR Swizzle + 零分 SIMD 归约**（Item 2，16K `score_tree` `-19.5%`）与 **MMA Prefill 128 线程 Split-K Staging**（Item 3，保留 `SplitStage = true`，经硬件归因剔除两项 38 核负收益改动）；后续面向超长上下文（`>= 64K`）推进 **QSA 历史分段 Top-K**（Item 7）及 **GDN Prefill v8 对照实测**（Item 8）。
-- **DFlash2 服务**。Apple7/8 保留 1–8 行原地读取。9–16 行恢复 gather。3–4 行专家独立寄存器列路径（第 6 项）在 8–16 行 `pooled` 测试中慢约 10.5%，已归档至 `exp/m2max-moe-column-3-4-rows`（`85e21579`）。后续优先评估第 5.1 节的变换查找。
+- **DFlash2 服务**。Apple7/8 保留 1–8 行原地读取。9–16 行恢复 gather。3–4 行专家独立寄存器列路径（第 6 项）在 8–16 行 `pooled` 测试中慢约 10.5%，已归档至 `exp/m2max-moe-column-3-4-rows`（`85e21579`）。代码回写使用第 5.1 节的变换查找，仍由目标模型验证。
 - **单 token 解码**。已合入 [#166](https://github.com/paperniuk/splash/pull/166) 的有序下投影和 [#167](https://github.com/paperniuk/splash/pull/167) 的单行 Gate/Up。第 10 项的无分组静态网格仍是独立候选。
 
 本文基于源码对比与 38 核 M2 Max 硬件实测持续演进；所有新增内核与校准参数严格门控在 Apple7/8，保持 Apple9+ 执行计划零变更。
@@ -16,7 +16,7 @@
 
 | 来源 | 分支 / 固定提交 | 代码入口 / 链接 |
 |---|---|---|
-| Splash (`m2max`) | 1.8.1 / `daff3adc`，历史基准 `67d58c5a` | [MoE 调度](../runtime/ops/MoE.cpp) · [内核校准](../runtime/ops/KernelCalibration.hpp) · [基准报告](./m2-max-benchmark-results.md) |
+| Splash (`m2max`) | 1.8.1 / `daff3adc` + `97e1ad57`，历史基准 `67d58c5a` | [MoE 调度](../runtime/ops/MoE.cpp) · [内核校准](../runtime/ops/KernelCalibration.hpp) · [基准报告](./m2-max-benchmark-results.md) |
 | Splash PR #144 | `perf/apple7-m1-qwen4-kernels` / `159d7a1a`（底座 `1.7.8-m1`） | [paperniuk/splash#144](https://github.com/paperniuk/splash/pull/144) |
 | Strata | `main` / [7db50583](https://github.com/Niko1221/Strata/tree/7db50583baa0cb355bcb156cd51651260c771546) → [68d642db](https://github.com/Niko1221/Strata/tree/68d642db54d4e41054f74ff09d9d173dbcaa446d) | `reference-only/Strata/engine/metal/` |
 | llama.cpp | `master` / [d521ac52](https://github.com/ggml-org/llama.cpp/tree/d521ac526c4ab4e6669b1ef66a8903282e026e21) | `reference-only/llama.cpp/ggml/src/ggml-metal/` |
@@ -46,7 +46,7 @@ Splash 源码链接指向本分支，历史测量按各节标注的提交复现�
 | **3** | ✅ 部分采用 (`67d58c5a`) | 长上下文 / Prefill | MMA Prefill 128 线程 Split-K Staging | PR #144 | **保留 `SplitStage=true`**（`split_bf16/bf16` 比值改善）；剔除两项退化子改动 | `kStride=kStep+4`（2-way bank conflict）与窄 N 分档（38 核尾波）实测退化已回退 |
 | **4** | 已撤回（`daff3adc`） | DFlash2 服务 | Apple7/8 MMA 直读上限 8 → 16 行 | `67d58c5a` | 强制 16 行时，扩展版每步少 40 次 gather，平均 GPU 耗时增加 0.35% | 保留 8 行上限，16 行版归档于 `codex/apple78-moe16-retest` |
 | **5** | ⏳ 待推进 | DFlash2 服务 | 查找候选续写集中度信号（CPU 观测先行） | llama.cpp | 抑制发散前缀的无效复制链，把验证预算留给 DFlash2 | 纯 CPU、可并行实施；用有效 tok/s 而非接受率判优 |
-| **5.1** | 实验验证 | 代码回写 | JSON 转义 / diff 行前缀查找 | Strata | 两个固定 16 行样例同输出，解码吞吐分别提高 131% / 37% | 预设格式，不含分词，尚未合入 |
+| **5.1** | 已合入（`97e1ad57`） | 代码回写 | JSON 转义与 diff 行前缀查找 | Strata | `auto` 下缩短了两组代码回写的请求时间 | `all` 不启用，普通写作尚无稳定收益证据 |
 | **6** | ❌ 实测归档 (`85e21579`) | DFlash2 服务 | 3–4 行专家独立寄存器列路径 | Strata、llama.cpp | 三种寄存器设计均通过验证但 8–16 行 `pooled` 慢于 8-row MMA **+10.5%** | Apple8 同 PSO 静态寄存器悬崖 + `8×8×8` 矩阵单元快于 96–128 条标量 FMA；已归档 `exp/m2max-moe-column-3-4-rows` |
 | **7** | ⏳ 待推进（>=64K 优先） | 长上下文 / Prefill | QSA 历史分段 Top-K | MLX-LM | 16K 下 Indexer 仅占预填充 `0.76%`；主要面向 `>=64K–1M` 压进 48 MB SLC | 归并内核须足够轻，避免在 `<=16K` 引入额外开销 |
 | **8** | ⏳ 待推进 | 长上下文 / Prefill | GDN Prefill v8（2 行/线程）对比 `1.8.0-m1` BF16 暂存 | PR #144 | `gdn_scan` 占 4K/16K 预填充 `5.3%–5.9%`（16K `782 ms`），`prepare` 占 `0.5%` | 须与 `1.8.0-m1` BF16 暂存做 ABBA 对照；量级跃迁需 chunkwise MMA |
@@ -136,7 +136,20 @@ Splash 源码链接指向本分支，历史测量按各节标注的提交复现�
 
 ### 5.1 Strata 复查与 M2 Max 实测（2026-12-14）
 
-**代码代理经常把输入代码写回 JSON 字符串或补丁时，优先试变换后的提示查找。** 普通对话和从零写代码暂时沿用现状。没有发现足以重开 Item 6 的新内核。
+**当前实现。** [Python 分词器](../server/tokenization.py)检查渲染后提示的末尾 4,096 个字符。发现缩进行时，为符合条件的纯文本请求生成 JSON 字符串转义、空格、`-` 和 `+` 四种写法，合计最多 8,192 个 32 位字，包含分隔符。[原生协议](../runtime/engine/Protocol.hpp)升级到 v21，前端与引擎须配套部署。
+
+在 `--verify-rows auto` 下，[运行时](../runtime/model/Runtime.cpp)为请求单独建索引。[查找器](../runtime/model/LookupProposals.cpp)最多回看 64 个 token，变换匹配更长且能继续时才替换原文候选。两类查找分别统计接受率，候选仍须经过目标模型验证，不会写入原始提示或占用 KV 上下文。固定验证 `--verify-rows all`、受约束的请求和图像请求跳过该机制。详见[模型文档](./models.md)。
+
+**合并验证。** 同一台 38 核 M2 Max，用 Qwen4-35B-A3B Q4_K_M、DFlash2、INT8 KV、单 lane、4K 上下文上限和 `--verify-rows auto` 测本地 HTTP 服务。A 为 `132ab0b6`，B 在 A 上合入 `97e1ad57`。按 ABBA 各自启动并预热，温度 0、seed 42，16 个计时请求均未命中提示缓存。以下为每版两次请求的均值。
+
+| 任务 | A → B 解码 tok/s | A → B 请求总耗时（秒） | 耗时变化 |
+|---|---:|---:|---:|
+| 长代码写入 JSON | 126.3 → 321.1 | 4.323 → 1.978 | −54.2% |
+| 短代码写入 JSON | 133.9 → 310.8 | 2.351 → 1.199 | −49.0% |
+| 生成 diff | 148.5 → 182.3 | 3.887 → 3.242 | −16.6% |
+| 普通写作 | 86.4 → 90.5 | 2.311 → 2.203 | −4.7% |
+
+两个 JSON 样例各自的四次输出逐字一致。长样例两版均附带 Markdown 围栏，不能直接作为 JSON 解析。去掉围栏并忽略代码首尾空白后，两组代码内容均与输入一致。diff 两版输出不同且均达到 512 token 上限，未验证补丁能否应用。普通写作输出也有差异，样本不足以认定有稳定收益。另用 `--verify-rows all` 对照长 JSON 和 diff，两版各运行一次，两组输出均逐字一致。
 
 **版本核对。** 比较 [7db50583 到 68d642db](https://github.com/Niko1221/Strata/compare/7db50583baa0cb355bcb156cd51651260c771546...68d642db54d4e41054f74ff09d9d173dbcaa446d) 两个本地快照的目录树，99 个文件有变化，主要涉及安装、机型与模型选择、更新和测试。整个 `engine/` 只有 CMake 版本从 0.1.78 升到 0.1.79。两版 `engine/metal` 的 Git tree 均为 `b72445cf`，`engine/src` 均为 `9867c283`。下面复查的是两版共有的机制。
 
@@ -158,7 +171,7 @@ Strata [按提示末尾最多 32,768 token 建变换索引][strata-build]，只�
 
 #### 临时原型与设备结果
 
-在 `388f064a` 的临时源码副本用 [decode-profile](../dev/benchmarks/decode_profile.mm#L643) 测试。A 保持原文查找。B 预先按任务给出对应的变换 token 序列，在 [proposeLookup](../runtime/model/Runtime.cpp#L2892) 线性搜索 3–64 token 后缀，严格更长才替换，原文匹配至少 12 且能填满候选时保留原文。只看提示和已提交历史及当前 anchor。保留 DFlash2、原接受率表、[树选择](../runtime/model/Runtime.cpp#L2831)与目标验证。**未向项目运行时合入原型。**
+在 `388f064a` 的临时源码副本用 [decode-profile](../dev/benchmarks/decode_profile.mm#L643) 测试。A 保持原文查找。B 预先按任务给出对应的变换 token 序列，在 [proposeLookup](../runtime/model/Runtime.cpp#L3090) 线性搜索 3–64 token 后缀，严格更长才替换，原文匹配至少 12 且能填满候选时保留原文。只看提示和已提交历史及当前 anchor。保留 DFlash2、原接受率表、[树选择](../runtime/model/Runtime.cpp#L3050)与目标验证。这组数据来自预设变换的早期线性搜索原型，合入版使用独立的后缀自动机。
 
 - M2 Max，Qwen4-35B-A3B-Uncensored Q4_K_M + DFlash2，单 lane 贪婪解码，INT8 KV、FP32 state、`--weights auto --ple-memory 233M`。两题都使用 [chat_prompts.py 第 100–148 行](../dev/benchmarks/chat_prompts.py#L100) 作为代码片段，一题原样写入 JSON 的 `content`，另一题把 `tokenizer` 参数改名为 `encoder` 并输出 unified diff。输入 476 / 481 token，输出上限 512。
 - 每题每档预跑 4 步再 A–B–B–A，各臂两次取算术平均。表中吞吐为输出 token 数除以解码 wall time，含每步查找及记录 token 的耗时，**不含预填充、变换与分词、自动识别格式和 HTTP 开销**。每题仅一个样本，auto 共用进程内学习状态。
@@ -174,13 +187,13 @@ Strata [按提示末尾最多 32,768 token 建变换索引][strata-build]，只�
 
 **同输出下最有说服力的是强制 16 行的 JSON（+131%）和 diff（+37%）。** JSON 每步耗时从约 44.8 ms 增至 46.7 ms，平均产出从 5.46 增至 13.14 token，收益来自少跑 52 次目标验证。diff 在 B 的 8 行与 16 行吞吐接近，固定放宽行数未必划算。JSON 均可解析，但输入片段的首尾空白没有完全保留。diff 测到输出上限，未验证补丁能否应用。auto 下的 +117% / +22% 只作方向判断。三个对照任务只做了回放，尚无通用加速或无回退证据。
 
-**行数口径更正。** [草稿块为 8 行，验证上限为 16 行](../runtime/metal/abi/ExecutionGeometry.h#L6)。[chooseStep](../runtime/model/Runtime.cpp#L2992) 在 all 下走 [StepCosts::block](../runtime/model/StepCosts.cpp#L239)，使用[窄档上限](../runtime/ops/LaneRows.hpp#L30)。本次实际最大验证行数分别为 8、16、16。原报告的单 lane all 普查只能代表 8 行。测 Item 4 的 9–16 行路径时加 `--step-rows 16`，另测 auto 的实际分布。
+**行数口径更正。** [草稿块为 8 行，验证上限为 16 行](../runtime/metal/abi/ExecutionGeometry.h#L6)。[chooseStep](../runtime/model/Runtime.cpp#L3192) 在 all 下走 [StepCosts::block](../runtime/model/StepCosts.cpp#L239)，使用[窄档上限](../runtime/ops/LaneRows.hpp#L30)。本次实际最大验证行数分别为 8、16、16。原报告的单 lane all 普查只能代表 8 行。测 Item 4 的 9–16 行路径时加 `--step-rows 16`，另测 auto 的实际分布。
 
-#### 移植顺序及退出条件
+#### 后续验证
 
-1. **先做可关闭的 JSON 查找。** 在有原 tokenizer 的服务端生成有上限的变换序列，按请求传给运行时。只将其用作候选，绝不写入原始历史或 KV。先限单 lane、无 token mask、无强制链，单独统计来源、建表时间和实际接受深度，避免污染原文的 [LookupAcceptance](../runtime/model/Runtime.cpp#L3361)。覆盖提示恢复、取消、跨请求隔离、Unicode、转义与特殊 token。对照未启用时的输出和时延，保留 all 原有可复现路径。
-2. **再做 diff。** 用真实编辑记录测完整补丁的应用率、测试通过率及每个成功任务的总时间。加入不需要复制的对照组，计入分词、索引内存、TTFT 和多 lane 排队。若端到端收益消失或正确性退化，停在实验分支。
-3. **暂不按匹配长度跳过 DFlash2。** Strata [Metal 长匹配阈值为 8][strata-defer]，条件见[窗口规则][strata-rule]。本次 diff 回放，原文匹配 ≥8 的 21 步里有 2 步首个建议就错，补充变换后为 68 步中 12 步。Splash 的 [draft 与 target 分段提交](../runtime/model/Runtime.cpp#L4400)会重叠 CPU 编码和 GPU 执行，跳过草稿还要维护[已接受位置的 ring 更新](../runtime/model/Runtime.cpp#L3114)。只有在高置信复制段验证节省的时间超过丢失分支和暴露的 CPU 成本后才值得做。
+1. **JSON 回写**。扩大 Unicode、首尾空白、特殊 token 和多轮恢复的覆盖面，分别记录格式合规率与内容一致率。
+2. **Diff 回写**。用真实编辑记录测完整补丁的应用率、测试通过率及每个成功任务的总时间。加入无需复制的对照组，计入分词、索引内存、TTFT 和多 lane 排队。
+3. **暂不按匹配长度跳过 DFlash2。** Strata [Metal 长匹配阈值为 8][strata-defer]，条件见[窗口规则][strata-rule]。本次 diff 回放，原文匹配 ≥8 的 21 步里有 2 步首个建议就错，补充变换后为 68 步中 12 步。Splash 的 [draft 与 target 分段提交](../runtime/model/Runtime.cpp#L4469)会重叠 CPU 编码和 GPU 执行，跳过草稿还要维护[已接受位置的 ring 更新](../runtime/model/Runtime.cpp#L3282)。只有在高置信复制段验证节省的时间超过丢失分支和暴露的 CPU 成本后才值得做。
 
 #### 其他候选的取舍
 
