@@ -964,12 +964,14 @@ inline KernelCalibration KernelCalibration::of(const DeviceCapabilities &device)
                                                          : kApple10ProMoe;
   if (gpu == GpuClass::Apple10) moe.partitions = pro ? kApple10ProMoePartitions : kApple10MoePartitions;
   if (gpu == GpuClass::Apple7) {
+    if (device.appleGpuFamily == 7) moe = kApple7Moe;
+    moe.narrowRows = kApple9MoeNarrowRows;
     attention = kApple9Attention;
     attention.cores = cores;
     attention.memoryBytesPerSecond = device.memoryBytesPerSecond;
     attention.registerRelative = true;
-    return {cores, kApple7Projection, kApple9FloatTile, kApple9DenseTile, attention,
-            device.appleGpuFamily == 7 ? kApple7Moe : moe, kApple10Draft, kApple7Gdn, kHyperNorm,
+    return {cores, kApple7Projection, kApple9FloatTile, kApple9DenseTile, attention, moe, kApple10Draft,
+            kApple7Gdn, kHyperNorm,
             device.memoryBytesPerSecond, true};
   }
   moe.narrowRows = gpu == GpuClass::Apple9 ? kApple9MoeNarrowRows : kApple10MoeNarrowRows;

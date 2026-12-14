@@ -238,7 +238,8 @@ bool inside(float got, double exact, double bound) {
 bool mmaTiles(const MetalBackend &backend) { return backend.capabilities().appleGpuFamily < 9; }
 MoeGgufTile moeTile(const MetalBackend &backend) { return mmaTiles(backend) ? MoeGgufTile::Mma : MoeGgufTile::Staged; }
 MoeConfig moeConfig(const MetalBackend &backend, MoeExpertTile tile) {
-  return MoeConfig{.expertTile = tile, .ggufTile = moeTile(backend)};
+  const auto calibration = splash::ops::KernelCalibration::of(backend.capabilities()).moe;
+  return MoeConfig{.expertTile = tile, .ggufTile = moeTile(backend), .narrowRows = calibration.narrowRows};
 }
 std::vector<FloatTile> floatTiles(const MetalBackend &backend) {
   return mmaTiles(backend) ? std::vector<FloatTile>{FloatTile::Simdgroup}
@@ -1020,7 +1021,7 @@ MoeRun runPlan(MetalBackend &backend, const Model &m, Buffers &b, const MoePlan 
                      : specializedTo(dispatch.constants, {m.formats[2], shared(2)}),
               label + ": " + dispatch.pipelineName + " bound other formats than the block's as its constants");
     if (!gateUp) continue;
-    const uint32_t params = pass.starts_with("moe_expert_gguf_mma_m") ? 12 : 13;
+    constexpr uint32_t params = 13;
     require(dispatch.buffers.size() == params && dispatch.bytes.size() == 1 &&
                 dispatch.bytes[0].index == params && dispatch.addresses.index == params + 1,
             label + ": " + dispatch.pipelineName + " binds parameters or expert addresses at the wrong index");
