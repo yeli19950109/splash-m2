@@ -1,12 +1,14 @@
 # Apple M2 Max 推理优化移植与演进分析
 
-2026-12-11 · Apple M2 Max (38-core Apple8) · Qwen4-35B-A3B · Splash `m2max`
+2026-12-14 · Apple M2 Max (38-core Apple8) · Qwen4-35B-A3B · Splash `m2max`
 
-**先用 `--census on --experts on` 拿到融合命令内的真实耗时占比与专家行数直方图，再按工作负载分轨推进，而非按单一线性顺序盲排。** 在 `m2max` 前期底座（`1.8.0-m1`、MoE `narrow()` 8 行直读、列分块优化及默认 gates-only ANE Mixer）之上，**第 0–4 项现已完成实测筛选与合入（`67d58c5a`）**，完整端到端与内核对比见 [真实模型基准测试报告](./m2-max-benchmark-results.md)：
+**12 月 14 日复查。** Strata 更新到 `68d642db`，推理源码未变。对代码回写工作负载，建议优先评估 JSON 转义和 diff 行前缀查找。临时原型在两个单 lane 样例上减少了验证轮次，普通对话尚无收益证据。详见[第 5.1 节的设备对照与限制](#51-strata-复查与-m2-max-实测2026-12-14)。
+
+**当前分支基于 1.8.1。** `fde4e64a` 合入上游，`3ffb048b` 修复 HyperLow 输出差异，`2b851e15` 加入单行 MoE 专用内核。`67d58c5a` 的第 1–3 项保留，第 4 项在 12 月 14 日独立复测后撤回。详见[分支复测](./m2-max-benchmark-results.md#7-单独复测-moe-原地读取上限)。
 
 - **长上下文与预填充轨**：已完成 **Sparse Attention INT8 KV + Query 暂存**（Item 1，该内核解码 `-18.5%` ~ `-19.9%`、4K 预填充 `-11.4%`）、**Block Indexer XOR Swizzle + 零分 SIMD 归约**（Item 2，16K `score_tree` `-19.5%`）与 **MMA Prefill 128 线程 Split-K Staging**（Item 3，保留 `SplitStage = true`，经硬件归因剔除两项 38 核负收益改动）；后续面向超长上下文（`>= 64K`）推进 **QSA 历史分段 Top-K**（Item 7）及 **GDN Prefill v8 对照实测**（Item 8）。
-- **DFlash2 正常服务轨**：已将 Apple7/8 MMA `narrow()` 原地直读放宽至 **`16` 行**（Item 4，16-row 单步耗时下降 `-7.4%` ~ `-8.5%`，单 lane 验证阶段 `moe_gather_rows` 清零）。已对 **3–4 行独立寄存器列路径**（Item 6）完成三种寄存器架构实现与微基准实测：受 Apple8 单间接调度 PSO 静态寄存器高水位悬崖与 `8×8×8` 硬件 `simdgroup_matrix` MMA 指令吞吐优势双重制约，3–4 行标量列路径在 8–16 行 `pooled` 验证下慢于 8-row MMA 约 `10.5%`，已通过全 96 组格式逐位测试并归档至独立分支 `exp/m2max-moe-column-3-4-rows`（`85e21579`），保持 `m2max` 主分支干净；后续 CPU 侧可推进 **查找续写集中度观测**（Item 5）与低风险微优化（Item 9）。
-- **纯单 token 解码轨**：在离线评测场景下可按需评估 **`rows == 1` 无分组静态网格快路径**（Item 10）。
+- **DFlash2 服务**。Apple7/8 保留 1–8 行原地读取。9–16 行恢复 gather。3–4 行专家独立寄存器列路径（第 6 项）在 8–16 行 `pooled` 测试中慢约 10.5%，已归档至 `exp/m2max-moe-column-3-4-rows`（`85e21579`）。后续优先评估第 5.1 节的变换查找。
+- **单 token 解码**。已合入 [#166](https://github.com/paperniuk/splash/pull/166) 的有序下投影和 [#167](https://github.com/paperniuk/splash/pull/167) 的单行 Gate/Up。第 10 项的无分组静态网格仍是独立候选。
 
 本文基于源码对比与 38 核 M2 Max 硬件实测持续演进；所有新增内核与校准参数严格门控在 Apple7/8，保持 Apple9+ 执行计划零变更。
 
@@ -14,24 +16,24 @@
 
 | 来源 | 分支 / 固定提交 | 代码入口 / 链接 |
 |---|---|---|
-| Splash (`m2max`) | `m2max` / `67d58c5a`（前序 `1a0a4528`，底座 `1.8.0-m1` / `e9a0d815`） | [MoE 调度](../runtime/ops/MoE.cpp) · [内核校准](../runtime/ops/KernelCalibration.hpp) · [基准报告](./m2-max-benchmark-results.md) |
+| Splash (`m2max`) | 1.8.1 / `daff3adc`，历史基准 `67d58c5a` | [MoE 调度](../runtime/ops/MoE.cpp) · [内核校准](../runtime/ops/KernelCalibration.hpp) · [基准报告](./m2-max-benchmark-results.md) |
 | Splash PR #144 | `perf/apple7-m1-qwen4-kernels` / `159d7a1a`（底座 `1.7.8-m1`） | [paperniuk/splash#144](https://github.com/paperniuk/splash/pull/144) |
-| Strata | `main` / [7db50583](https://github.com/Niko1221/Strata/tree/7db50583baa0cb355bcb156cd51651260c771546) | `reference-only/Strata/engine/metal/` |
+| Strata | `main` / [7db50583](https://github.com/Niko1221/Strata/tree/7db50583baa0cb355bcb156cd51651260c771546) → [68d642db](https://github.com/Niko1221/Strata/tree/68d642db54d4e41054f74ff09d9d173dbcaa446d) | `reference-only/Strata/engine/metal/` |
 | llama.cpp | `master` / [d521ac52](https://github.com/ggml-org/llama.cpp/tree/d521ac526c4ab4e6669b1ef66a8903282e026e21) | `reference-only/llama.cpp/ggml/src/ggml-metal/` |
 | MLX-LM | `main` / [3c5fda5c](https://github.com/ml-explore/mlx-lm/tree/3c5fda5c25b7a0822fbd5db7d4b9223a6f9a18ca) | `reference-only/mlx-lm/mlx_lm/` |
 
-Splash 相对链接以当前 `m2max` (`67d58c5a`) 为准。三个外部参考仓库为深度 1 克隆；MLX-LM 分析止于该仓库可见的 Python 调度与内嵌 Metal 源码（`mx.gather_qmm` 位于 MLX 核心库）。
+Splash 源码链接指向本分支，历史测量按各节标注的提交复现。三个外部参考仓库为深度 1 克隆；MLX-LM 分析止于该仓库可见的 Python 调度与内嵌 Metal 源码（`mx.gather_qmm` 位于 MLX 核心库）。
 
-### `m2max` 已落地能力（相对 `1.8.0-m1`）
+### `m2max` 当前实现与来源
 
-1. **列投影与 Hyper-Connection 优化**（`ec0a7e02`）：`kApple7ColumnLaw`（`bits16PerCore = 120`、`partitionInputs = 512`、`maximumSplits = 8`）；`column_dot_live` 单行特化；`project_hyper_mix` 改为每流一 simdgroup、仅 1 次屏障；`hyper_norm_quarter_mma_row` 寄存器驻留两趟 staged norm（8 屏障降为 5 屏障）；`gguf_float` `live <= 8` 单 fragment 快路径。[内核校准](../runtime/ops/KernelCalibration.hpp#L626) · [Hyper-Connection](../runtime/metal/kernels/shared/hyper_connection.metal#L209) · [Float 投影](../runtime/metal/kernels/shared/gguf_float.metal#L138)
-2. **MoE 8→16 行原地直读与单行成对分担**（`4dc37fdc` ~ `ec0a7e02`、`67d58c5a`）：复用 Splash `MoePlan::narrow()` 机制，独立绑定 `grouped_routes` 至 `buffer(12)` 并在 `moe_mma_inputs` 与列路径按实际路由行原地直读输入；`67d58c5a` 进一步将 Apple7/8 `moe.narrowRows` 放宽至 `16`，完整覆盖单 lane DFlash2 验证步并彻底消除 1–16 行验证阶段的 `moe_gather_rows`；宽 GPU（`cores >= 24`）对 1–2 行步中的 1 行专家 tile 启用 `PairedLanes` 保持逐位一致。[MoE 计划](../runtime/ops/MoE.hpp#L453) · [MMA 入口](../runtime/metal/kernels/shared/moe_gguf_mma.metal#L30)
+1. **列投影与 Hyper-connection**。保留 `ec0a7e02` 的 `column_dot_live` 单行特化和每流一个 SIMD 组的融合上投影。`fde4e64a` 采用 1.8.1 的逐流归一化与小批量浮点投影。`3ffb048b` 恢复上游列分区策略，在符合条件的 1–2 行 HyperLow 下投影中使用[有序归约](../runtime/metal/kernels/decode/linear_gguf_ordered.metal)，修复旧 Split-K 改变 FP32 累加顺序导致的[输出分歧](./m2-max-benchmark-results.md#8-列投影修复与单行解码)。
+2. **MoE**。`4dc37fdc`、`46589146` 和 `ec0a7e02` 引入按有效行数选择的 lane pairing 与 8 行直读。`2b851e15` 为 38 核 Apple8 上符合条件的 Q4_K、Q6_K 和 IQ4_XS 单行解码加入专用 Gate/Up 内核。`daff3adc` 撤回 `67d58c5a` 的 9–16 行扩展，保留单行路径。[执行计划](../runtime/ops/MoE.hpp) · [内核选择](../runtime/ops/KernelSelection.cpp) · [MMA 内核](../runtime/metal/kernels/shared/moe_gguf_mma.metal)
 3. **Prefill ANE Offload**（`609cd077`、`1a0a4528`）：合入 `ops::AneMixer`，默认在 `m2max` 开启 gates-only 模式将 GDN / Attention 门控投影卸载至 FP16 ANE。[ANE Mixer](../runtime/ops/AneMixer.cpp#L115)
 4. **Sparse Attention INT8 KV 暂存、Block Indexer 优化与 Split-K 128 线程暂存**（`67d58c5a`）：为 INT8 KV 稀疏注意力启用 Query 分块暂存与 32-token `K/V/scale` 协作暂存（省 1 次屏障与 8× 重复读 K）；为 Apple7/8 Block Indexer 加入 16-byte XOR Swizzle 与首轮零桶 `simd_sum` 归约；为 Split-K 预填充启用 128 线程 `stage_half_group` 减半寄存器负载。[Sparse Attention](../runtime/metal/kernels/common/sparse_attention_sgf.h) · [Block Indexer](../runtime/metal/kernels/shared/block_indexer.metal) · [MMA Tile](../runtime/metal/kernels/common/gguf_mma_tile.h)
 
-**累计真实模型表现（38 核 M2 Max，`Qwen4-35B-A3B Q4_K_M` + `DFlash2`，`--kv-format int8 --weights auto`，六轮 A–B–C–C–B–A 对称交叉）**：
+**历史基准 `67d58c5a` 的真实模型表现（38 核 M2 Max，`Qwen4-35B-A3B Q4_K_M` + `DFlash2`，`--kv-format int8 --weights auto`，六轮 A–B–C–C–B–A 对称交叉）**：
 - **预填充**：`512`–`16384` 上下文较 `1.8.0-m1` 全面提速 **`+8.26%` ~ `+10.53%`**（其中 `67d58c5a` 在 `16K` 下较 `1a0a4528` 再快 **`+3.02%` ~ `+3.86%`**，单次 16K 请求省约 `1.36 s` TTFT）。
-- **16-row 验证单步耗时**：启动实测从 `42.02 ms`（`1.8.0-m1`）/ `42.52 ms`（`1a0a4528`）降至 **`38.15–40.30 ms`（中位 `38.92 ms`，`-7.4%` ~ `-8.5%`）**。
+- **16-row 验证单步耗时**：启动实测从 `42.02 ms`（`1.8.0-m1`）/ `42.52 ms`（`1a0a4528`）降至 **`38.15–40.30 ms`（中位 `38.92 ms`，`-7.4%` ~ `-8.5%`）**。 这组启动数据同时包含多项改动，不能单独归因于第 4 项。
 - **固定轨迹（`--verify-rows all`）端到端**：`~4K + 256` 总耗时较 `1.8.0-m1` 快 **`+13.21%`**（较 `1a0a4528` 快 **`+1.45%`**，解码吞吐 `80.73 tok/s`）；`~16K + 256` 总耗时较 `1.8.0-m1` 快 **`+7.50%`**（较 `1a0a4528` 快 **`+3.36%`**，16K 解码单步快 **`+1.50%`**）。默认 `--verify-rows auto` 下 `~4K + 256` 与 `~16K + 256` 总耗时亦分别较 `1.8.0-m1` 快 **`+9.89%`** 与 **`+7.81%`**。
 
 ## 分轨演进总表
@@ -42,8 +44,9 @@ Splash 相对链接以当前 `m2max` (`67d58c5a`) 为准。三个外部参考仓
 | **1** | ✅ 已完成 (`67d58c5a`) | 长上下文 / Prefill | Sparse Attention INT8 KV + Query 暂存 | PR #144 | **解码该内核 `-18.5%` ~ `-19.9%`**（16K: `2.162→1.738 ms`），**4K 预填充 `-11.4%`** | 已兼容 `SplashKvNvfp4` 并修复 `kValStride=36` 4 字节对齐读取 |
 | **2** | ✅ 已完成 (`67d58c5a`) | 长上下文 / Prefill | Block Indexer XOR Swizzle + 零分 SIMD 归约 | PR #144 | **16K `score_tree_sgf` `-19.5%`**（`0.174→0.140 ms`）；保留 `kSelectBits=11` | 已剔除 1024 线程下触发动态下标栈溢出的 `vals[8]` 局部缓存 |
 | **3** | ✅ 部分采用 (`67d58c5a`) | 长上下文 / Prefill | MMA Prefill 128 线程 Split-K Staging | PR #144 | **保留 `SplitStage=true`**（`split_bf16/bf16` 比值改善）；剔除两项退化子改动 | `kStride=kStep+4`（2-way bank conflict）与窄 N 分档（38 核尾波）实测退化已回退 |
-| **4** | ✅ 已完成 (`67d58c5a`) | DFlash2 服务 | 放宽 Apple7/8 MMA `narrow()` 至 `16` 行 | Splash `narrow()` + PR #144 | **16-row 单步 `-7.4%` ~ `-8.5%`**（中位 `38.92 ms`），单 lane 解码 `moe_gather_rows` 清零 | 多 lane `17–32` 行免 gather 收益面窄，留作多并发可选扩展 |
+| **4** | 已撤回（`daff3adc`） | DFlash2 服务 | Apple7/8 MMA 直读上限 8 → 16 行 | `67d58c5a` | 强制 16 行时，扩展版每步少 40 次 gather，平均 GPU 耗时增加 0.35% | 保留 8 行上限，16 行版归档于 `codex/apple78-moe16-retest` |
 | **5** | ⏳ 待推进 | DFlash2 服务 | 查找候选续写集中度信号（CPU 观测先行） | llama.cpp | 抑制发散前缀的无效复制链，把验证预算留给 DFlash2 | 纯 CPU、可并行实施；用有效 tok/s 而非接受率判优 |
+| **5.1** | 实验验证 | 代码回写 | JSON 转义 / diff 行前缀查找 | Strata | 两个固定 16 行样例同输出，解码吞吐分别提高 131% / 37% | 预设格式，不含分词，尚未合入 |
 | **6** | ❌ 实测归档 (`85e21579`) | DFlash2 服务 | 3–4 行专家独立寄存器列路径 | Strata、llama.cpp | 三种寄存器设计均通过验证但 8–16 行 `pooled` 慢于 8-row MMA **+10.5%** | Apple8 同 PSO 静态寄存器悬崖 + `8×8×8` 矩阵单元快于 96–128 条标量 FMA；已归档 `exp/m2max-moe-column-3-4-rows` |
 | **7** | ⏳ 待推进（>=64K 优先） | 长上下文 / Prefill | QSA 历史分段 Top-K | MLX-LM | 16K 下 Indexer 仅占预填充 `0.76%`；主要面向 `>=64K–1M` 压进 48 MB SLC | 归并内核须足够轻，避免在 `<=16K` 引入额外开销 |
 | **8** | ⏳ 待推进 | 长上下文 / Prefill | GDN Prefill v8（2 行/线程）对比 `1.8.0-m1` BF16 暂存 | PR #144 | `gdn_scan` 占 4K/16K 预填充 `5.3%–5.9%`（16K `782 ms`），`prepare` 占 `0.5%` | 须与 `1.8.0-m1` BF16 暂存做 ABBA 对照；量级跃迁需 chunkwise MMA |
@@ -62,7 +65,7 @@ Splash 相对链接以当前 `m2max` (`67d58c5a`) 为准。三个外部参考仓
 
 1. **Plain 1-token（2K 上下文）**：基线中位融合单步 `17.55 ms`，前五大热点依次为 `gguf_column_fused`（`2.231 ms`）、`moe_expert_gguf_mma_m8_gate_up`（`1.935 ms`）、`attention_q8_sparse_sgf_kv2_g8_vt`（**`1.581 ms`**，即便在 2K 已排全模型第 3）、`gguf_column_l`（`1.412 ms`）、`gguf_column_u`（`1.302 ms`）。
 2. **DFlash2 服务（2K / 16K 上下文）**：
-   - 基线 1-lane 预热步长阶梯为 `1-1: 19.02 ms`、`2-2: 22.89 ms`、`3-3: 24.98 ms`、`4-8: 30.86 ms`、`9-9: 36.13 ms`、**`10-16: 42.66 ms`**（`>8` 行因回退 `moe_gather_rows` 出现显著跳变；合入 Item 4 后降至 **`39.51–39.82 ms`**）。
+   - 基线 1-lane 预热步长阶梯为 `1-1: 19.02 ms`、`2-2: 22.89 ms`、`3-3: 24.98 ms`、`4-8: 30.86 ms`、`9-9: 36.13 ms`、**`10-16: 42.66 ms`**。`67d58c5a` 的 10–16 行预热降至 `39.51–39.82 ms`，该测量包含第 1–4 项改动。
    - **专家路由复用直方图**（`1 / 2-4 / 5-8 / 9-16 / 17+` 条路由）：DFlash2 单步每层平均激活 **`18.2–30.8` 个去重专家**，其中 `1` 条路由约 `9.7–17.5` 个、**`2–4` 条路由约 `6.8–11.4` 个**、`5–8` 条路由约 `1.0–5.3` 个。`--weights auto --verify-rows all` 下 `moe_expert_gguf_mma_m8_gate_up` + `_down` 合计耗时 `11.62 ms`（2K）/ `13.25 ms`（16K），占整个融合步（`31.01` / `32.35 ms`）的 **`37.5%`–`41.0%`**。
    - **稀疏注意力与索引器**：基线 `attention_q8_sparse_sgf_kv2_g8_vt` 在 2K 为 `1.594 ms`（峰值 `1.933 ms`）、16K 为 `2.162 ms`（峰值 `2.648 ms`）；合入 Item 1 后在 2K 降至 **`1.277 ms`**（峰值 `1.307 ms`），16K（`--weights original` 同口径）降至 **`1.738 ms`**（`-19.6%`）。16K 下 `block_indexer_score_tree_sgf` 从 `0.174 ms` 降至 **`0.140 ms`**（`-19.5%`）。
 3. **长提示 Prefill（4K / 16K 纯 Metal 逐内核归因）**：
@@ -113,16 +116,13 @@ Splash 相对链接以当前 `m2max` (`67d58c5a`) 为准。三个外部参考仓
 
 ---
 
-## 4. 放宽 Apple7/8 MMA `narrow()` 原地直读上限（✅ 已完成 · `67d58c5a`）
+## 4. Apple7/8 MoE 原地读取上限恢复为 8 行
 
-Apple7/8 的 MMA `RoutedInputPair`（[moe_gguf_mma.metal](../runtime/metal/kernels/shared/moe_gguf_mma.metal#L15)）按 8-row tile 内实际路由行精准索引，不存在 Apple9 Staged `narrow()` 在 9–16 行时整块乘 16 行的冗余计算。
+`67d58c5a` 把 [`moe.narrowRows`](../runtime/ops/KernelCalibration.hpp) 从 8 提高到 16，仍用 8 行 MMA tile。扩展版通过 `RoutedInputPair` 按路由索引直接读取，强制验证 16 行时每步可少调度 40 次 `moe_gather_rows`。12 月 11 日的启动校准同时改变了稀疏注意力、索引器与预填充，无法单独衡量这项优化。
 
-- **已落地修改**：在 [KernelCalibration.hpp](../runtime/ops/KernelCalibration.hpp) 将 Apple7/8 的 `moe.narrowRows` 从 `8` 提升至 `kApple10MoeNarrowRows`（`MOE_NARROW_ROWS = 16`），同步更新 [execution_plans_test.cc](../dev/tests/engine/execution_plans_test.cc)（顺带修复此前 `m2max` 在该测试上的遗留断言）、[kernel_selection_test.cc](../dev/tests/engine/kernel_selection_test.cc) 与 [kernel_selection_golden.txt](../dev/tests/engine/kernel_selection_golden.txt)（非 Apple7/8 改动行数为 `0`）。
-- **实测收益**：
-  - 单 lane `10-16 rows` 预热阶梯耗时从 `42.66 ms` 降至 **`39.51–39.82 ms`（`-6.7%` ~ `-7.4%`）**；
-  - `splash serve` 真实模型启动校验的 16-row 单步耗时从 `42.52 ms`（`1a0a4528`）/ `42.02 ms`（`1.8.0-m1`）降至 **`38.15–40.30 ms`（中位 `38.92 ms`，`-7.4%` ~ `-8.5%`）**；
-  - 单 lane DFlash2 解码与验证阶段 `moe_gather_rows` 调度次数彻底降为 **`0`**，`gguf-moe` 全格式（含流式专家槽位置换与 `bitwise`）回归全部通过。
-- **可选后续**：多并发（2–4 lanes）下 `17–32` 行验证步同样运行在 `tileRows() == 8` 上，若后续重点优化多并发投机吞吐，可再单独评估将多 lane 上限从 `16` 推至 `32`。
+12 月 14 日用同一模型、固定 16 行验证步做了两组[交叉对照](./m2-max-benchmark-results.md#7-单独复测-moe-原地读取上限)。独立移植版从 8 行上限改为 16 行后平均快 1.24%，但在含 #166 和 #167 的 `m2max` 上仅 2/6 轮更快，平均从 41.832 ms 增至 41.977 ms。没有观察到稳定收益。
+
+`daff3adc` 让 Apple7/8 的解码和预填充在 9–16 行恢复 gather，保留 1–8 行直读、单行 Gate/Up 与 8 行 MMA tile。Apple9 及以上策略不变。独立实验保存在 [`codex/apple78-moe16-retest`](https://github.com/yeli19950109/splash-m2/tree/codex/apple78-moe16-retest)，`7302e0bf` 为 8 行版，`d988c081` 仅增加 16 行上限及相应测试。
 
 ---
 
@@ -133,6 +133,75 @@ Apple7/8 的 MMA `RoutedInputPair`（[moe_gguf_mma.metal](../runtime/metal/kerne
 - **增量设计**：参考 llama.cpp `ngram-map` 的多候选集中度思想，在现有 SAM 状态上只增量增加一个“相同后缀后续分布集中度”观测信号，**第一阶段仅记录该信号与实际接受深度的相关性，不改变选路**；验证强相关后再介入验证预算分配。
 - **范围与约束**：统计严格限定在单请求内并设容量上限，覆盖恢复、回退、约束生成与停止边界；与模型权重里的 Qwen4 PLE n-gram 表完全独立。
 - **验收**：用有效 tok/s、每轮产出与验证行数共同判优，不以草稿接受率单独判优。[动态验证成本](../runtime/model/StepCosts.cpp#L290) · [验证预算](../runtime/model/VerifyBudget.cpp#L117)
+
+### 5.1 Strata 复查与 M2 Max 实测（2026-12-14）
+
+**代码代理经常把输入代码写回 JSON 字符串或补丁时，优先试变换后的提示查找。** 普通对话和从零写代码暂时沿用现状。没有发现足以重开 Item 6 的新内核。
+
+**版本核对。** 比较 [7db50583 到 68d642db](https://github.com/Niko1221/Strata/compare/7db50583baa0cb355bcb156cd51651260c771546...68d642db54d4e41054f74ff09d9d173dbcaa446d) 两个本地快照的目录树，99 个文件有变化，主要涉及安装、机型与模型选择、更新和测试。整个 `engine/` 只有 CMake 版本从 0.1.78 升到 0.1.79。两版 `engine/metal` 的 Git tree 均为 `b72445cf`，`engine/src` 均为 `9867c283`。下面复查的是两版共有的机制。
+
+#### 为什么 JSON 和 diff 有机会
+
+原文中的换行变成 JSON 里的 `\n`，引号也会转义。补丁则在行首多了空格、`+` 或 `-`。即使正文几乎逐字照抄，分词结果也可能每行断一次。Splash 的 [LookupIndex](../runtime/model/LookupProposals.hpp#L16) 已能在原 token 序列上找最长重复后缀。加大原文查找表解决不了这种断点。
+
+Strata [按提示末尾最多 32,768 token 建变换索引][strata-build]，只在输出显示对应格式时启用。JSON 用字符串体转义，diff 分三种行前缀，隔开各段。[选择器][strata-select]让原文在同长度时优先，原文已足够长且能填满窗口时直接返回。[连续 8 次零命中就暂停 16 轮][strata-silence]，两种格式分开计数。[通用服务入口][strata-codec]的 `STRATA_SUFFIX_SHADOW` 在 Metal 上需显式开启。
+
+**离线筛查。** 从本机单 lane、`--verify-rows all` 的五条实际生成轨迹，在每步 anchor 之后还有至少 15 个已知输出 token 的位置，比较 Splash 原文建议和补充 Strata 变换建议后的连续正确长度。使用 Strata 的 `SuffixDrafter` 和本地 Qwen4 tokenizer 回调，变换匹配严格更长才替换，未模拟失败静默。分母是基线步数，比较窗口可重叠，无法直接换算吞吐。
+
+| 输入与输出 | 可比较步 | 变换建议更好 / 更差 | 平均连续正确 token，最多 15 |
+|---|---:|---:|---:|
+| 罗马史自由写作 | 164 | 0 / 0 | 0 → 0 |
+| 代码写入 JSON | 102 | 87 / 0 | 1.66 → 13.16 |
+| 代码改名生成 diff | 104 | 48 / 1 | 1.55 → 5.72 |
+| 原样复述代码 | 54 | 0 / 0 | 14.72 → 14.72 |
+| 从零编写合并区间函数 | 93 | 0 / 0 | 0.66 → 0.66 |
+
+#### 临时原型与设备结果
+
+在 `388f064a` 的临时源码副本用 [decode-profile](../dev/benchmarks/decode_profile.mm#L643) 测试。A 保持原文查找。B 预先按任务给出对应的变换 token 序列，在 [proposeLookup](../runtime/model/Runtime.cpp#L2892) 线性搜索 3–64 token 后缀，严格更长才替换，原文匹配至少 12 且能填满候选时保留原文。只看提示和已提交历史及当前 anchor。保留 DFlash2、原接受率表、[树选择](../runtime/model/Runtime.cpp#L2831)与目标验证。**未向项目运行时合入原型。**
+
+- M2 Max，Qwen4-35B-A3B-Uncensored Q4_K_M + DFlash2，单 lane 贪婪解码，INT8 KV、FP32 state、`--weights auto --ple-memory 233M`。两题都使用 [chat_prompts.py 第 100–148 行](../dev/benchmarks/chat_prompts.py#L100) 作为代码片段，一题原样写入 JSON 的 `content`，另一题把 `tokenizer` 参数改名为 `encoder` 并输出 unified diff。输入 476 / 481 token，输出上限 512。
+- 每题每档预跑 4 步再 A–B–B–A，各臂两次取算术平均。表中吞吐为输出 token 数除以解码 wall time，含每步查找及记录 token 的耗时，**不含预填充、变换与分词、自动识别格式和 HTTP 开销**。每题仅一个样本，auto 共用进程内学习状态。
+
+| 验证方式 | 任务 | 步数 A → B | 解码 ms A → B | tok/s A → B | 输出核对 |
+|---|---|---:|---:|---:|---|
+| all，8 行 | JSON | 104 → 66 | 3355 → 2176 | 144.8 → 222.4 | 末尾换行不同 |
+| all，8 行 | diff | 107 → 94 | 3465 → 3076 | 147.8 → 166.5 | 512 token 一致 |
+| 强制 16 行 | JSON | 89 → 37 | 3990 → 1728 | 121.8 → 281.3 | 486 token 一致 |
+| 强制 16 行 | diff | 97 → 70 | 4248 → 3099 | 120.5 → 165.2 | 512 token 一致 |
+| auto | JSON | 102 → 35.5 | 3411 → 1567 | 142.5 → 309.5 | 一次 B 少了末尾换行 |
+| auto | diff | 107 → 81.5 | 3506 → 2867 | 146.1 → 178.6 | 一次 A 的补丁头和正文不同 |
+
+**同输出下最有说服力的是强制 16 行的 JSON（+131%）和 diff（+37%）。** JSON 每步耗时从约 44.8 ms 增至 46.7 ms，平均产出从 5.46 增至 13.14 token，收益来自少跑 52 次目标验证。diff 在 B 的 8 行与 16 行吞吐接近，固定放宽行数未必划算。JSON 均可解析，但输入片段的首尾空白没有完全保留。diff 测到输出上限，未验证补丁能否应用。auto 下的 +117% / +22% 只作方向判断。三个对照任务只做了回放，尚无通用加速或无回退证据。
+
+**行数口径更正。** [草稿块为 8 行，验证上限为 16 行](../runtime/metal/abi/ExecutionGeometry.h#L6)。[chooseStep](../runtime/model/Runtime.cpp#L2992) 在 all 下走 [StepCosts::block](../runtime/model/StepCosts.cpp#L239)，使用[窄档上限](../runtime/ops/LaneRows.hpp#L30)。本次实际最大验证行数分别为 8、16、16。原报告的单 lane all 普查只能代表 8 行。测 Item 4 的 9–16 行路径时加 `--step-rows 16`，另测 auto 的实际分布。
+
+#### 移植顺序及退出条件
+
+1. **先做可关闭的 JSON 查找。** 在有原 tokenizer 的服务端生成有上限的变换序列，按请求传给运行时。只将其用作候选，绝不写入原始历史或 KV。先限单 lane、无 token mask、无强制链，单独统计来源、建表时间和实际接受深度，避免污染原文的 [LookupAcceptance](../runtime/model/Runtime.cpp#L3361)。覆盖提示恢复、取消、跨请求隔离、Unicode、转义与特殊 token。对照未启用时的输出和时延，保留 all 原有可复现路径。
+2. **再做 diff。** 用真实编辑记录测完整补丁的应用率、测试通过率及每个成功任务的总时间。加入不需要复制的对照组，计入分词、索引内存、TTFT 和多 lane 排队。若端到端收益消失或正确性退化，停在实验分支。
+3. **暂不按匹配长度跳过 DFlash2。** Strata [Metal 长匹配阈值为 8][strata-defer]，条件见[窗口规则][strata-rule]。本次 diff 回放，原文匹配 ≥8 的 21 步里有 2 步首个建议就错，补充变换后为 68 步中 12 步。Splash 的 [draft 与 target 分段提交](../runtime/model/Runtime.cpp#L4400)会重叠 CPU 编码和 GPU 执行，跳过草稿还要维护[已接受位置的 ring 更新](../runtime/model/Runtime.cpp#L3114)。只有在高置信复制段验证节省的时间超过丢失分支和暴露的 CPU 成本后才值得做。
+
+#### 其他候选的取舍
+
+| 机制 | M2 Max 上的判断 |
+|---|---|
+| [GDN 分块 WY][strata-wy] | 对应 Item 8 的矩阵化方向。[显式开关][strata-wy-plan]控制 32-token 分块，`gdn_cprep2` 做三角求解，`gdn_cstate2` 合并块间状态更新和块内输出。仅后者的静态线程组数组就有 28 KiB。按 32 个值头、2048 token，U/W/log-gate/M 四个 FP32 工作区共 72.25 MiB。Strata 用 `h % hkn`，Splash [用分组整除](../runtime/metal/kernels/prefill/gdn.metal#L44)，还要适配状态布局、BF16 暂存及块尾。按旧报告占比，即使 scan 耗时减半，总预填充时间也只降约 2.7%–3.0%，未计额外开销。仅在长预填充为主时单测完整两阶段和状态误差。 |
+| [MoE 不等长分块][strata-moe] | Strata v6 对同一专家的多个 16 行子块共享权重解码。Splash [已按 8/16/24/32 行选择有效片段](../runtime/metal/kernels/shared/moe_gguf_mma.metal#L142)并[共享暂存权重](../runtime/metal/kernels/common/gguf_mma_tile.h#L143)。跨 32 行继续复用只适合另测大预填充。单 lane 先保留现有 m8。 |
+| [DFlash2 词表裁剪与 Q8 头][strata-head] | Splash [已有按最近 64 token 选择子词表和全词表的机制](../runtime/model/DFlashDraft.hpp#L292)。Strata 另做 Q8 重量化会改变草稿 logits，不直接移植。 |
+| [多次出现取共同续写][strata-cons] | 可作为 Item 5 观测对照。对 JSON 转义与 diff 行前缀导致的断链无能为力，优先级低于增加变换候选。 |
+
+[strata-build]: https://github.com/Niko1221/Strata/blob/68d642db54d4e41054f74ff09d9d173dbcaa446d/engine/src/spec/suffix_drafter.cpp#L647-L687
+[strata-select]: https://github.com/Niko1221/Strata/blob/68d642db54d4e41054f74ff09d9d173dbcaa446d/engine/src/spec/suffix_drafter.cpp#L917-L990
+[strata-silence]: https://github.com/Niko1221/Strata/blob/68d642db54d4e41054f74ff09d9d173dbcaa446d/engine/src/spec/suffix_drafter.cpp#L394-L429
+[strata-codec]: https://github.com/Niko1221/Strata/blob/68d642db54d4e41054f74ff09d9d173dbcaa446d/engine/src/program/generate.cpp#L17864-L17882
+[strata-defer]: https://github.com/Niko1221/Strata/blob/68d642db54d4e41054f74ff09d9d173dbcaa446d/engine/src/program/generate.cpp#L24770-L24788
+[strata-rule]: https://github.com/Niko1221/Strata/blob/68d642db54d4e41054f74ff09d9d173dbcaa446d/engine/include/strata/spec/window_rule.hpp#L40-L67
+[strata-wy]: https://github.com/Niko1221/Strata/blob/68d642db54d4e41054f74ff09d9d173dbcaa446d/engine/metal/kernels/gdn_prompt.metal#L603-L727
+[strata-wy-plan]: https://github.com/Niko1221/Strata/blob/68d642db54d4e41054f74ff09d9d173dbcaa446d/engine/metal/src/engine/prompt_chain.inc#L165-L184
+[strata-moe]: https://github.com/Niko1221/Strata/blob/68d642db54d4e41054f74ff09d9d173dbcaa446d/engine/metal/kernels/moe_mm.metal#L1404-L1412
+[strata-head]: https://github.com/Niko1221/Strata/blob/68d642db54d4e41054f74ff09d9d173dbcaa446d/engine/metal/src/engine/dflash2.inc#L314-L348
+[strata-cons]: https://github.com/Niko1221/Strata/blob/68d642db54d4e41054f74ff09d9d173dbcaa446d/engine/src/spec/suffix_drafter.cpp#L880-L915
 
 ---
 
@@ -203,7 +272,7 @@ MLX-LM 的 Qwen4 索引器在较长查询批次中沿历史块分段计算分数
 
 将旧文档的第 2 项（短批次融合选路+分组）与第 3 项（低复用直接计算）收敛为一个更精准的结论：
 
-- **注意生产环境边界**：Splash 的生产服务端 `splash serve` 在引擎内存审计（[MemoryAudit.cpp](../runtime/engine/MemoryAudit.cpp#L51)）中强制要求加载 `draft/` 草稿模型，因此线上单请求解码实为 DFlash2 树验证（8–16 行/步），只有 `decode-profile --plain 1` 等离线评测工具才会持续运行 `rows == 1`，优先级低于第 5–9 项。
+- **注意生产环境边界**：Splash 的生产服务端 `splash serve` 在引擎内存审计（[MemoryAudit.cpp](../runtime/engine/MemoryAudit.cpp#L51)）中强制要求加载 `draft/` 草稿模型，因此线上单请求解码实为 DFlash2 树验证（单 lane 的 `all` 常规步为 8 行，`auto` 动态选行），只有 `decode-profile --plain 1` 等离线评测工具才会持续运行 `rows == 1`，优先级低于第 5–9 项。
 - **只做 `rows == 1` 静态快路径**：单行输入选 8 个路由专家必然互不相同（复用率恒为 1），加上 1 个共享专家共 9 个独立槽位。在专家全常驻且 `rows == 1` 时，直接按静态网格 `(columns, 9, 1)` 调度 Gate/Up 和 Down（按 `selectedExperts[slot]` 索引权重、直接读原输入、按原槽合并），一步消除分组与间接 dispatch（2K Plain 普查中 `moe_group_routes` + `moe_route_select` 约 `0.4–0.5 ms`）。
 - **绝不泛化到多行低复用动态选路**：在 DFlash2 验证（`rows >= 4`）下，单步每层平均激活 `18–31` 个去重专家承接 `64–128` 条路由（专家复用率 >2×–4×），跳过分组会让权重访存翻倍并引发未验证空行的空闲 TG 损耗。
 
@@ -246,7 +315,7 @@ build/engine-tests/decode-profile build/splash.metallib "$MODEL_ROOT" \
   $chat_args --widths 1 --warmups on --warmup-widths 1 --plain 1 --census on --attribute off \
   --prompt-tokens 2048 --cycles 64 --kv-format int8 --weights auto
 
-# 2. DFlash2 固定完整草稿树服务（短/长上下文 + 融合普查）
+# 2. DFlash2 单 lane 固定 8 行草稿块。另加 --step-rows 16 可单测 16 行。
 build/engine-tests/decode-profile build/splash.metallib "$MODEL_ROOT" \
   $chat_args --widths 1 --warmups on --warmup-widths 1 --census on --attribute off \
   --prompt-tokens 2048 --cycles 40 --kv-format int8 --weights auto --verify-rows all

@@ -1,8 +1,10 @@
 # Apple M2 Max 真实模型基准测试与第 0–4 项移植对比
 
-2026-12-11 · Apple M2 Max (38-core Apple8 GPU, 12-core CPU, 64 GiB 统一内存) · Qwen4-35B-A3B · Splash `m2max`
+初测 2026-12-11 · 复测 2026-12-14 · Apple M2 Max (38-core Apple8 GPU, 12-core CPU, 64 GiB 统一内存) · Qwen4-35B-A3B · Splash `m2max`
 
-本文记录 [Apple M2 Max 推理优化移植与演进分析](./m2-max-porting-analysis.md) 中 **第 0–4 项** 落地筛选后的内核级归因与真实模型端到端服务对比结果。所有服务级测试均采用 **A–B–C–C–B–A** 六轮对称交叉顺序在静默 GPU 上串行执行，以抵消热态与频率漂移。
+**当前 `m2max` 保留 Apple7/8 的 1–8 行 MoE 直读，9–16 行恢复 gather。** [第 7 节](#7-单独复测-moe-原地读取上限)列出固定 16 行的交叉复测，[第 8 节](#8-列投影修复与单行解码)记录 #166 的输出修复与 #167 的单行测试。
+
+第 1–6 节保留 12 月 11 日的[移植实验](./m2-max-porting-analysis.md)。下文 `m2max_new` 特指 `67d58c5a`。当时的服务级测试采用 A–B–C–C–B–A 六轮对称交叉顺序，串行执行以减小热态与频率漂移。
 
 ---
 
@@ -12,7 +14,7 @@
 
 - **硬件**：Apple M2 Max（Apple8 GPU 38 核，CPU 12 核，统一内存 64 GiB，热态全程 `nominal`）
 - **目标模型**：`OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF:Q4_K_M`（专家常驻 18,641 MiB，PLE 流式读取 + 233 MiB 行缓存）
-- **草稿模型**：`Qwen4-35B-A3B-DFlash2`（BF16，16-row 树验证）
+- **草稿模型**：`Qwen4-35B-A3B-DFlash2`（BF16，每 lane 草稿块 8 行，目标验证上限 16 行）
 - **公共运行参数**：`--kv-format int8 --weights auto --max-cache-disk 0 --offline --language-only`（16-bit 投影在 `--weights auto` 下运行为 `Q8_0`，激活保持 `bf16`）
 - **请求参数**：`temperature=0.0`、`seed=42`、`reasoning_effort="low"`，每次请求使用唯一前缀避免跨请求 KV 缓存命中干扰
 
@@ -34,7 +36,7 @@
 | **Item 1** | Sparse Attention INT8 KV + Query 共享内存暂存 | **保留** | [paged_attention_sgf.h](../runtime/metal/kernels/common/paged_attention_sgf.h) 改为 4 字节对齐 `uint` 读取消除 `kValStride = 36` 非对齐访问；[sparse_attention_sgf.h](../runtime/metal/kernels/common/sparse_attention_sgf.h) 与 [sparse_attention.metal](../runtime/metal/kernels/shared/sparse_attention.metal) 为 `int8_t` 开启 `kStagedQueryBlocks = 1` 与 `StageKeys = true`，每 32-token 步省 1 次屏障。解码该内核耗时下降 **`-18.5%` ~ `-19.9%`**（2K: `1.594 → 1.277 ms`，16K: `2.162 → 1.738 ms`），4K 预填充下降 **`-11.4%`**（`373.63 → 331.16 ms`） |
 | **Item 2** | Block Indexer XOR Swizzle + 零桶 SIMD 归约 | **保留精简版** | [block_indexer.metal](../runtime/metal/kernels/shared/block_indexer.metal) 在 Apple7/8 寄存器路径加入 `c ^ (row & 7)` 消除 bank 冲突，并在 `indexer_select_row` 首轮对 `bin == 0u` 做 `simd_sum` 归约（剔除 1024 线程下引发动态索引栈溢出的局部数组缓存）。16K 下 `block_indexer_score_tree_sgf` 下降 **`-19.5%`**（`0.174 → 0.140 ms`） |
 | **Item 3** | MMA Prefill 128 线程 Split-K Staging | **保留 `SplitStage`，剔除两项退化子改动** | [gguf_mma_tile.h](../runtime/metal/kernels/common/gguf_mma_tile.h) 保留 `stage_half_group` 与 `PrefillStageLoader<F, true>`（Split-K 预填充由 128 线程分担解码，减半寄存器占用）。**剔除** PR #144 的 `kStride = kStep + 4`（18 word 步长导致 `18*7 + 2 = 128 ≡ 0 (mod 32)` 二路 bank 冲突，4K 预填充退化 `+105 ms`）与 `kMmaNarrowNPrefillTiers`（`N=256` 取消 Split-K 后 `grid=128` 在 38 核 GPU 上产生 `128/38 = 3.37` 尾波闲置，退化 `+37.6 ms`） |
-| **Item 4** | 放宽 Apple7/8 `moe.narrowRows` 至 `16` 行 | **保留** | [KernelCalibration.hpp](../runtime/ops/KernelCalibration.hpp) 将 Apple7/8 `moe.narrowRows` 从 `8` 提升至 `16`（保持 8-row MMA tile，按 `RoutedInputPair` 直读有效路由行），完整覆盖单 lane 9–16 行验证步并省去每步 40 次 `moe_gather_rows` 调度。`splash serve` 启动实测 16-row 单步耗时从 `42.52 ms`（`m2max_prev`）/ `42.02 ms`（`splash-m1`）降至 **`38.15–40.30 ms`（中位 `38.92 ms`，`-7.4%` ~ `-8.5%`）** |
+| **Item 4** | Apple7/8 `moe.narrowRows` 从 8 放宽至 16 | **12 月 14 日撤回** | 早期 16 行启动校准从 `42.52 ms`（`m2max_prev`）和 `42.02 ms`（`splash-m1`）降至 `38.15–40.30 ms`（中位 `38.92 ms`）。这 7.4%–8.5% 的降幅包含多项改动。[单独复测](#7-单独复测-moe-原地读取上限)未在 `m2max` 上复现稳定收益。 |
 
 ---
 
@@ -57,9 +59,11 @@
 
 ## 4. 解码与端到端对比
 
-### 4.1 固定完整草稿树轨迹（`--verify-rows all`，A–B–C–C–B–A）
+### 4.1 固定草稿块（`--verify-rows all`，A–B–C–C–B–A）
 
-默认 `--verify-rows auto` 会依据进程启动测得的步长成本表动态裁剪每步验证的草稿行数，导致贪婪采样在不同运行间走入不同文本分支、草稿接受率在 `0.20–0.34` 之间波动。开启官方确定性评测参数 `--verify-rows all` 后，每步固定验证完整 16 行草稿块，`m2max_prev` 与 `m2max_new` 在全部 4 组提示词上的输出文本 `SHA-1`、解码步数与草稿接受率 **100% 一致**：
+默认 `--verify-rows auto` 会依据进程启动测得的步长成本表动态选择每步验证行数，贪婪采样在不同运行间可能走入不同文本分支，草稿接受率在 `0.20–0.34` 之间波动。开启 `--verify-rows all` 后，单 lane 常规步按 **8 行**草稿块验证，`m2max_prev` 与 `m2max_new` 在全部 4 组提示词上的输出文本 `SHA-1`、解码步数与草稿接受率 **100% 一致**。
+
+> 2026-12-14 更正行数口径，原测量值保留。[用量上限](../runtime/metal/abi/ExecutionGeometry.h#L6)区分 8 行草稿块和 16 行目标验证上限。[固定步](../runtime/model/StepCosts.cpp#L239)每 lane 最多 8 行。上表 Item 4 的 16 行启动校准与本节是两项独立测量，单 lane 的 `all` 对照无法隔离 9–16 行免 gather 的收益。
 
 | 场景 | 指标 | `splash-m1` | `m2max_prev` (`1a0a4528`) | `m2max_new` (Items 1–4) | vs `splash-m1` | vs `m2max_prev` |
 |---|---|---:|---:|---:|---:|---:|
@@ -92,12 +96,12 @@
 
 在常驻 PLE、无网络/HTTP 开销的纯 Metal GPU 融合命令普查中，`m2max_new` 在 2K 与 16K 上下文下的主要内核分布如下：
 
-| 指标 / Pipeline | 2K 上下文 (16-row 完整验证) | 16K 上下文 (16-row 完整验证) | 说明 |
+| 指标 / Pipeline | 2K 上下文 (8 行草稿块) | 16K 上下文 (8 行草稿块) | 说明 |
 |---|---:|---:|---|
-| 融合单步中位 GPU 耗时 | **`31.01 ms`** (wall `31.29 ms`) | **`32.35 ms`** (wall `32.67 ms`) | 16K 全 16 行验证仍优于基线 auto 的 `33.29 ms` |
+| 融合单步中位 GPU 耗时 | **`31.01 ms`** (wall `31.29 ms`) | **`32.35 ms`** (wall `32.67 ms`) | 基线 auto 的 `33.29 ms` 使用动态行数，两者工作量可能不同 |
 | `moe_expert_gguf_mma_m8_gate_up` | `7.534 ms` (40 次) | `8.613 ms` (40 次) | 原地直读（`narrowRows = 16`） |
 | `moe_expert_gguf_mma_m8_down` | `4.090 ms` (40 次) | `4.641 ms` (40 次) | 原地直读（`narrowRows = 16`） |
-| `moe_gather_rows`（解码阶段） | **`0 次` (`0.000 ms`)** | **`0 次` (`0.000 ms`)** | 1–16 行验证步彻底消除 gather |
+| `moe_gather_rows`（解码阶段） | **`0 次` (`0.000 ms`)** | **`0 次` (`0.000 ms`)** | 本组覆盖单 lane 的 8 行步。16 行可用 `decode-profile --step-rows 16` 单测 |
 | `gguf_decode_sgf_q80_l1_a` | `2.633 ms` (162 次) | `3.044 ms` (162 次) | `--weights auto` 下的 Q8_0 投影 |
 | `attention_q8_sparse_sgf_kv2_g8_vt` | **`1.277 ms`** (10 次) | **`2.061 ms`** (10 次) | Item 1 INT8 KV + Query 暂存优化 |
 | `verify_gdn_fused_table16f_vh32_f32` | `1.440 ms` (30 次) | `1.406 ms` (30 次) | GDN 状态递推验证 |
@@ -111,3 +115,57 @@
 - **架构行数预算**：`python3 dev/tools/check_architecture.py` 通过（`runtime/engine: 35944 / 35944`）。
 - **全设备执行计划黄金校验**：`kernel-selection` 覆盖 23 款设备共 9,470,926 个执行计划与 3,142 条 Metal pipeline 全部通过；[kernel_selection_golden.txt](../dev/tests/engine/kernel_selection_golden.txt) 仅更新 Apple7/8 (`7,*`、`8,*`) 的 9–16 行 MoE 原地直读组，Apple9/10/11 改动行数为 **`0`**。
 - **引擎与算子测试**：`execution-plans`、`operator-workspace`、`linear-plan`（CPU + Metal）、`qwen4-kernels`（含 `bitwise`）、`gguf-projection`（48 种量化格式 + Apple7/8 `prefill split-K` S2–S16 `bitwise`）、`gguf-moe`（含流式专家槽位置换与 `bitwise`）、`attention-variants`、`q8-chunked-prefill`、`q8-flash-attention`（至 32K 稀疏树注意力）全部通过。
+
+## 7. 单独复测 MoE 原地读取上限
+
+2026-12-14，`daff3adc` 将 Apple7/8 的 [MoE 直读上限](../runtime/ops/KernelCalibration.hpp) 恢复为 **8 行**。在当前分支上，16 行版比 8 行版少 40 次 gather，融合 GPU 耗时平均增加 0.35%，墙钟耗时每 token 减少 0.21%。两项差异的配对区间均包含零，尚无稳定加速证据。
+
+### 方法与版本
+
+在同一台 38 核 M2 Max 上使用第 1 节的 Qwen4 Q4_K_M 和 DFlash2，固定单 lane、2,048 token 提示、INT8 KV、BF16 激活、FP32 状态。每次都强制验证 16 行，表中 8 和 16 指允许原地读取的行数上限。单 lane 的 `--verify-rows all` 常规步只有 8 行，需显式指定 `--step-rows 16` 才能测到这项差异。
+
+```sh
+build/engine-tests/decode-profile build/splash.metallib "$MODEL_ROOT" \
+  --widths 1 --kv-format int8 --prompt-tokens 2048 --cycles 48 \
+  --verify-rows all --attribute off --census on --census-cycles 8 \
+  --activations bf16 --step-log on --step-rows 16
+```
+
+- **独立移植**。A 为上游 1.8.1 `26030393`，B 为 8 行版 `7302e0bf`，C 为 16 行版 `d988c081`。B 和 C 的 Metal 库完全相同。测试顺序为 ABC、CBA、BCA、ACB、CAB、BAC。两项移植归档于 [`codex/apple78-moe16-retest`](https://github.com/yeli19950109/splash-m2/tree/codex/apple78-moe16-retest)。
+- **当前分支**。D 为回退后的 8 行版 `daff3adc`，E 为回退前的 16 行版 `2b851e15`。两版共用 Metal 库，均含 #166、#167。测试顺序为 DE、ED、ED、DE、DE、ED。重建 D 后的 `decode-profile` 与受测二进制逐字节一致。
+- **计时**。每版预热一次后串行测试。每次独立启动，记录 48 个融合 GPU 周期的中位数，再对六轮取算术平均。另用 8 个周期回放统计内核。监测未发现其他推理测试进程重叠，仍有桌面等后台 GPU 占用。
+
+### 每轮融合 GPU 时间（ms）
+
+| 轮次 | A 上游 | B 独立 8 行 | C 独立 16 行 | D 分支 8 行 | E 分支 16 行 |
+|---|---:|---:|---:|---:|---:|
+| 1 | 41.69 | 43.34 | 41.86 | 42.13 | 42.85 |
+| 2 | 40.93 | 41.77 | 41.15 | 41.95 | 42.39 |
+| 3 | 42.03 | 42.90 | 42.53 | 41.53 | 41.05 |
+| 4 | 42.61 | 42.40 | 42.31 | 42.55 | 41.33 |
+| 5 | 40.81 | 42.20 | 41.58 | 41.57 | 42.37 |
+| 6 | 41.07 | 41.77 | 41.79 | 41.26 | 41.87 |
+| 均值 | 41.523 | 42.397 | 41.870 | **41.832** | **41.977** |
+| 中位数 | 41.380 | 42.300 | 41.825 | 41.760 | 42.120 |
+
+下表用六轮同轮差值和 t 分布估算 95% 区间，样本量较小。负数表示 16 行版耗时更短。
+
+| 对照 | 平均差（ms） | 相对变化 | 16 行版更快 | 近似 95% 区间（ms） |
+|---|---:|---:|---:|---:|
+| C − B | −0.527 | −1.24% | 5/6 | [−1.090, +0.037] |
+| C − A | +0.347 | +0.83% | 1/6 | [−0.075, +0.768] |
+| E − D | +0.145 | +0.35% | 2/6 | [−0.710, +1.000] |
+
+在 `m2max` 上，墙钟时间从 17.832 降至 17.795 ms/token，两版各胜三轮，差值区间为 [−0.152, +0.079] ms/token。16 行直读把每周期调度数从 1,140 降至 1,100。回放中省去的 gather 约为 0.170 ms，Down 耗时增加约 0.211 ms。回放分项不能直接相加推算融合周期耗时。
+
+**异常与一致性**。30 次正式运行的 1,440 个周期中，超过 60 ms 的 60 个周期恰好是每次启动的前两个。其余 1,380 个周期最高 47.09 ms。排除前两步再比较，E 仍比 D 慢 0.41%。本轮未复现此前持续多步的异常，无法确定上次异常的原因。全部运行的输出摘要均为 `aa49e6a1a81d1bb1`，平均 2.48 token/周期，专家路由直方图一致。
+
+**回归检查**。`execution-plans`、`model-execution-plans`、`operator-workspace` 和 `gguf-moe`（Q4_K、Q6_K、Q2_0、IQ4_XS、NVFP4）通过。`kernel-selection` 验证了 23 种设备、8,533 组调度记录及 3,606 条 Metal pipeline。只有 Apple7/8 的 144 组调度快照改变。
+
+## 8. 列投影修复与单行解码
+
+[#149 的拆分记录](https://github.com/paperniuk/splash/pull/149#issuecomment-7685204072)中第 7 个计时 token 的分歧发生在 [#166](https://github.com/paperniuk/splash/pull/166) 早期版本 `efeab6e1`。旧 Split-K 改变了 FP32 归约顺序。修订版 `90243000` 恢复上游分区策略，以 `gguf_column_l_ordered` 对符合条件的 1–2 行 HyperLow 下投影按原次序求和。`m2max` 通过 `3ffb048b` 引入该修复，保留上游 1.8.1 的逐流归一化和本地融合上投影。
+
+- **输出核对**。第 7 个计时 token 从 `60552` 恢复为上游的 `10776`。单行聊天、计数、双行聊天和 DFlash2 分别核对 48、128、48、34 个 token ID，共 258 个，全部与 `26030393` 相同。合入 [#167](https://github.com/paperniuk/splash/pull/167) 后的 `2b851e15` 也通过了这四组对照。该验证仅覆盖固定测试轨迹，`auto` 仍可能选择不同的验证行数。
+- **独立 #166**。38 核 M2 Max 上按 ABBA 复测，单行 GPU 吞吐从 52.83 提升至 56.71 tok/s（+7.3%），四次输出摘要均为 `757939e8e98e3185`。
+- **分支组合**。单行按 A–B–C–C–B–A 测量，每次 48 个周期。A 为 `fde4e64a`（57.01 tok/s），B 加入 #166（59.10 tok/s），C 再加入 #167（60.51 tok/s）。A 与 B 的输出摘要不同，B 和 C 均与上游一致。该组与独立 #166 的基线不同，不能叠加百分比或将单行吞吐变化直接用于预测 DFlash2 服务性能。
