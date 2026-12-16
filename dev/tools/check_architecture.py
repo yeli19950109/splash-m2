@@ -229,9 +229,9 @@ NOTE_ALLOWANCE: dict[str, int] = {
 }
 # runtime/engine's production lines, which go down unless the owner raises
 # them; why each raise was made is in the git log of this line.
-# The Apple7/8 port adds 273 over upstream's 36,384.
+# The Apple7/8 port adds 278 over upstream's 36,500.
 # The M2 Max branch adds 60 lines for ANE mixer startup, idle release and restore.
-ENGINE_LINE_BUDGET = 36_717
+ENGINE_LINE_BUDGET = 36_838
 C_LIKE_SUFFIXES = SOURCE_SUFFIXES | {".swift"}
 HASH_COMMENT_SUFFIXES = {"", ".sh", ".bash", ".fish", ".mk", ".yml", ".yaml", ".toml"}
 C_LIKE_COMMENT = re.compile(

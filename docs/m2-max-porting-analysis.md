@@ -1,10 +1,12 @@
 # Apple M2 Max 推理优化移植与演进分析
 
-2026-12-14 · Apple M2 Max (38-core Apple8) · Qwen4-35B-A3B · Splash `m2max`
+2026-12-16 · Apple M2 Max (38-core Apple8) · Qwen4-35B-A3B · Splash `m2max`
 
 **12 月 14 日更新。** `m2max` 已合入 [Shadow SAM（#168）](https://github.com/paperniuk/splash/pull/168) 的 `97e1ad57`，在自适应验证时为代码回写提供 JSON 转义和 diff 行前缀候选。升级时需同时更新 Python 服务端和原生引擎。详见[第 5.1 节的适用条件和实测限制](#51-strata-复查与-m2-max-实测2026-12-14)。
 
-**当前分支基于 1.8.1。** `fde4e64a` 合入上游，`3ffb048b` 修复 HyperLow 输出差异，`2b851e15` 加入单行 MoE 专用内核。`67d58c5a` 的第 1–3 项保留，第 4 项在 12 月 14 日独立复测后撤回。详见[分支复测](./m2-max-benchmark-results.md#7-单独复测-moe-原地读取上限)。
+**当前分支基于 1.8.2。** 合入 [apple7-m1-1.8.2 的 `9fbac1ee`](https://github.com/paperniuk/splash/commit/9fbac1eeda90a5836629f0e8c01a4c333bb0d211)，稀疏注意力沿用新版的 KV 布局与 NVFP4 加载方式，保留本地 INT8 查询分块暂存。oQh 的 trellis 专家使用上游专用路径。下文历史测量仍对应各自的版本。
+
+在 1.8.1 上，`3ffb048b` 修复 HyperLow 输出差异，`2b851e15` 加入单行 MoE 专用内核。`67d58c5a` 的第 1–3 项保留，第 4 项在 12 月 14 日独立复测后撤回。详见[分支复测](./m2-max-benchmark-results.md#7-单独复测-moe-原地读取上限)。
 
 - **长上下文与预填充轨**：已完成 **Sparse Attention INT8 KV + Query 暂存**（Item 1，该内核解码 `-18.5%` ~ `-19.9%`、4K 预填充 `-11.4%`）、**Block Indexer XOR Swizzle + 零分 SIMD 归约**（Item 2，16K `score_tree` `-19.5%`）与 **MMA Prefill 128 线程 Split-K Staging**（Item 3，保留 `SplitStage = true`，经硬件归因剔除两项 38 核负收益改动）；后续面向超长上下文（`>= 64K`）推进 **QSA 历史分段 Top-K**（Item 7）及 **GDN Prefill v8 对照实测**（Item 8）。
 - **DFlash2 服务**。Apple7/8 保留 1–8 行原地读取。9–16 行恢复 gather。3–4 行专家独立寄存器列路径（第 6 项）在 8–16 行 `pooled` 测试中慢约 10.5%，已归档至 `exp/m2max-moe-column-3-4-rows`（`85e21579`）。代码回写使用第 5.1 节的变换查找，仍由目标模型验证。
@@ -16,7 +18,7 @@
 
 | 来源 | 分支 / 固定提交 | 代码入口 / 链接 |
 |---|---|---|
-| Splash (`m2max`) | 1.8.1 / `daff3adc` + `97e1ad57`，历史基准 `67d58c5a` | [MoE 调度](../runtime/ops/MoE.cpp) · [内核校准](../runtime/ops/KernelCalibration.hpp) · [基准报告](./m2-max-benchmark-results.md) |
+| Splash (`m2max`) | 1.8.2 / `9fbac1ee` + 本地 `b64b21f0`，历史基准 `67d58c5a` | [MoE 调度](../runtime/ops/MoE.cpp) · [内核校准](../runtime/ops/KernelCalibration.hpp) · [基准报告](./m2-max-benchmark-results.md) |
 | Splash PR #144 | `perf/apple7-m1-qwen4-kernels` / `159d7a1a`（底座 `1.7.8-m1`） | [paperniuk/splash#144](https://github.com/paperniuk/splash/pull/144) |
 | Strata | `main` / [7db50583](https://github.com/Niko1221/Strata/tree/7db50583baa0cb355bcb156cd51651260c771546) → [68d642db](https://github.com/Niko1221/Strata/tree/68d642db54d4e41054f74ff09d9d173dbcaa446d) | `reference-only/Strata/engine/metal/` |
 | llama.cpp | `master` / [d521ac52](https://github.com/ggml-org/llama.cpp/tree/d521ac526c4ab4e6669b1ef66a8903282e026e21) | `reference-only/llama.cpp/ggml/src/ggml-metal/` |

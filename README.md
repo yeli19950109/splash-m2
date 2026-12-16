@@ -8,7 +8,7 @@ Macs with an M1 or M2 chip. Splash is a local inference engine that serves
 Qwen4-35B-A3B, Qwen3.8-27B, Qwen3.6-35B-A3B, Qwen3.8-Flash-Next, Flint,
 Inkling-2-Mini and Ternary Bonsai 2.5 to
 coding agents and to any OpenAI or Anthropic compatible client. Official Splash needs an M3 or
-newer; this fork runs the same engine, version 1.8.1, on M1 and M2.
+newer; this fork runs the same engine, version 1.8.2, on M1 and M2.
 
 **On an M3 or newer, use official Splash:** `brew install incoai/tap/splash`.
 Nothing here is faster there.
@@ -91,6 +91,8 @@ there to free its space.
 | Inkling-2-Mini | 36 GB or more | `unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M` | 17 GB | MoE, reads images |
 | Qwen3.8-27B | 36 GB or more | `unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M` | 17 GB | Other GGUF quants available |
 | Qwen3.8-27B | 24 GB | `unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS` | | Smaller GGUF quant |
+
+Qwen4-35B-A3B also loads [oQh v2](docs/models.md#oqh-v2) checkpoints.
 
 For a 16 GB Mac, Ternary Bonsai 2 packs a 27B model into 7 GB. See the
 memory setting and launch command below.
@@ -202,7 +204,7 @@ twice the memory, and in a 128K agent session on an M1 Max it read prompts
 The API is upstream's: OpenAI Chat Completions, OpenAI Responses and
 Anthropic Messages on `127.0.0.1:8000`, with streaming, tool calls, images
 and PDFs. `splash-m1 serve --help` lists the options. For the rest, read
-[the README of the 1.8.1 branch](https://github.com/paperniuk/splash/blob/apple7-m1-1.8.1/README.md)
+[the README of the 1.8.2 branch](https://github.com/paperniuk/splash/blob/apple7-m1-1.8.2/README.md)
 with `splash-m1` in place of `splash`. Since 1.4, `--max-context` can go past
 a model's native window with YaRN (`--yarn-factor`).
 
@@ -213,17 +215,18 @@ Reasoning is turned off per request with `"reasoning_effort": "none"`.
 Needs Xcode with the Metal Toolchain.
 
 ```bash
-git clone -b apple7-m1-1.8.1 https://github.com/paperniuk/splash.git
+git clone -b apple7-m1-1.8.2 https://github.com/paperniuk/splash.git
 cd splash
 make -j4
 ./splash serve --model mlx-community/Qwen3.8-27B-4bit
 ```
 
-Branch `apple7-m1-1.8.1` is upstream 1.8.1 plus the M1/M2 commits. `main`
+Branch `apple7-m1-1.8.2` is upstream 1.8.2 plus the M1/M2 commits. `main`
 follows upstream and does not run on M1/M2.
 
 ## Status
 
+- [What’s new in Splash 1.8.2](docs/release-notes/1.8.2.md)
 - Stable: [1.8.0-m1](https://github.com/paperniuk/splash/releases/latest),
   upstream 1.8.0 plus the M1/M2 work, with 4-bit KV on M1/M2 and a fix for
   Qwen4 outputs that changed from run to run

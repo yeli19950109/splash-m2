@@ -248,7 +248,7 @@ SPARSE_SPLITS(nvfp4, _kv2_g8_vt, 2, 8, 256, SplashKvNvfp4)
 // the splits above with 32 x G threads, one simdgroup per eight fused rows.
 #define SGF_SPARSE_SPLIT_BODY(Heads, Group, CacheElement, Located, Locations,  \
                               LocationPages)                                   \
-    threadgroup q8sgf::SparseScratch<CacheElement, Group> scratch;             \
+    threadgroup q8sgf::SparseTileScratch<CacheElement, Group> scratch;         \
     const uint s = splash_attention_sequence_of_tile(params, group.y);         \
     constant SplashAttentionSequence &sequence = params.sequence[s];           \
     const SplashAttentionRows rows = splash_attention_rows(layout, params, s); \
