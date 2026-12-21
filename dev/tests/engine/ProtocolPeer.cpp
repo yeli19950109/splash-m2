@@ -124,6 +124,8 @@ FrameType write(Writer &out, const RequestFrame &request) {
   out.words(thinking.end);
   out.words(thinking.start);
   out.words(request.lookupTokens);
+  if (request.flags & kSpanFramesFlag)
+    for (const ImageSpan &span : request.imageSpans) out.u32(span.frames);
   return FrameType::Request;
 }
 

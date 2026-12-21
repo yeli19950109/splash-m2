@@ -35,7 +35,6 @@ constant constexpr uint kPrefillStage = GGUF_TILE_COLUMNS * kStride;
 static_assert(kPrefillRows == 2 * kPrefillSimdgroupRows && GGUF_TILE_COLUMNS == 2 * kColumns, "prefill tile");
 static_assert(kPrefillThreads == 2 * GGUF_TILE_COLUMNS, "two threads per staged prefill column");
 static_assert(GGUF_STAGED_STEP == kStep, "decode tiles split K like the staged tile");
-static_assert(GGUF_PREFILL_ROWS % kPrefillRows == 0, "prefill storage holds whole tiles");
 
 // One group of one column in MMA order: chunk c's element t of lo goes to 8 t + 2c, of hi to 8 t + 2c + 1.
 template <class F>

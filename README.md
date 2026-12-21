@@ -6,9 +6,11 @@
 An unofficial port of [Inco's Splash](https://github.com/incoai/splash) to
 Macs with an M1 or M2 chip. Splash is a local inference engine that serves
 Qwen4-35B-A3B, Qwen3.8-27B, Qwen3.6-35B-A3B, Qwen3.8-Flash-Next, Flint,
-Inkling-2-Mini and Ternary Bonsai 2.5 to
+Inkling-2-Mini, Muse Glimmer 1.5 and Ternary Bonsai 2.5 to
 coding agents and to any OpenAI or Anthropic compatible client. Official Splash needs an M3 or
-newer; this fork runs the same engine, version 1.8.2, on M1 and M2.
+newer. The `m2max` branch combines [Splash 1.9.0](https://github.com/incoai/splash/releases/tag/1.9.0)
+with the [Apple7/8 port in PR #192](https://github.com/paperniuk/splash/pull/192)
+and [M2 Max optimizations](docs/m2-max-benchmark-results.md).
 
 **On an M3 or newer, use official Splash:** `brew install incoai/tap/splash`.
 Nothing here is faster there.
@@ -38,6 +40,9 @@ Measured on an M1 Max with 64 GB. M1 Pro, M1 Ultra and M2 run the same code,
 and owners of an M1 Ultra and an M2 Max have reported it working.
 
 ## Install
+
+For the `m2max` branch, [build from source](#build-from-source).
+The commands below install the separate stable M1/M2 release from paperniuk.
 
 Needs macOS 26.4 or later.
 
@@ -91,6 +96,9 @@ there to free its space.
 | Inkling-2-Mini | 36 GB or more | `unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M` | 17 GB | MoE, reads images |
 | Qwen3.8-27B | 36 GB or more | `unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M` | 17 GB | Other GGUF quants available |
 | Qwen3.8-27B | 24 GB | `unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS` | | Smaller GGUF quant |
+
+The 1.9.0 source build also supports [Muse Glimmer 1.5](docs/models.md#muse-glimmers-checkpoints)
+with images and video. Use `./splash serve --model meta-models/Muse-Glimmer-1.5-30B-GGUF:INT4-Q4_K`.
 
 Qwen4-35B-A3B also loads [oQh v2](docs/models.md#oqh-v2) checkpoints.
 
@@ -183,8 +191,8 @@ itself after an abort, only when it has to.
 ### Neural Engine
 
 The dense 27B prefills with the Neural Engine by default. The first start
-measures it against the GPU and remembers the split; MoE models run their
-prefill on the GPU only, as upstream. `--disable-ane` keeps everything on
+measures it against the GPU and remembers the split. On `m2max`, eligible
+MoE models can offload mixer gates during prefill. `--disable-ane` keeps everything on
 the GPU.
 
 Since 1.7.0-m1 the first start also times prefill as a pair of chunks, the
@@ -203,9 +211,8 @@ twice the memory, and in a 128K agent session on an M1 Max it read prompts
 
 The API is upstream's: OpenAI Chat Completions, OpenAI Responses and
 Anthropic Messages on `127.0.0.1:8000`, with streaming, tool calls, images
-and PDFs. `splash-m1 serve --help` lists the options. For the rest, read
-[the README of the 1.8.2 branch](https://github.com/paperniuk/splash/blob/apple7-m1-1.8.2/README.md)
-with `splash-m1` in place of `splash`. Since 1.4, `--max-context` can go past
+and PDFs. See [server configuration](docs/server.md#server-configuration)
+or run `./splash serve --help` for the options. Since 1.4, `--max-context` can go past
 a model's native window with YaRN (`--yarn-factor`).
 
 Reasoning is turned off per request with `"reasoning_effort": "none"`.
@@ -215,29 +222,17 @@ Reasoning is turned off per request with `"reasoning_effort": "none"`.
 Needs Xcode with the Metal Toolchain.
 
 ```bash
-git clone -b apple7-m1-1.8.2 https://github.com/paperniuk/splash.git
-cd splash
+git clone -b m2max https://github.com/yeli19950109/splash-m2.git
+cd splash-m2
 make -j4
 ./splash serve --model mlx-community/Qwen3.8-27B-4bit
 ```
 
-Branch `apple7-m1-1.8.2` is upstream 1.8.2 plus the M1/M2 commits. `main`
-follows upstream and does not run on M1/M2.
-
 ## Status
 
-- [What’s new in Splash 1.8.2](docs/release-notes/1.8.2.md)
-- Stable: [1.8.0-m1](https://github.com/paperniuk/splash/releases/latest),
-  upstream 1.8.0 plus the M1/M2 work, with 4-bit KV on M1/M2 and a fix for
-  Qwen4 outputs that changed from run to run
-  ([#145](https://github.com/paperniuk/splash/pull/145)).
-  Thanks to @CarloArpini for #136, #137, #145 and #146.
-- Known gaps: the 35B MoE's expert kernels are not tuned for M1/M2 yet;
-  Macs below 64 GB are covered by the kernel tests, not run end to end on
-  this release.
-
-Problems on M1/M2 belong in [this fork's issues](https://github.com/paperniuk/splash/issues),
-not upstream's.
+The latest stable M1/M2 release is [1.8.2-m1.1](https://github.com/paperniuk/splash/releases/tag/1.8.2-m1.1).
+The 1.9.0 port in this branch is still under test. Use the Python server
+and native engine from the same checkout to keep their protocols in sync.
 
 ## Credits
 
