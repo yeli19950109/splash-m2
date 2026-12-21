@@ -363,14 +363,20 @@ NSUInteger apple7Or8ThreadLimit(std::string_view name) noexcept {
         return BLOCK_INDEXER_SELECT_THREADS;
     if (name == "norm_rms_staged" || name == "norm_rms_staged_f32")
         return SPLASH_STAGED_NORM_THREADS;
+    // Short convolutions take up to 1024 threads. Shader validation
+    // on M2 Max otherwise allows 384, below a 2304-channel row's 576.
+    if (name == "short_convolution" || name == "short_convolution_sum" || name == "short_convolution_pair")
+        return 1024;
     if (name == "moe_combine_convolution")
         return MOE_COMBINE_CONVOLUTION_ROWS * MOE_COMBINE_CONVOLUTION_CHANNELS;
     if (name.starts_with("block_residual_mix"))
         return BLOCK_RESIDUAL_MIX_THREADS;
-    // The gates' whole 16-row tile takes a simdgroup a worker's columns: 768
-    // threads for a 2,304-value row, where the M1 Pro compiles it for 384. The
-    // sliced tiles keep their own limit (576 at F32), which plans' four or six
-    // slices fit; forced to 768, the F32 apply of three gates took 13% longer.
+    // The whole tile takes 768 threads for 2304 columns. The sliced tile
+    // uses four or six groups, at most 576 threads each. Validation on
+    // M2 Max allowed only 384 for the sliced tile. Keep separate limits as
+    // forcing the sliced F32 apply to 768 cost 13% on three gates.
+    if (name == "message_gate_apply_f32_m8_split" || name == "message_gate_apply_bf16_m8_split")
+        return 32 * (MESSAGE_GATE_MAXIMUM_PIECES / 4);
     if (name == "message_gate_apply_f32_m16" || name == "message_gate_apply_bf16_m16")
         return 32 * MESSAGE_GATE_MAXIMUM_WORKERS;
     return 0;
