@@ -810,8 +810,10 @@ void pipelined(MetalBackend &backend, const Linear &linear, const Model &model, 
   const bool mma = linear.calibration().simdgroupMma;
   const AneFfn::Rows bothRows = pipelinedRows(linear);
   const uint32_t crossover = bothRows.twoSteps;
-  const std::unique_ptr<AneFfn> two = splitOf(backend, model, kShares, bothRows),
-                                one = splitOf(backend, model, {kAneUnits, 0}, kOneStep);
+  // At the Apple7/8 crossover both halves (384 and 385 rows) fall below
+  // kOneStep's 512-row threshold. Run each reference half on the ANE too.
+  const auto two = splitOf(backend, model, kShares, bothRows);
+  const auto one = splitOf(backend, model, {kAneUnits, 0}, {AneFfn::minimumFunctionRows(mma), 0});
   if (two->firstStepRows(AneFfn::kMaximumRows) != AneFfn::kMaximumRows / 2 ||
       two->firstStepRows(1100) != (mma ? 512u : 550u) ||
       two->firstStepRows(crossover - 1) != crossover - 1 || two->firstStepRows(crossover) != (mma ? 384u : 512u))
