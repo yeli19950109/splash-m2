@@ -866,6 +866,9 @@ extension DrawerTests {
         let (state, folder) = AppState.forTests()
         let window = Self.window(WithDrawer { Color.clear }.environment(state))
         defer { Self.close(window); state.drawer.endAll(); try? FileManager.default.removeItem(at: folder) }
+        // A bare shell's tab starts with the home folder's name. Make the
+        // strip overflow even for a short account name.
+        window.setContentSize(CGSize(width: 500, height: 600))
         state.toggleDrawer()
         for _ in 0..<11 { state.newTerminal() }
         /// The tabs' strip, once they are wider than it.
