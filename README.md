@@ -8,8 +8,8 @@ Macs with an M1 or M2 chip. Splash is a local inference engine that serves
 Qwen4-35B-A3B, Qwen3.8-27B, Qwen3.6-35B-A3B, Qwen3.8-Flash-Next, Flint,
 Inkling-2-Mini, Muse Glimmer 1.5 and Ternary Bonsai 2.5 to
 coding agents and to any OpenAI or Anthropic compatible client. Official Splash needs an M3 or
-newer. The `m2max` branch combines [Splash 1.9.0](https://github.com/incoai/splash/releases/tag/1.9.0)
-with the [Apple7/8 port in PR #192](https://github.com/paperniuk/splash/pull/192)
+newer. The `m2max` branch combines [Splash 1.9.1](docs/release-notes/1.9.1.md)
+with the [Apple7/8 port](https://github.com/paperniuk/splash/tree/m1-port191)
 and [M2 Max optimizations](docs/m2-max-benchmark-results.md).
 
 **On an M3 or newer, use official Splash:** `brew install incoai/tap/splash`.
@@ -97,8 +97,11 @@ there to free its space.
 | Qwen3.8-27B | 36 GB or more | `unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M` | 17 GB | Other GGUF quants available |
 | Qwen3.8-27B | 24 GB | `unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS` | | Smaller GGUF quant |
 
-The 1.9.0 source build also supports [Muse Glimmer 1.5](docs/models.md#muse-glimmers-checkpoints)
+The 1.9.1 source build also supports [Muse Glimmer 1.5](docs/models.md#muse-glimmers-checkpoints)
 with images and video. Use `./splash serve --model meta-models/Muse-Glimmer-1.5-30B-GGUF:INT4-Q4_K`.
+
+For longer conversations, Muse Glimmer supports a [4-bit KV cache](docs/server.md#kv-cache-precision)
+with `--kv-format q4_gs32_zpf16`.
 
 Qwen4-35B-A3B also loads [oQh v2](docs/models.md#oqh-v2) checkpoints.
 
@@ -230,8 +233,8 @@ make -j4
 
 ## Status
 
-The latest stable M1/M2 release is [1.8.2-m1.1](https://github.com/paperniuk/splash/releases/tag/1.8.2-m1.1).
-The 1.9.0 port in this branch is still under test. Use the Python server
+The prebuilt M1/M2 release used as a baseline is [1.8.2-m1.1](https://github.com/paperniuk/splash/releases/tag/1.8.2-m1.1).
+The 1.9.1 port in this branch is still under test. Use the Python server
 and native engine from the same checkout to keep their protocols in sync.
 
 ## Credits

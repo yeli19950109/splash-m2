@@ -52,7 +52,7 @@ from pathlib import Path
 OWN: tuple[tuple[str, str, str], ...] = (
     (
         "dense_linear_*_residual gguf_prefill_q80_dense_*residual* gguf_prefill_q41_dense_*residual* ane_ffn_join"
-        " inkling_lora_add dense_linear_mma_inkling_ffn_down",
+        " inkling_lora_add",
         "output",
         "each thread adds to its own elements",
     ),
@@ -102,13 +102,12 @@ OWN: tuple[tuple[str, str, str], ...] = (
         " the run's last row",
     ),
     (
-        "block_residual_mix_convolved block_residual_mix_norm_convolved"
-        " block_residual_mix_convolved_apple7 block_residual_mix_norm_convolved_apple7",
+        "block_residual_mix_convolved* block_residual_mix_norm_convolved*",
         "current",
         "a threadgroup reads back the row it wrote",
     ),
     (
-        "block_indexer_select block_indexer_select_tree",
+        "block_indexer_select block_indexer_select_tree block_indexer_select_tree_apple7",
         "mask",
         "a threadgroup has its row's bitmap to itself",
     ),

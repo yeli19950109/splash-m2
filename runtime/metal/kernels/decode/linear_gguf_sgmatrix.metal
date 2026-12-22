@@ -1098,6 +1098,7 @@ constant uint kDecodeEpilogue [[function_constant(GGUF_CONSTANT_DECODE_EPILOGUE)
 #define GGUF_SG_FORMAT(F, f) \
   GGUF_SG_KERNEL(F, f, 1) GGUF_SG_KERNEL(F, f, 2) GGUF_SG_KERNEL(F, f, 3) GGUF_SG_KERNEL(F, f, 4)
 QUANT_REGISTER_FORMATS(GGUF_SG_FORMAT)
+GGUF_SG_FORMAT(FmtQ4KUniform, q4ku)
 #undef GGUF_SG_FORMAT
 #undef GGUF_SG_KERNEL
 
@@ -1224,7 +1225,7 @@ GGUF_SG_FUSED(4)
     device uchar *meta = s == 0 ? ma : s == 1 ? mb : mc;                                                          \
     const GgufDecodeParams q{p.input_size, p.splits, p.out_stride, p.offset[s], 0};                               \
     const uint2 local(tg.x - (s == 0 ? 0 : s == 1 ? t0 : t1), tg.y);                                              \
-    gguf_sg::decode<F, L, true>(table, sums, w0, w1, meta, out, partials, counters, nullptr, q, GGUF_DECODE_PLAIN,\
+    gguf_sg::decode<F, L, true>(table, sums, w0, w1, meta, out, partials, counters, nullptr, q, GGUF_DECODE_PLAIN, \
                                 local, tid, sg, lane, lut, coefs, &arrival);                                      \
   }
 #define GGUF_SGF_FUSED(F, f)                                                                                      \

@@ -357,32 +357,36 @@ id<MTLLibrary> loadLibrary(id<MTLDevice> device, const std::string &metallibPath
 // fewer threads than their dispatch takes (576 for vocabulary search on an
 // M1 Max). Request their dispatch limit when compiling those pipelines.
 NSUInteger apple7Or8ThreadLimit(std::string_view name) noexcept {
-    // Both draft kernels dispatch all lanes' verify rows in one group.
-    // Shader validation on M2 Max otherwise allows only 832 and 640 threads.
-    if (name == "draft_ahead" || name == "draft_verify_rows")
-        return SPLASH_MAXIMUM_BATCH_WIDTH * SPLASH_TARGET_VERIFY_ROWS;
     if (name == "decode_sample_vocabulary_search" || name == "decode_sample_vocabulary_draw")
         return SPLASH_TARGET_VOCABULARY_THREADS;
     if (name == "block_indexer_select" || name == "block_indexer_select_tree")
         return BLOCK_INDEXER_SELECT_THREADS;
     if (name == "norm_rms_staged" || name == "norm_rms_staged_f32")
         return SPLASH_STAGED_NORM_THREADS;
-    // Short convolutions take up to 1024 threads. Shader validation
-    // on M2 Max otherwise allows 384, below a 2304-channel row's 576.
-    if (name == "short_convolution" || name == "short_convolution_sum" || name == "short_convolution_pair")
-        return 1024;
     if (name == "moe_combine_convolution")
         return MOE_COMBINE_CONVOLUTION_ROWS * MOE_COMBINE_CONVOLUTION_CHANNELS;
     if (name.starts_with("block_residual_mix"))
         return BLOCK_RESIDUAL_MIX_THREADS;
-    // The whole tile takes 768 threads for 2304 columns. The sliced tile
-    // uses four or six groups, at most 576 threads each. Validation on
-    // M2 Max allowed only 384 for the sliced tile. Keep separate limits as
-    // forcing the sliced F32 apply to 768 cost 13% on three gates.
-    if (name == "message_gate_apply_f32_m8_split" || name == "message_gate_apply_bf16_m8_split")
-        return 32 * (MESSAGE_GATE_MAXIMUM_PIECES / 4);
+    // The gates' whole 16-row tile takes a simdgroup a worker's columns: 768
+    // threads for a 2,304-value row, where the M1 Pro compiles it for 384. The
+    // sliced tiles keep their own limit (576 at F32), which plans' four or six
+    // slices fit; forced to 768, the F32 apply of three gates took 13% longer.
     if (name == "message_gate_apply_f32_m16" || name == "message_gate_apply_bf16_m16")
         return 32 * MESSAGE_GATE_MAXIMUM_WORKERS;
+    // The sliced applies take a row's 32-column pieces in four or six slices:
+    // 18 simdgroups at four of a 2,304-value row, where an M1 Max compiles the
+    // eight-row apply for 384 threads.
+    if (name.starts_with("message_gate_apply") && name.ends_with("_split"))
+        return 32 * (MESSAGE_GATE_WORKER_COLUMNS * MESSAGE_GATE_MAXIMUM_WORKERS / MESSAGE_GATE_PIECE_COLUMNS / 4);
+    // A verify step's tree rows and the draft's rows ahead take a thread each
+    // in one threadgroup, 16 a lane: 1,024 at 64 lanes, where an M1 Max
+    // compiles draft_ahead for 832 and the M1 Pro draft_verify_rows for 640.
+    if (name == "draft_verify_rows" || name == "draft_ahead")
+        return SPLASH_MAXIMUM_BATCH_WIDTH * SPLASH_TARGET_VERIFY_ROWS;
+    // The convolutions' threadgroups take up to 1,024 threads, one a run of
+    // channels (ShortConvolution.cpp), where an M1 Max compiles them for 448.
+    if (name.starts_with("short_convolution"))
+        return 1024;
     return 0;
 }
 
@@ -539,6 +543,8 @@ struct MetalAllocation {
     // The last encoder that declared the buffer for reading, and for reading
     // and writing (MetalBackend::Impl::EncoderResidency, its only writer).
     uint64_t declaredIn[2] = {};
+    // A hint into the submitting thread's current list of owners (prepare).
+    size_t ownerIndex = 0;
 
     // Takes the buffer, which joins the residency set and the accounting.
     void attach(id<MTLBuffer> allocated) {
@@ -1833,7 +1839,15 @@ struct MetalBackend::Impl {
         // A command has at most a table per dispatch: room for them all, so
         // the tables are allocated once.
         command.tables.reserve(dispatches.size());
-        size_t bindings = 0;
+        // Retain each allocation once as we validate its bindings. The
+        // index can be from an earlier command, even a failed preparation.
+        const auto retain = [&](const std::shared_ptr<MetalAllocation> &allocation) {
+            auto &owners = command.retainedAllocations;
+            const size_t index = allocation->ownerIndex;
+            if (index < owners.size() && owners[index] == allocation) return;
+            allocation->ownerIndex = owners.size();
+            owners.push_back(allocation);
+        };
         auto step = events.begin();
         for (size_t index = 0; index < dispatches.size(); ++index) {
             const ComputeDispatch &dispatch = dispatches[index];
@@ -1890,6 +1904,7 @@ struct MetalBackend::Impl {
                     throw MetalBackendError(message.str());
                 }
                 claim(binding.index);
+                retain(binding.buffer.impl_->allocation);
                 item.bufferIndices |= uint32_t{1} << binding.index;
                 if (writes) requireApart(*binding.buffer.impl_, *writes, dispatch);
             }
@@ -1931,13 +1946,13 @@ struct MetalBackend::Impl {
                                     << "' reaches released memory at address " << entry;
                             throw MetalBackendError(message.str());
                         }
+                        retain(buffer.impl_->allocation);
                         MetalAllocation *allocation = buffer.impl_->allocation.get();
                         table.addresses.push_back(allocation->buffer.gpuAddress + buffer.impl_->offsetBytes);
                         if (std::ranges::find(table.allocations, allocation) == table.allocations.end())
                             table.allocations.push_back(allocation);
                         if (!allocation->reaches.empty()) table.reaching.push_back(buffer.impl_.get());
                     }
-                    bindings += source->size();
                 }
                 claim(dispatch.addresses.index);
                 // The table's buffers in an allocation the step writes.
@@ -1966,38 +1981,12 @@ struct MetalBackend::Impl {
                         "' reads its grid outside a buffer of this backend");
                 }
                 if (writes) requireApart(arguments, *writes, dispatch);
-                ++bindings;
+                retain(arguments.allocation);
             }
-            bindings += dispatch.buffers.size();
             command.dispatches.push_back(item);
         }
 
         resolvePipelines(command.dispatches);
-
-        // Each allocation the command binds, once.
-        std::vector<const std::shared_ptr<MetalAllocation> *> bound;
-        bound.reserve(bindings);
-        for (const ComputeDispatch &dispatch : dispatches) {
-            for (const BufferBinding &binding : dispatch.buffers)
-                bound.push_back(&binding.buffer.impl_->allocation);
-            if (dispatch.indirectThreadgroups.buffer)
-                bound.push_back(
-                    &dispatch.indirectThreadgroups.buffer.impl_->allocation);
-        }
-        for (const PreparedTable &table : command.tables) {
-            for (const MetalBuffer &buffer : *table.source)
-                bound.push_back(&buffer.impl_->allocation);
-        }
-        const auto allocation =
-            [](const std::shared_ptr<MetalAllocation> *owner) {
-                return owner->get();
-            };
-        std::ranges::sort(bound, {}, allocation);
-        const auto repeated = std::ranges::unique(bound, {}, allocation);
-        bound.erase(repeated.begin(), repeated.end());
-        command.retainedAllocations.reserve(bound.size());
-        for (const std::shared_ptr<MetalAllocation> *owner : bound)
-            command.retainedAllocations.push_back(*owner);
         return command;
     }
 
