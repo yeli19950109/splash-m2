@@ -357,6 +357,10 @@ id<MTLLibrary> loadLibrary(id<MTLDevice> device, const std::string &metallibPath
 // fewer threads than their dispatch takes (576 for vocabulary search on an
 // M1 Max). Request their dispatch limit when compiling those pipelines.
 NSUInteger apple7Or8ThreadLimit(std::string_view name) noexcept {
+    // Both draft kernels dispatch all lanes' verify rows in one group.
+    // Shader validation on M2 Max otherwise allows only 832 and 640 threads.
+    if (name == "draft_ahead" || name == "draft_verify_rows")
+        return SPLASH_MAXIMUM_BATCH_WIDTH * SPLASH_TARGET_VERIFY_ROWS;
     if (name == "decode_sample_vocabulary_search" || name == "decode_sample_vocabulary_draw")
         return SPLASH_TARGET_VOCABULARY_THREADS;
     if (name == "block_indexer_select" || name == "block_indexer_select_tree")
