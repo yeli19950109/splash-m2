@@ -222,6 +222,9 @@ std::vector<uint32_t> ExecutionPlans::decodeRowClasses(uint32_t mostRows,
     MoeConfig config{};
     if (moe)
       config = selectMoe(calibration(), linear_.int8Activations(), StepKind::Decode, moe->first, moe->second, rows);
+    // A one-row-only class is omitted by StepCosts as anchor-only, losing the first point of a rising class.
+    // Ignore pairing only for pricing. Warmup still needs both the paired and the original gate/up pipelines.
+    if (kernels.pricing) config.pairSingleRow = false;
     const std::tuple key{tile, tileRows, second,
                          int8.decodeInt8 ? Linear::plan(rotated, int8, FloatOutput::BFloat16).storageRows() : 0,
                          floatTileRows(calibration(), rows), config,

@@ -841,7 +841,7 @@ void int8ExpertRoutings() {
 // expert.
 void narrowMoeSteps() {
   for (const auto [family, cores] : kDevices) {
-    if (family != 9) continue;
+    if (family > 9) continue;
     const ExecutionPlans plans(device(family, cores), Int8Activations::On);
     model::forEachFamily([&](const auto &f) {
       if (f.ffnKind != model::QwenFfnKind::SparseMoe) return;
@@ -849,7 +849,12 @@ void narrowMoeSteps() {
       for (uint32_t rows = 1; rows <= SPLASH_TARGET_VERIFY_ROWS; ++rows)
         for (const StepKind step : {StepKind::Decode, StepKind::Prefill}) {
           const MoePlan plan = plans.moe(shape, QuantizedSegment::kFloat32, rows, step);
-          test::require(plan.narrow() == (rows <= MOE_NARROW_ROWS) && plan.tileRows() == 8,
+          const bool paired = family == 8 && cores == 38 && rows == 1 && step == StepKind::Decode &&
+                              shape.sharedSlices == 1 && !shape.gateSoftcap && !shape.trellisExperts &&
+                              shape.hiddenSize % 64 == 0;
+          test::require(plan.configuration().pairSingleRow == paired,
+                        "paired gate/up must stay on single-row steps of the 38-core Apple8");
+          test::require(plan.narrow() == (family == 9 && rows <= MOE_NARROW_ROWS) && plan.tileRows() == 8,
                         std::to_string(family) + "," + std::to_string(cores) + " " + std::string(f.family) + ": a " +
                             (step == StepKind::Decode ? "decode step" : "prefill chunk") + " of " +
                             std::to_string(rows) + " rows runs " + std::to_string(plan.tileRows()) + "-row tiles, " +

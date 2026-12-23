@@ -463,6 +463,7 @@ struct MoeConfig final {
   // or the matrix tile (moe_expert_gguf_matrix_chained) and at most
   // MOE_CHAINED_MAX_DOWN_COLUMNS down column tiles (selectMoe).
   bool chainedPasses = false;
+  bool pairSingleRow = false;
   // A trellis block's passes stage their decoded weights in threadgroup
   // memory (kernels/shared/trellis_moe.metal's `s` instances, ops::trellisStaged).
   bool trellisStaged = false;
