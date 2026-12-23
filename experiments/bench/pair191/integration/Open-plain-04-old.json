@@ -1,0 +1,307 @@
+{
+  "model": "Open",
+  "tag": "Open-plain-04-old",
+  "variant": "old",
+  "mode": "plain",
+  "position": 4,
+  "sha": "6fba4acfc468b9c5",
+  "rows": [
+    "1",
+    "1"
+  ],
+  "tokens": 1.0,
+  "med": 15.184999999999999,
+  "p90": 15.94,
+  "mean": 15.30125,
+  "gpu": [
+    14.51,
+    25.11,
+    28.67,
+    15.13,
+    14.8,
+    14.68,
+    14.87,
+    14.98,
+    15.09,
+    14.74,
+    14.92,
+    14.96,
+    15.08,
+    15.02,
+    14.9,
+    15.01,
+    14.85,
+    14.88,
+    14.81,
+    15.2,
+    14.81,
+    14.88,
+    14.75,
+    15.55,
+    15.16,
+    15.54,
+    14.98,
+    14.92,
+    15.35,
+    15.51,
+    14.92,
+    15.6,
+    14.97,
+    15.12,
+    15.58,
+    16.06,
+    14.85,
+    15.35,
+    14.88,
+    15.07,
+    15.57,
+    15.65,
+    15.05,
+    15.16,
+    15.25,
+    15.03,
+    15.01,
+    15.17,
+    15.15,
+    14.56,
+    15.18,
+    15.44,
+    15.17,
+    15.45,
+    15.68,
+    15.79,
+    15.13,
+    14.92,
+    15.41,
+    15.37,
+    15.19,
+    15.41,
+    15.4,
+    15.94,
+    14.98,
+    15.58,
+    15.06,
+    15.17,
+    15.73,
+    15.61,
+    15.0,
+    15.34,
+    15.23,
+    15.26,
+    15.13,
+    15.24,
+    14.97,
+    15.04,
+    14.81,
+    15.31,
+    15.22,
+    15.58,
+    15.68,
+    15.61,
+    16.29,
+    14.93,
+    16.28,
+    15.59,
+    16.31,
+    16.12,
+    15.05,
+    16.24,
+    16.02,
+    15.79,
+    15.6,
+    16.35
+  ],
+  "thermal": [
+    "nominal",
+    "nominal"
+  ],
+  "pipelines": {
+    "gguf_column_fused": [
+      40,
+      2.251
+    ],
+    "moe_expert_gguf_mma_m8_paired_gate_up": [
+      40,
+      1.596
+    ],
+    "gguf_column_l_ordered": [
+      81,
+      1.31
+    ],
+    "gguf_column_a_f32": [
+      1,
+      1.117
+    ],
+    "moe_expert_gguf_mma_m8_down": [
+      40,
+      1.116
+    ],
+    "gguf_column_u": [
+      81,
+      1.004
+    ],
+    "gguf_column_a": [
+      42,
+      0.936
+    ],
+    "verify_gdn_fused_vh32_f32": [
+      30,
+      0.786
+    ],
+    "attention_q8_sparse_sgf_kv2_g8_vt": [
+      10,
+      0.659
+    ],
+    "gguf_float_bf16_f32": [
+      50,
+      0.549
+    ],
+    "hyper_connection_combine_norm_streams1_2048": [
+      79,
+      0.502
+    ],
+    "moe_route_select_f32": [
+      40,
+      0.331
+    ],
+    "gguf_float_bf16_bf16": [
+      30,
+      0.249
+    ],
+    "moe_combine": [
+      40,
+      0.182
+    ],
+    "moe_group_routes_verified": [
+      40,
+      0.178
+    ],
+    "attention_sparse_reduce_kv2_g8_vt": [
+      10,
+      0.105
+    ],
+    "block_indexer_select_tree": [
+      10,
+      0.094
+    ],
+    "block_indexer_score_tree_sgf": [
+      10,
+      0.094
+    ],
+    "attention_block_lists": [
+      10,
+      0.079
+    ],
+    "attention_q8_qkv_kv2_g8_vt_f32": [
+      10,
+      0.056
+    ],
+    "ngram_embedding_hash": [
+      1,
+      0.053
+    ],
+    "ngram_embedding_gate": [
+      1,
+      0.049
+    ],
+    "block_indexer_project_pool_tree_precise": [
+      10,
+      0.043
+    ],
+    "decode_sample_argmax_sharded": [
+      1,
+      0.019
+    ],
+    "copy_rows_bf16": [
+      5,
+      0.016
+    ],
+    "hyper_connection_norm_streams1_2048": [
+      2,
+      0.013
+    ],
+    "ngram_embedding_conv": [
+      1,
+      0.007
+    ],
+    "block_indexer_commit": [
+      1,
+      0.007
+    ],
+    "decode_accept_tree": [
+      1,
+      0.006
+    ],
+    "rope_build_tree_tables_precise": [
+      1,
+      0.006
+    ],
+    "ngram_embedding_commit": [
+      1,
+      0.005
+    ],
+    "hyper_connection_combine": [
+      1,
+      0.005
+    ],
+    "gguf_embed_q4k": [
+      1,
+      0.005
+    ],
+    "decode_sample_argmax_reduce": [
+      1,
+      0.005
+    ],
+    "hyper_connection_init": [
+      1,
+      0.005
+    ],
+    "attention_q8_commit_kv2_vt": [
+      1,
+      0.005
+    ],
+    "gguf_embed_q50": [
+      1,
+      0.004
+    ]
+  },
+  "cmd": [
+    "/Users/USER/mac/splash-m2/build/pair191/old/build/engine-tests/decode-profile",
+    "/Users/USER/mac/splash-m2/build/pair191/old/build/splash.metallib",
+    "/Users/USER/Library/Application Support/Splash/models/.resolved/02bb803f868572c6d036c4f5de58e12d08cb1d13df33d38122ad741ed9bf57a6",
+    "--prompt",
+    "chat",
+    "--prompt-tokens",
+    "2048",
+    "--cycles",
+    "96",
+    "--answer-tokens",
+    "2048",
+    "--widths",
+    "1",
+    "--kv-format",
+    "int8",
+    "--weights",
+    "auto",
+    "--activations",
+    "bf16",
+    "--state-format",
+    "fp32",
+    "--expert-memory",
+    "auto",
+    "--ple-memory",
+    "auto",
+    "--verify-rows",
+    "all",
+    "--step-log",
+    "on",
+    "--attribute",
+    "off",
+    "--census",
+    "on",
+    "--census-cycles",
+    "8",
+    "--plain",
+    "1"
+  ]
+}

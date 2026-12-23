@@ -1,0 +1,4 @@
+installed starting 10:50:50
+installed ready 10:51:25
+{"label": "installed", "case": 0, "prompt": 258, "cached": 0, "output": 48, "wall": 0.613, "ttft": 0.3159, "decode_tps": 158.205, "prefill_ms": 293.83, "decode_ms": 296.634, "steps": 10, "sha": "ab260031184b28d1"}
+installed stopped 0

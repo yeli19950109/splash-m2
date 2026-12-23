@@ -1,0 +1,29 @@
+check-single-q4k-q6k-q4k
+row=1 variant=A paired=0 gathers=16
+row=1 variant=B paired=16 gathers=0
+row=1 all 16 outputs match bitwise
+check-single-q4k-q6k-q80
+row=1 variant=A paired=0 gathers=16
+row=1 variant=B paired=0 gathers=16
+row=1 all 16 outputs match bitwise
+check-all-q4k-q5k-q80
+row=1 variant=A paired=0 gathers=0
+row=1 variant=B paired=0 gathers=0
+row=1 all 16 outputs match bitwise
+row=2 variant=A paired=0 gathers=0
+row=2 variant=B paired=0 gathers=0
+row=2 all 16 outputs match bitwise
+check-all-q4k-q6k-q80
+row=1 variant=A paired=0 gathers=0
+row=1 variant=B paired=0 gathers=0
+row=1 all 16 outputs match bitwise
+row=2 variant=A paired=0 gathers=0
+row=2 variant=B paired=0 gathers=0
+row=2 all 16 outputs match bitwise
+check-all-q5k-q6k-q80
+row=1 variant=A paired=0 gathers=0
+row=1 variant=B paired=0 gathers=0
+row=1 all 16 outputs match bitwise
+row=2 variant=A paired=0 gathers=0
+row=2 variant=B paired=0 gathers=0
+row=2 all 16 outputs match bitwise

@@ -1,0 +1,8 @@
+ordered columns: 220 BF16 output buffers match the original bitwise ok
+gguf-projection: PASS
+2026-12-14 10:22:59.272 gguf-projection[4198:301421] Metal GPU Validation Enabled
+column decode: 55 formats and fused triples, K 2048, 2304, one and two live rows at every K split, plain/residual/gate-up/hyper-low and fp32 plain within fp64, fused segments equal to each one's projection at its splits, rows past the live ones unread and unwritten ok
+ordered columns: 220 BF16 output buffers match the original bitwise ok
+gguf-projection: PASS
+Qwen4 kernel tests PASS
+Qwen4 kernel tests PASS

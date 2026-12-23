@@ -1,0 +1,1 @@
+verify-tokens.sh: line 18:  5265 Terminated: 15          "$d/trace-$v" "$wd/build/splash.metallib" "$model" --widths 1 --kv-format int8 --prompt-tokens 2048 --verify-rows all --attribute off --activations bf16 "${opts[@]}" > "runs/$v-$mode-tokens.log" 2>&1

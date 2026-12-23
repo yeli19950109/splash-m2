@@ -1,0 +1,11 @@
+2026-12-16 13:44:42.372 trellis[95827:502266] Metal GPU Validation Enabled
+trellis: FAIL: unable to create Metal pipeline gguf_matrix_trellis_sa_f32_m32: error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+

@@ -1,0 +1,13 @@
+diff --git a/dev/native.mk b/dev/native.mk
+index 83f242da..d79cc649 100644
+--- a/dev/native.mk
++++ b/dev/native.mk
+@@ -968,6 +968,8 @@ test-engine-metal: $(TEST_METAL_TARGETS)
+ 	$(METAL_TEST_ENV) $(TEST_INKLING_VISION_METAL_TEST) $(LIB)
+ 	$(METAL_TEST_ENV) $(TEST_MUSE_GLIMMER_VISION_METAL_TEST) $(LIB)
+ 	$(METAL_TEST_ENV) $(TEST_MUSE_GLIMMER_IMAGE_ROWS) $(LIB)
++	# Validation can skip the entire quantized tower on Apple7/8.
++	MTL_SHADER_VALIDATION=0 $(TEST_MUSE_GLIMMER_IMAGE_ROWS) $(LIB)
+ 	$(METAL_TEST_ENV) $(TEST_METAL_BACKEND_TEST) $(TEST_METAL_BACKEND_LIB)
+ 	$(METAL_TEST_ENV) $(TEST_HANDOFF_TEST) $(TEST_METAL_BACKEND_LIB)
+ 	$(TEST_PRESSURE_SERVING) $(LIB)

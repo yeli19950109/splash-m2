@@ -1,0 +1,11 @@
+2026-12-16 13:49:36.761 trellis-moe[30126:624108] Metal GPU Validation Enabled
+trellis-moe: FAIL: unable to create Metal pipeline moe_trellis_pass_sm16: error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+

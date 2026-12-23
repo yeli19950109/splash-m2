@@ -1,0 +1,9 @@
+PASS kernel selection: only Apple7/8 select the precise RoPE pipelines
+PASS kernel selection: only Apple7/8 select the shader validation variants for GGUF repacks and expert loads
+PASS kernel selection: 8533 groups of 23 devices match the golden; with int8 activations off every plan is its plan in bf16 activations
+PASS kernel selection: the int8 expert passes take af4g64 experts under the routings they compile alone, Q8_0 ones under none
+PASS kernel selection: a MoE decode step of 9 to 16 rows reads them in place on 16-row tiles on Apple10 and Apple11 and gathers them onto 8-row tiles on Apple9, on 23 devices
+PASS kernel selection: a MoE decode step of up to 64 rows chains its passes in one K partition count, the down pass's where the law splits them differently, on 8-row tiles up to 32 rows, on 23 devices
+PASS kernel selection: warmup's prefill chunks select every plan of 23 devices, int8 activations on and off
+PASS kernel selection: every decode step selects its class's last step's plans on 23 devices, int8 activations on and off
+PASS kernel selection: a rotated PQ2_0 unit's decode plans of 16 to 128 rows run int8 activations on Apple10 and Apple11 alone, within the decode arena's bound, on 23 devices

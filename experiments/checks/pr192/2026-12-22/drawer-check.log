@@ -1,0 +1,26 @@
+ app/Tests/SplashTests/DrawerTests.swift | 3 +++
+ 1 file changed, 3 insertions(+)
+Building for debugging...
+[Provisioning 8 / 12]
+[Pre-planning 86 / 281]
+[Planning deferred tasks]
+[1 / 2] Splash_SplashTests
+[2 / 6]
+[3 / 6] SwiftTermBuildInfoGenerator-product
+warning: missing creator for mutated node: ('/Users/USER/mac/splash-m2/app/.build/out/Products/Debug/SwiftTerm_SwiftTerm.bundle/Contents/MacOS')
+[6 / 11] SwiftTerm_SwiftTerm
+[7 / 12] SwiftTerm_SwiftTerm
+[9 / 12] SwiftTerm
+[12 / 15] Splash-product
+[15 / 17] Splash
+[16 / 17] SplashTests-product
+[20 / 20] SplashTests-product
+Build complete! (6.11秒)
+◇ Test run started.
+↳ Testing Library Version: 2503
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite DrawerTests started.
+◇ Test theTabPickedShowsPastTheTabsThatFillTheDrawer() started.
+✔ Test theTabPickedShowsPastTheTabsThatFillTheDrawer() passed after 0.312 seconds.
+✔ Suite DrawerTests passed after 0.312 seconds.
+✔ Test run with 1 test in 1 suite passed after 0.312 seconds.

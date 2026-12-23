@@ -1,0 +1,16 @@
+09:18:13 START linear-plan
+09:18:39 END linear-plan 0
+09:18:39 START ane-ffn-split
+09:18:52 START projection
+09:19:26 END ane-ffn-split 0
+09:19:26 START muse-glimmer-target
+09:19:31 END muse-glimmer-target 0
+09:19:33 END projection 0
+09:19:33 START moe-biased
+09:19:48 START moe-biased-plain
+09:20:17 START moe-shared
+09:20:40 END moe-biased-plain 0
+09:20:43 END moe-biased 0
+09:20:43 START attention-kv2
+09:22:29 END attention-kv2 0
+09:22:56 END moe-shared 0

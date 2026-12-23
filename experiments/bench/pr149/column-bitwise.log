@@ -1,0 +1,2 @@
+2026-12-14 09:40:27.160 qwen4-kernels[38456:138112] Metal GPU Validation Enabled
+qwen4 kernel test error: bitwise runs without shader validation

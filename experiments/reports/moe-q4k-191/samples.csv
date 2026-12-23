@@ -1,0 +1,105 @@
+model,tag,variant,mode,position,sha,rows,tokens,med,p90,mean,thermal,group,side,batch,pair,pair_ms,general,general_ms,normal,normal_ms,gather,gather_ms,gate,gate_ms,wall_ms_per_token,auto_hist
+Open,Open-auto-01-base,base,auto,1,d7eeabc158ac96b6,8,2.7,27.805,29.19,27.888863636363638,nominal/nominal,runs,A,0,0,0,0,0,40,7.074,40,0.136,40,7.074,10.44,"{8: 90, 7: 6}"
+Open,Open-auto-02-candidate,candidate,auto,2,f81ed86d23df4e1c,8,2.21,27.515,28.89,27.470113636363635,nominal/nominal,runs,B,0,0,0,0,0,40,6.201,40,0.135,40,6.201,12.54,"{8: 56, 6: 11, 5: 13, 7: 14, 4: 2}"
+Open,Open-auto-03-candidate,candidate,auto,3,287b87123e85b347,8,2.17,27.9,29.41,27.88659090909091,nominal/nominal,runs,B,0,0,0,0,0,40,4.626,40,0.13,40,4.626,13.01,"{8: 60, 6: 9, 5: 10, 7: 12, 4: 5}"
+Open,Open-auto-04-base,base,auto,4,59a0b23681db2ee5,8,2.62,27.380000000000003,28.74,27.449772727272727,nominal/nominal,runs,A,0,0,0,0,0,40,6.53,40,0.135,40,6.53,10.52,"{8: 86, 7: 8, 6: 2}"
+Open,Open-draft-01-base,base,draft,1,1ed49ffc5dc1253b,8,2.68,27.799999999999997,29.95,28.082954545454545,nominal/nominal,runs,A,0,0,0,0,0,40,6.56,40,0.132,40,6.56,10.67,{}
+Open,Open-draft-02-candidate,candidate,draft,2,1ed49ffc5dc1253b,8,2.68,28.015,29.24,28.064659090909092,nominal/nominal,runs,B,0,0,0,0,0,40,6.642,40,0.134,40,6.642,10.63,{}
+Open,Open-draft-03-candidate,candidate,draft,3,1ed49ffc5dc1253b,8,2.68,27.57,29.08,27.619318181818183,nominal/nominal,runs,B,0,0,0,0,0,40,6.483,40,0.106,40,6.483,10.45,{}
+Open,Open-draft-04-base,base,draft,4,1ed49ffc5dc1253b,8,2.68,27.8,29.3,27.877954545454546,nominal/nominal,runs,A,0,0,0,0,0,40,6.586,40,0.136,40,6.586,10.57,{}
+Open,Open-plain-01-base,base,plain,1,6fba4acfc468b9c5,1,1.0,16.72,18.32,16.956136363636364,nominal/nominal,runs,A,0,0,0,0,0,40,2.073,40,0.107,40,2.073,18.14,{}
+Open,Open-plain-02-candidate,candidate,plain,2,6fba4acfc468b9c5,1,1.0,15.28,16.17,15.569431818181819,nominal/nominal,runs,B,0,40,1.531,0,0,0,0,0,0,40,1.531,16.45,{}
+Open,Open-plain-03-candidate,candidate,plain,3,6fba4acfc468b9c5,1,1.0,15.645,16.82,15.886477272727273,nominal/nominal,runs,B,0,40,1.512,0,0,0,0,0,0,40,1.512,17.32,{}
+Open,Open-plain-04-base,base,plain,4,6fba4acfc468b9c5,1,1.0,16.77,17.55,16.963409090909092,nominal/nominal,runs,A,0,0,0,0,0,40,2.061,40,0.085,40,2.061,18.11,{}
+Open,Open-two-01-base,base,two,1,e37327442674591b,2,1.0,20.44,21.31,20.462386363636362,nominal/nominal,runs,A,0,0,0,0,0,40,3.023,40,0.097,40,3.023,21.38,{}
+Open,Open-two-02-candidate,candidate,two,2,e37327442674591b,2,1.0,20.035,21.1,20.11090909090909,nominal/nominal,runs,B,0,0,0,0,0,40,2.884,40,0.11,40,2.884,21.03,{}
+Open,Open-two-03-candidate,candidate,two,3,e37327442674591b,2,1.0,19.78,20.86,19.97431818181818,nominal/nominal,runs,B,0,0,0,0,0,40,2.859,40,0.085,40,2.859,21.14,{}
+Open,Open-two-04-base,base,two,4,e37327442674591b,2,1.0,20.25,21.26,20.59125,nominal/nominal,runs,A,0,0,0,0,0,40,2.972,40,0.087,40,2.972,21.65,{}
+SC117,SC117-auto-01-base,base,auto,1,299f2585f4f4a7ff,8,2.56,27.955,29.19,27.946136363636363,nominal/nominal,runs,A,0,0,0,0,0,40,9.806,40,0.135,40,9.806,11.01,"{8: 62, 16: 1, 7: 13, 6: 11, 5: 5, 4: 3, 2: 1}"
+SC117,SC117-auto-02-candidate,candidate,auto,2,1b6649eb51234898,8,2.73,27.88,29.53,28.125454545454545,nominal/nominal,runs,B,0,0,0,0,0,40,9.473,40,0.134,40,9.473,10.38,"{8: 78, 7: 12, 6: 6}"
+SC117,SC117-auto-03-candidate,candidate,auto,3,aed1f37435896588,8,2.61,28.494999999999997,30.15,28.6425,nominal/nominal,runs,B,0,0,0,0,0,40,9.814,40,0.11,40,9.814,11.06,"{8: 72, 16: 2, 7: 10, 6: 7, 5: 4, 4: 1}"
+SC117,SC117-auto-04-base,base,auto,4,344e8311a16e820e,8,2.67,27.765,29.1,27.745113636363637,nominal/nominal,runs,A,0,0,0,0,0,40,10.297,40,0.133,40,10.297,10.5,"{8: 63, 7: 14, 6: 12, 5: 7}"
+SC117,SC117-draft-01-base,base,draft,1,f1a2c51b345d26ee,8,2.76,28.67,30.19,28.832954545454545,nominal/nominal,runs,A,0,0,0,0,0,40,10.103,40,0.131,40,10.103,10.55,{}
+SC117,SC117-draft-02-candidate,candidate,draft,2,f1a2c51b345d26ee,8,2.76,28.23,29.91,28.424772727272728,nominal/nominal,runs,B,0,0,0,0,0,40,10.271,40,0.131,40,10.271,10.48,{}
+SC117,SC117-draft-03-candidate,candidate,draft,3,f1a2c51b345d26ee,8,2.76,29.005,30.29,29.016136363636363,nominal/nominal,runs,B,0,0,0,0,0,40,10.239,40,0.128,40,10.239,10.63,{}
+SC117,SC117-draft-04-base,base,draft,4,f1a2c51b345d26ee,8,2.76,29.134999999999998,30.35,29.212954545454544,nominal/nominal,runs,A,0,0,0,0,0,40,10.368,40,0.124,40,10.368,10.72,{}
+SC117,SC117-plain-01-base,base,plain,1,02f22d2d7b9faaab,1,1.0,17.03,17.69,17.470568181818184,nominal/nominal,runs,A,0,0,0,0,0,40,2.584,40,0.11,40,2.584,18.4,{}
+SC117,SC117-plain-02-candidate,candidate,plain,2,02f22d2d7b9faaab,1,1.0,16.765,17.59,16.903522727272726,nominal/nominal,runs,B,0,24,1.002,0,0,16,0.781,16,0.044,40,1.783,17.99,{}
+SC117,SC117-plain-03-candidate,candidate,plain,3,02f22d2d7b9faaab,1,1.0,16.595,17.33,16.83034090909091,nominal/nominal,runs,B,0,24,0.992,0,0,16,0.767,16,0.044,40,1.759,17.88,{}
+SC117,SC117-plain-04-base,base,plain,4,02f22d2d7b9faaab,1,1.0,17.235,17.89,17.316704545454545,nominal/nominal,runs,A,0,0,0,0,0,40,2.641,40,0.108,40,2.641,18.57,{}
+SC117,SC117-two-01-base,base,two,1,d0dc9e5d4646ada3,2,1.0,20.575,22.1,20.973181818181818,nominal/nominal,runs,A,0,0,0,0,0,40,3.51,40,0.095,40,3.51,21.89,{}
+SC117,SC117-two-02-candidate,candidate,two,2,d0dc9e5d4646ada3,2,1.0,20.215,21.29,20.349886363636365,nominal/nominal,runs,B,0,0,0,0,0,40,3.572,40,0.11,40,3.572,21.36,{}
+SC117,SC117-two-03-candidate,candidate,two,3,d0dc9e5d4646ada3,2,1.0,20.345,21.31,20.402386363636364,nominal/nominal,runs,B,0,0,0,0,0,40,3.596,40,0.103,40,3.596,21.68,{}
+SC117,SC117-two-04-base,base,two,4,d0dc9e5d4646ada3,2,1.0,20.275,21.36,20.430454545454545,nominal/nominal,runs,A,0,0,0,0,0,40,3.651,40,0.108,40,3.651,21.19,{}
+Open,Open-auto-01-old,old,auto,1,830505f37f184917,8,2.1,28.705,29.91,28.80647727272727,nominal/nominal,integration,A,0,0,0,0,0,40,7.538,0,0,40,7.538,13.8,"{8: 70, 6: 10, 7: 10, 16: 1, 5: 5}"
+Open,Open-auto-02-trial,trial,auto,2,e1572a1f5600cde3,8,2.53,28.244999999999997,29.88,28.272159090909092,nominal/nominal,integration,B,0,0,0,0,0,40,6.851,40,0.136,40,6.851,11.25,"{8: 83, 7: 8, 6: 5}"
+Open,Open-auto-03-trial,trial,auto,3,e0d53342bbdb7706,8,2.1,27.87,29.81,27.996704545454545,nominal/nominal,integration,B,0,0,0,0,0,40,7.019,40,0.125,40,7.019,13.39,"{8: 55, 6: 15, 5: 8, 7: 16, 16: 1, 4: 1}"
+Open,Open-auto-04-old,old,auto,4,c5bae242b0d55e71,8,2.45,29.11,30.5,29.09034090909091,nominal/nominal,integration,A,0,0,0,0,0,40,6.643,0,0,40,6.643,12.0,"{8: 79, 6: 6, 7: 11}"
+Open,Open-draft-01-old,old,draft,1,1ed49ffc5dc1253b,8,2.68,28.87,30.21,28.76034090909091,nominal/nominal,integration,A,0,0,0,0,0,40,7.274,0,0,40,7.274,10.89,{}
+Open,Open-draft-02-trial,trial,draft,2,1ed49ffc5dc1253b,8,2.68,27.915,29.4,27.974545454545453,nominal/nominal,integration,B,0,0,0,0,0,40,6.508,40,0.136,40,6.508,10.59,{}
+Open,Open-draft-03-trial,trial,draft,3,1ed49ffc5dc1253b,8,2.68,28.17,29.76,28.155113636363637,nominal/nominal,integration,B,0,0,0,0,0,40,6.778,40,0.137,40,6.778,10.65,{}
+Open,Open-draft-04-old,old,draft,4,1ed49ffc5dc1253b,8,2.68,28.57,29.96,28.694318181818183,nominal/nominal,integration,A,0,0,0,0,0,40,7.17,0,0,40,7.17,10.85,{}
+Open,Open-plain-01-old,old,plain,1,6fba4acfc468b9c5,1,1.0,15.24,15.47,15.29875,nominal/nominal,integration,A,0,40,1.62,0,0,0,0,0,0,40,1.62,16.16,{}
+Open,Open-plain-02-trial,trial,plain,2,6fba4acfc468b9c5,1,1.0,15.17,15.58,15.376022727272728,nominal/nominal,integration,B,0,40,1.621,0,0,0,0,0,0,40,1.621,16.13,{}
+Open,Open-plain-03-trial,trial,plain,3,6fba4acfc468b9c5,1,1.0,15.18,15.84,15.391590909090908,nominal/nominal,integration,B,0,40,1.622,0,0,0,0,0,0,40,1.622,16.22,{}
+Open,Open-plain-04-old,old,plain,4,6fba4acfc468b9c5,1,1.0,15.184999999999999,15.94,15.30125,nominal/nominal,integration,A,0,40,1.596,0,0,0,0,0,0,40,1.596,16.27,{}
+Open,Open-two-01-old,old,two,1,e37327442674591b,2,1.0,20.865000000000002,21.56,20.923636363636362,nominal/nominal,integration,A,0,0,0,0,0,40,4.68,0,0,40,4.68,21.84,{}
+Open,Open-two-02-trial,trial,two,2,e37327442674591b,2,1.0,19.19,20.01,19.297045454545454,nominal/nominal,integration,B,0,0,0,0,0,40,3.163,40,0.111,40,3.163,20.21,{}
+Open,Open-two-03-trial,trial,two,3,e37327442674591b,2,1.0,18.935000000000002,19.84,19.036704545454544,nominal/nominal,integration,B,0,0,0,0,0,40,2.917,40,0.111,40,2.917,19.98,{}
+Open,Open-two-04-old,old,two,4,e37327442674591b,2,1.0,20.825,21.55,21.136136363636364,nominal/nominal,integration,A,0,0,0,0,0,40,4.625,0,0,40,4.625,21.85,{}
+SC117,SC117-auto-01-old,old,auto,1,a6f8625386feefc6,8,2.51,29.27,30.7,29.275,nominal/nominal,integration,A,0,0,0,0,0,40,8.307,0,0,40,8.307,11.77,"{8: 73, 7: 7, 6: 8, 4: 1, 5: 7}"
+SC117,SC117-auto-02-trial,trial,auto,2,f90647d01d105202,8,2.54,28.295,29.96,28.501363636363635,nominal/nominal,integration,B,0,0,0,0,0,40,8.553,40,0.131,40,8.553,11.29,"{8: 45, 7: 20, 6: 13, 16: 1, 4: 6, 5: 10, 13: 1}"
+SC117,SC117-auto-03-trial,trial,auto,3,442468aee321299d,8,2.66,28.93,30.13,29.014318181818183,nominal/nominal,integration,B,0,0,0,0,0,40,8.481,40,0.136,40,8.481,11.0,"{8: 88, 16: 1, 6: 1, 7: 5, 5: 1}"
+SC117,SC117-auto-04-old,old,auto,4,a7021a1908c1c9d1,16/8,2.64,28.795,30.55,29.27943181818182,nominal/nominal,integration,A,0,0,0,0,0,40,7.698,0,0,40,7.698,11.24,"{8: 53, 16: 5, 7: 13, 6: 19, 5: 6}"
+SC117,SC117-draft-01-old,old,draft,1,f1a2c51b345d26ee,8,2.76,29.39,30.82,29.523295454545455,nominal/nominal,integration,A,0,0,0,0,0,40,8.448,0,0,40,8.448,10.89,{}
+SC117,SC117-draft-02-trial,trial,draft,2,f1a2c51b345d26ee,8,2.76,28.455,30.0,28.59715909090909,nominal/nominal,integration,B,0,0,0,0,0,40,10.121,40,0.132,40,10.121,10.5,{}
+SC117,SC117-draft-03-trial,trial,draft,3,f1a2c51b345d26ee,8,2.76,29.165,31.01,29.33681818181818,nominal/nominal,integration,B,0,0,0,0,0,40,10.541,40,0.132,40,10.541,10.75,{}
+SC117,SC117-draft-04-old,old,draft,4,f1a2c51b345d26ee,8,2.76,29.200000000000003,30.54,29.30693181818182,nominal/nominal,integration,A,0,0,0,0,0,40,8.273,0,0,40,8.273,10.75,{}
+SC117,SC117-plain-01-old,old,plain,1,02f22d2d7b9faaab,1,1.0,16.59,16.89,16.65443181818182,nominal/nominal,integration,A,0,0,0,0,0,40,2.002,0,0,40,2.002,17.62,{}
+SC117,SC117-plain-02-trial,trial,plain,2,02f22d2d7b9faaab,1,1.0,16.32,16.61,16.355227272727273,nominal/nominal,integration,B,0,24,1.03,0,0,16,0.783,16,0.036,40,1.8130000000000002,17.23,{}
+SC117,SC117-plain-03-trial,trial,plain,3,02f22d2d7b9faaab,1,1.0,16.645,16.94,16.69681818181818,nominal/nominal,integration,B,0,24,1.032,0,0,16,0.794,16,0.048,40,1.826,17.58,{}
+SC117,SC117-plain-04-old,old,plain,4,02f22d2d7b9faaab,1,1.0,17.03,17.47,17.086704545454545,nominal/nominal,integration,A,0,0,0,0,0,40,2.023,0,0,40,2.023,17.92,{}
+SC117,SC117-plain-05-trial,trial,plain,5,02f22d2d7b9faaab,1,1.0,16.825,17.34,16.865568181818183,nominal/nominal,integration,B,1,24,1.008,0,0,16,0.79,16,0.041,40,1.798,17.86,{}
+SC117,SC117-plain-06-old,old,plain,6,02f22d2d7b9faaab,1,1.0,16.785,17.23,16.828181818181818,nominal/nominal,integration,A,1,0,0,0,0,40,2.012,0,0,40,2.012,17.82,{}
+SC117,SC117-plain-07-old,old,plain,7,02f22d2d7b9faaab,1,1.0,17.085,17.89,17.299545454545456,nominal/nominal,integration,A,1,0,0,0,0,40,2.007,0,0,40,2.007,18.42,{}
+SC117,SC117-plain-08-trial,trial,plain,8,02f22d2d7b9faaab,1,1.0,16.630000000000003,17.1,16.690795454545455,nominal/nominal,integration,B,1,24,1.038,0,0,16,0.794,16,0.048,40,1.832,17.57,{}
+SC117,SC117-two-01-old,old,two,1,d0dc9e5d4646ada3,2,1.0,21.965,22.85,21.955227272727274,nominal/nominal,integration,A,0,0,0,0,0,40,4.015,0,0,40,4.015,22.95,{}
+SC117,SC117-two-02-trial,trial,two,2,d0dc9e5d4646ada3,2,1.0,20.185000000000002,20.77,20.05727272727273,nominal/nominal,integration,B,0,0,0,0,0,40,3.59,40,0.112,40,3.59,20.9,{}
+SC117,SC117-two-03-trial,trial,two,3,d0dc9e5d4646ada3,2,1.0,19.615000000000002,20.16,19.881818181818183,nominal/nominal,integration,B,0,0,0,0,0,40,3.599,40,0.111,40,3.599,20.59,{}
+SC117,SC117-two-04-old,old,two,4,d0dc9e5d4646ada3,2,1.0,21.025,22.59,21.387386363636363,nominal/nominal,integration,A,0,0,0,0,0,40,4.008,0,0,40,4.008,22.3,{}
+Open,Open-plain-01-base,base,plain,1,6fba4acfc468b9c5,1,1.0,16.225,16.9,16.238977272727272,nominal/nominal,narrowed,A,0,0,0,0,0,40,2.063,40,0.113,40,2.063,17.36,{}
+Open,Open-plain-02-narrow,narrow,plain,2,6fba4acfc468b9c5,1,1.0,16.0,16.63,16.106477272727272,nominal/nominal,narrowed,B,0,0,0,0,0,40,2.057,40,0.112,40,2.057,17.21,{}
+Open,Open-plain-03-narrow,narrow,plain,3,6fba4acfc468b9c5,1,1.0,16.134999999999998,16.78,16.294090909090908,nominal/nominal,narrowed,B,0,0,0,0,0,40,2.012,40,0.087,40,2.012,17.36,{}
+Open,Open-plain-04-base,base,plain,4,6fba4acfc468b9c5,1,1.0,16.22,16.91,16.271022727272726,nominal/nominal,narrowed,A,0,0,0,0,0,40,2.047,40,0.109,40,2.047,17.35,{}
+SC117,SC117-plain-01-base,base,plain,1,02f22d2d7b9faaab,1,1.0,17.16,17.88,17.240909090909092,nominal/nominal,narrowed,A,0,0,0,0,0,40,2.676,40,0.11,40,2.676,18.51,{}
+SC117,SC117-plain-02-narrow,narrow,plain,2,02f22d2d7b9faaab,1,1.0,16.83,17.4,16.87534090909091,nominal/nominal,narrowed,B,0,24,0.969,0,0,16,0.758,16,0.035,40,1.7269999999999999,17.85,{}
+SC117,SC117-plain-03-narrow,narrow,plain,3,02f22d2d7b9faaab,1,1.0,16.835,17.78,17.14534090909091,nominal/nominal,narrowed,B,0,24,0.961,0,0,16,0.754,16,0.036,40,1.7149999999999999,18.11,{}
+SC117,SC117-plain-04-base,base,plain,4,02f22d2d7b9faaab,1,1.0,17.085,17.74,17.327386363636364,nominal/nominal,narrowed,A,0,0,0,0,0,40,2.645,40,0.11,40,2.645,18.3,{}
+Open,Open-auto-01-base,base,auto,1,ef9ba1c9a4d7397b,8,2.71,27.74,29.34,27.78784090909091,nominal/nominal,priced,A,0,0,0,0,0,40,7.482,40,0.137,40,7.482,10.35,"{8: 90, 7: 3, 6: 3}"
+Open,Open-auto-02-candidate,candidate,auto,2,d7eeabc158ac96b6,8,2.7,27.4,28.39,27.385,nominal/nominal,priced,B,0,0,0,0,0,40,6.926,40,0.136,40,6.926,10.25,"{8: 90, 7: 6}"
+Open,Open-auto-03-candidate,candidate,auto,3,48eef2dfbe91c5b9,8,2.39,27.060000000000002,28.53,27.095454545454544,nominal/nominal,priced,B,0,0,0,0,0,40,7.262,40,0.129,40,7.262,11.48,"{8: 77, 6: 5, 7: 14}"
+Open,Open-auto-04-base,base,auto,4,d7eeabc158ac96b6,8,2.7,27.435000000000002,28.8,27.546818181818182,nominal/nominal,priced,A,0,0,0,0,0,40,6.938,40,0.136,40,6.938,10.29,"{8: 90, 7: 6}"
+Open,Open-auto-05-candidate,candidate,auto,5,9542760d2fd4778a,8,2.71,28.13,29.43,27.87318181818182,nominal/nominal,priced,B,1,0,0,0,0,40,7.162,40,0.131,40,7.162,10.37,"{8: 84, 7: 9, 6: 1, 5: 2}"
+Open,Open-auto-06-base,base,auto,6,d7eeabc158ac96b6,8,2.7,27.575,29.14,27.663863636363637,nominal/nominal,priced,A,1,0,0,0,0,40,6.924,40,0.136,40,6.924,10.32,"{8: 90, 7: 6}"
+Open,Open-auto-07-base,base,auto,7,124e094ace0c40f9,8,2.68,27.3,28.52,27.314090909090908,nominal/nominal,priced,A,1,0,0,0,0,40,7.065,40,0.136,40,7.065,10.29,"{8: 87, 7: 7, 6: 2}"
+Open,Open-auto-08-candidate,candidate,auto,8,9a4d238d0243e0b0,8,2.65,27.625,28.98,27.57431818181818,nominal/nominal,priced,B,1,0,0,0,0,40,6.829,40,0.136,40,6.829,10.49,"{8: 82, 7: 11, 6: 3}"
+Open,Open-plain-01-base,base,plain,1,6fba4acfc468b9c5,1,1.0,16.095,16.83,16.409886363636364,nominal/nominal,priced,A,0,0,0,0,0,40,2.069,40,0.094,40,2.069,17.21,{}
+Open,Open-plain-02-candidate,candidate,plain,2,6fba4acfc468b9c5,1,1.0,15.805,16.43,15.807272727272727,nominal/nominal,priced,B,0,40,1.576,0,0,0,0,0,0,40,1.576,16.8,{}
+Open,Open-plain-03-candidate,candidate,plain,3,6fba4acfc468b9c5,1,1.0,15.4,16.02,15.509772727272727,nominal/nominal,priced,B,0,40,1.519,0,0,0,0,0,0,40,1.519,16.9,{}
+Open,Open-plain-04-base,base,plain,4,6fba4acfc468b9c5,1,1.0,16.075,16.7,16.41215909090909,nominal/nominal,priced,A,0,0,0,0,0,40,2.02,40,0.11,40,2.02,17.4,{}
+Open,Open-plain-05-candidate,candidate,plain,5,6fba4acfc468b9c5,1,1.0,15.69,16.79,15.949545454545454,nominal/nominal,priced,B,1,40,1.579,0,0,0,0,0,0,40,1.579,16.98,{}
+Open,Open-plain-06-base,base,plain,6,6fba4acfc468b9c5,1,1.0,16.384999999999998,16.97,16.69840909090909,nominal/nominal,priced,A,1,0,0,0,0,40,2.052,40,0.11,40,2.052,17.48,{}
+Open,Open-plain-07-base,base,plain,7,6fba4acfc468b9c5,1,1.0,16.259999999999998,17.04,16.490909090909092,nominal/nominal,priced,A,1,0,0,0,0,40,2.088,40,0.11,40,2.088,17.36,{}
+Open,Open-plain-08-candidate,candidate,plain,8,6fba4acfc468b9c5,1,1.0,15.78,16.28,15.684090909090909,nominal/nominal,priced,B,1,40,1.574,0,0,0,0,0,0,40,1.574,16.62,{}
+SC117,SC117-auto-01-base,base,auto,1,15c57faa497820c0,8,2.61,27.845,29.22,28.08215909090909,nominal/nominal,priced,A,0,0,0,0,0,40,10.015,40,0.126,40,10.015,10.85,"{8: 60, 7: 15, 16: 2, 5: 6, 6: 13}"
+SC117,SC117-auto-02-candidate,candidate,auto,2,c328f6e0f487cae6,8,2.61,28.64,30.34,28.809886363636362,nominal/nominal,priced,B,0,0,0,0,0,40,9.625,40,0.108,40,9.625,11.1,"{8: 71, 7: 19, 6: 4, 5: 2}"
+SC117,SC117-auto-03-candidate,candidate,auto,3,4f0b656c0b1cb072,8,2.56,28.119999999999997,29.11,28.094204545454545,nominal/nominal,priced,B,0,0,0,0,0,40,9.233,40,0.135,40,9.233,11.05,"{8: 77, 7: 14, 6: 5}"
+SC117,SC117-auto-04-base,base,auto,4,d806485e26b83be7,8,2.6,28.134999999999998,29.98,28.442840909090908,nominal/nominal,priced,A,0,0,0,0,0,40,9.53,40,0.128,40,9.53,11.07,"{8: 71, 7: 16, 6: 7, 5: 2}"
+SC117,SC117-plain-01-base,base,plain,1,02f22d2d7b9faaab,1,1.0,17.075,17.61,17.157613636363635,nominal/nominal,priced,A,0,0,0,0,0,40,2.659,40,0.111,40,2.659,18.25,{}
+SC117,SC117-plain-02-candidate,candidate,plain,2,02f22d2d7b9faaab,1,1.0,16.585,17.27,16.65965909090909,nominal/nominal,priced,B,0,24,1.015,0,0,16,0.77,16,0.044,40,1.785,17.73,{}
+SC117,SC117-plain-03-candidate,candidate,plain,3,02f22d2d7b9faaab,1,1.0,16.52,16.93,16.56159090909091,nominal/nominal,priced,B,0,24,1.015,0,0,16,0.785,16,0.044,40,1.7999999999999998,17.47,{}
+SC117,SC117-plain-04-base,base,plain,4,02f22d2d7b9faaab,1,1.0,17.02,17.42,17.227613636363635,nominal/nominal,priced,A,0,0,0,0,0,40,2.65,40,0.11,40,2.65,18.16,{}
+SC117,SC117-plain-05-candidate,candidate,plain,5,02f22d2d7b9faaab,1,1.0,16.675,17.26,16.747954545454544,nominal/nominal,priced,B,1,24,1.016,0,0,16,0.786,16,0.046,40,1.802,17.63,{}
+SC117,SC117-plain-06-base,base,plain,6,02f22d2d7b9faaab,1,1.0,17.11,17.64,17.160113636363636,nominal/nominal,priced,A,1,0,0,0,0,40,2.658,40,0.112,40,2.658,18.18,{}
+SC117,SC117-plain-07-base,base,plain,7,02f22d2d7b9faaab,1,1.0,17.075,17.29,17.09090909090909,nominal/nominal,priced,A,1,0,0,0,0,40,2.654,40,0.112,40,2.654,18.09,{}
+SC117,SC117-plain-08-candidate,candidate,plain,8,02f22d2d7b9faaab,1,1.0,16.770000000000003,18.37,17.06534090909091,nominal/nominal,priced,B,1,24,1.019,0,0,16,0.791,16,0.045,40,1.81,17.97,{}

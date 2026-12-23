@@ -1,0 +1,8 @@
+10:15:26 start plain-01-base
+10:15:38 plain-01-base 02f22d2d7b9faaab 17.38 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:15:38 start plain-02-all
+10:15:49 plain-02-all 02f22d2d7b9faaab 16.855 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:15:49 start plain-03-all
+10:16:00 plain-03-all 02f22d2d7b9faaab 16.83 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:16:00 start plain-04-base
+10:16:12 plain-04-base 02f22d2d7b9faaab 17.07 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']

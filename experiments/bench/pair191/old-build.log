@@ -1,0 +1,2 @@
+python3 dev/tools/build_config.py record --output 'build/engine-tests/decode-profile' --config 5c7bf884eff3fc1e -- xcrun -sdk macosx clang++ -std=c++20 -O2 -Wall -Wextra -Werror -Iruntime -Idev -mmacosx-version-min=26.4 -fobjc-arc dev/benchmarks/decode_profile.mm build/engine/metal/MetalBackendInstrumented.o build/engine/model/RuntimeInstrumented.o build/engine/libsplash.a \
+		-framework Foundation -framework Metal -framework IOKit -framework IOSurface -framework AVFoundation -framework CoreMedia -framework CoreVideo -o build/engine-tests/decode-profile

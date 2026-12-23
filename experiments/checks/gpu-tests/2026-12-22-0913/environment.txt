@@ -1,0 +1,33 @@
+2026-12-22 09:13:32 +0800
+c806bbe411dbb0ab9e7894a612f2f6efd948549f
+ dev/native.mk                                     |  4 +++-
+ dev/tests/engine/SyntheticModels.hpp              |  6 ++++++
+ dev/tests/engine/muse_glimmer_image_rows_test.mm  | 11 +++++++++++
+ dev/tests/engine/pressure_serving_test.mm         |  2 +-
+ dev/tests/engine/q8_chunked_prefill_metal_test.mm | 10 +++++-----
+ dev/tests/engine/runtime_resources_test.mm        |  7 +++++--
+ runtime/metal/MetalBackend.mm                     |  4 ++++
+ 7 files changed, 35 insertions(+), 9 deletions(-)
+ProductName:		macOS
+ProductVersion:		27.4
+BuildVersion:		26D5036g
+Xcode 27.3
+Build version 27C47
+2026-12-22 09:23:11 +0800
+fe6e210d Merge paperniuk/splash#192 at 18360247 into m2max
+a95aa710 metal: request the full verify grid for both Apple7/8 draft kernels
+f3222c47 test: size streamed expert boundaries before optional ANE allocations
+c806bbe4 metal: request Apple7/8 thread limits for short convolution and sliced gates
+fe6e210d01a13aa1b635b8b5ca0711dff0fcc4e3
+183602472df6cbeb130b90d00bf30e6da177d825
+ dev/native.mk                                     | 2 ++
+ dev/tests/engine/muse_glimmer_image_rows_test.mm  | 7 +++++++
+ dev/tests/engine/q8_chunked_prefill_metal_test.mm | 9 +++++----
+ 3 files changed, 14 insertions(+), 4 deletions(-)
+## m2max...origin/m2max [ahead 4]
+e79d2415e90d15a8c27fc0190611704baf21c46af7eafe884f4f7025048e73c3  build/engine-tests/gdn-decode
+bdb60407d3ba64a3f0e07b999215a105a99361371f127b470d7db58b3958b5da  build/engine-tests/target-sampling
+5cb61cfa959bce79d6777e9e57d4738e8b6f30a7da050633384059d02888141f  build/engine-tests/target-sampling-16
+d184e91d02f3d8c5767acc805d5fdfff3878e0a9bc484c2ded06eec0f9c7d62f  build/engine-tests/q8-flash-attention
+1f1d2e99912dba3ae9f1fdd042fa02ebf28358aa59c02c8c3a4302a80203d107  build/splash.metallib
+02cd806e4608432b15a4f88d6774ad12129affafaf7262b20e3954d8b252d681  build/engine-tests/q8-attention.metallib

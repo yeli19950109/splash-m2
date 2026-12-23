@@ -1,0 +1,34 @@
+10:51:09 Loading · local/qwen4
+10:51:11 Chat template · renders later system messages in place, declares later tools with the top-level tools, generation prompt 4-5 tokens
+10:51:12 Warming up · 0 of 14 steps
+10:51:11 Weights loaded in 1.95 s.
+10:51:11 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+10:51:11 Table per_layer_token_embd.weight streams from its file: 13428 MiB stay on the SSD; row cache of 2097152 rows in 233 MiB, the most --ple-memory auto takes: the rows of every id a 128K-token prompt stages; 32 readers.
+10:51:11 Routed experts load with their layers: memory holds their 18641 MiB (--expert-memory auto).
+10:51:11 Neural Engine mixer offload active: gates, fp16, 40 layers, min rows 256, 664 MiB Metal (0.05 s).
+10:51:11 Long requests keep their KV in memory, the SSD cache is off: 1048576 tokens of context.
+10:51:13 Warming up · 1 of 14 steps
+10:51:13 Warming up · 2 of 14 steps
+10:51:13 Warming up · 3 of 14 steps
+10:51:13 Warming up · 4 of 14 steps
+10:51:13 Warming up · 5 of 14 steps
+10:51:13 Warming up · 6 of 14 steps
+10:51:13 Warming up · 7 of 14 steps
+10:51:13 Warming up · 8 of 14 steps
+10:51:13 Warming up · 9 of 14 steps
+10:51:14 Decode step costs of 1 lane measured: 2:8:22.731209 3:8:24.121916 8:8:28.407584 9:16:34.829292 16:16:37.606125
+10:51:14 Warming up · 10 of 14 steps
+10:51:15 Decode step costs of 2 lanes measured: 3:8:25.734083 8:8:28.592125 9:8:35.213667 16:8:41.48825 16:16:39.39325 17:16:45.559167 24:16:51.096166 25:16:56.703709 32:16:60.300167
+10:51:15 Warming up · 11 of 14 steps
+10:51:19 Decode step costs of 3 lanes measured: 3:8:29.043042 8:8:32.192792 9:8:38.719166 16:8:42.470417 17:8:49.085708 24:8:53.606 24:16:55.1725 25:16:62.120666 32:16:67.792375 33:16:78.913958 34:16:81.499708 35:16:87.579542 38:16:83.834875 39:16:84.184583 40:16:85.317291 41:16:89.381583 48:16:93.169291
+10:51:19 Warming up · 12 of 14 steps
+10:51:24 Decode step costs of 4 lanes measured: 4:8:32.584834 8:8:34.821167 9:8:41.6375 16:8:46.1275 17:8:52.994583 24:8:56.235375 25:8:66.590042 32:8:69.748042 32:16:68.182458 33:16:81.371833 34:16:82.605375 35:16:82.915667 38:16:84.776334 39:16:85.961958 40:16:89.071375 41:16:93.778 48:16:96.203375 49:16:102.699334 56:16:105.523875 57:16:115.722792 64:16:119.19775
+10:51:24 Warming up · 13 of 14 steps
+10:51:24 Warming up · 14 of 14 steps
+10:51:24 Runtime precision on GPU family 8 with 38 cores: weights auto, 16-bit projections as Q8_0 (--weights), KV cache int8 (--kv-format), cached states int8 (--cached-states), activations bf16 (--activations).
+10:51:24 Ready · local/qwen4 · context 8K · text only · http://127.0.0.1:62655
+10:51:25 Started · request 1 · input 258 · cached 0 · reuse ended: nothing matched · effort low · thinking on
+10:51:26 TTFT of request 1: 312.785 ms: own prefill 311.779, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 1.00533
+10:51:26 Done · request 1 · input 258 · cached 0 · output 48 · TTFT 0.3s · 158.2 tok/s · 4.8 tok/cycle · thinking open at length
+10:51:26 Stopping · running requests get up to 5 s to finish; a second stop signal ends them now
+10:51:26 Stopping · releasing engine resources

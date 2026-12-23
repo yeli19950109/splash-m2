@@ -1,0 +1,2 @@
+PASS kernel selection: the 3605 pipelines that 10732126 plans of 23 devices name, int8 activations on and off, are in build/splash.metallib (521032 plans of format mixes the encoder refuses)
+wrote 8533 groups to build/retest/B/golden.txt

@@ -1,0 +1,28 @@
+From b66b735a4f8f1b28aab9617365dfdb6ee55f0289 Mon Sep 17 00:00:00 2001
+From: Splash contributor <author@example.invalid>
+Date: Tue, 22 Dec 2026 09:28:43 +0800
+Subject: [PATCH] test(app): guarantee tab overflow for short home directory
+ names
+
+The initial tab title comes from the home directory. In an 800-point window the tabs can leave the strip too little to scroll on an account with a three-letter name. Narrow only this test window and keep its overflow and scroll assertions.
+---
+ app/Tests/SplashTests/DrawerTests.swift | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/app/Tests/SplashTests/DrawerTests.swift b/app/Tests/SplashTests/DrawerTests.swift
+index 61125035..0899f2ea 100644
+--- a/app/Tests/SplashTests/DrawerTests.swift
++++ b/app/Tests/SplashTests/DrawerTests.swift
+@@ -866,6 +866,9 @@ extension DrawerTests {
+         let (state, folder) = AppState.forTests()
+         let window = Self.window(WithDrawer { Color.clear }.environment(state))
+         defer { Self.close(window); state.drawer.endAll(); try? FileManager.default.removeItem(at: folder) }
++        // A bare shell's tab starts with the home folder's name. Make the
++        // strip overflow even for a short account name.
++        window.setContentSize(CGSize(width: 500, height: 600))
+         state.toggleDrawer()
+         for _ in 0..<11 { state.newTerminal() }
+         /// The tabs' strip, once they are wider than it.
+-- 
+2.98.0
+

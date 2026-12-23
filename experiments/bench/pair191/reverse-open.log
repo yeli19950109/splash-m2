@@ -1,0 +1,16 @@
+10:59:10 start Open-auto-05-candidate
+10:59:26 Open-auto-05-candidate 9542760d2fd4778a 28.13 2.71 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:59:26 start Open-auto-06-base
+10:59:42 Open-auto-06-base d7eeabc158ac96b6 27.575 2.7 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:59:42 start Open-auto-07-base
+10:59:57 Open-auto-07-base 124e094ace0c40f9 27.3 2.68 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:59:57 start Open-auto-08-candidate
+11:00:13 Open-auto-08-candidate 9a4d238d0243e0b0 27.625 2.65 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+11:00:13 start Open-plain-05-candidate
+11:00:24 Open-plain-05-candidate 6fba4acfc468b9c5 15.69 1.0 nominal nominal ['moe_expert_gguf_mma_m8_paired_gate_up']
+11:00:24 start Open-plain-06-base
+11:00:36 Open-plain-06-base 6fba4acfc468b9c5 16.385 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+11:00:36 start Open-plain-07-base
+11:00:47 Open-plain-07-base 6fba4acfc468b9c5 16.26 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+11:00:47 start Open-plain-08-candidate
+11:00:58 Open-plain-08-candidate 6fba4acfc468b9c5 15.78 1.0 nominal nominal ['moe_expert_gguf_mma_m8_paired_gate_up']

@@ -1,0 +1,2 @@
+2026-12-14 09:47:40.666 paired-check[56049:176501] Metal GPU Validation Enabled
+staged decode with two K partitions: skipped (34 KiB with shader validation exceeds device limit)

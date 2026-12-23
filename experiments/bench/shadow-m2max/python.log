@@ -1,0 +1,47 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+....................11:18:32 Error · invalid_request_error · POST /v1/chat/completions
+11:18:32 Error · invalid_request_error · POST /v1/responses
+11:18:32 Error · invalid_request_error · POST /v1/messages
+11:18:32 Error · invalid_request_error · POST /v1/chat/completions/count_tokens
+11:18:32 Error · invalid_request_error · POST /v1/messages/count_tokens
+11:18:32 Error · invalid_request_error · POST /apply-template
+.............................................11:18:35 Error · invalid_request_error · POST /v1/messages
+11:18:35 Error · invalid_request_error · POST /v1/messages/count_tokens
+11:18:35 Error · invalid_request_error · POST /v1/messages
+11:18:35 Error · invalid_request_error · POST /v1/messages/count_tokens
+...11:18:40 Tool calls · request 1 · 1 cut before its close
+....11:18:42 Error · context_length_exceeded · POST /v1/messages
+11:18:42 Error · context_length_exceeded · POST /v1/messages
+11:18:42 Error · context_length_exceeded · POST /v1/chat/completions
+................................................................................................11:18:45 Template error · TemplateError · <template>:1
+....11:18:45 Error · not_found · GET /v1/messages
+11:18:45 Error · not_found · DELETE /v1/messages/count_tokens
+11:18:45 Error · not_found · POST /v1/messages/batches
+11:18:45 Error · not_found · POST /v1/messagesX
+11:18:45 Error · not_found · GET /v1/systemone
+11:18:45 Error · not_found · POST /v1/unknown
+...11:18:46 Error · invalid_request_error · POST /v1/chat/completions
+11:18:46 Error · invalid_request_error · POST /v1/chat/completions
+11:18:46 Error · invalid_request_error · POST /v1/chat/completions
+11:18:46 Error · invalid_request_error · POST /v1/chat/completions
+11:18:46 Error · invalid_request_error · POST /v1/chat/completions
+11:18:46 Error · invalid_request_error · POST /v1/chat/completions
+11:18:46 Error · invalid_request_error · POST /v1/chat/completions
+11:18:46 Error · invalid_request_error · POST /v1/chat/completions
+11:18:46 Error · invalid_request_error · POST /v1/chat/completions
+11:18:46 Error · invalid_request_error · POST /v1/chat/completions
+11:18:46 Error · invalid_request_error · POST /v1/chat/completions
+.11:18:46 Error · invalid_request_error · POST /v1/chat/completions
+11:18:46 Error · invalid_request_error · POST /v1/chat/completions
+11:18:46 Error · invalid_request_error · POST /v1/responses
+........11:18:48 Error · invalid_request_error · POST /v1/chat/completions
+...........11:18:50 Engine failed · native failed
+.............11:18:56 Error · frontend_overloaded · POST /v1/chat/completions
+.....11:18:59 Template error · TypeError · test_request_failures.py:51
+11:18:59 Error · invalid_request_error · POST /v1/chat/completions
+.......11:19:05 Error · invalid_request_error · POST /v1/chat/completions/count_tokens
+...
+----------------------------------------------------------------------
+Ran 223 tests in 36.540s
+
+OK

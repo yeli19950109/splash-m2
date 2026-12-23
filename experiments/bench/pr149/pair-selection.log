@@ -1,0 +1,48 @@
+PASS kernel selection: only Apple7/8 select the precise RoPE pipelines
+PASS kernel selection: only Apple7/8 select the shader validation variants for GGUF repacks and expert loads
+PASS kernel selection: 8533 groups of 23 devices match the golden; with int8 activations off every plan is its plan in bf16 activations
+PASS kernel selection: the int8 expert passes take af4g64 experts under the routings they compile alone, Q8_0 ones under none
+PASS kernel selection: a MoE decode step of 9 to 16 rows reads them in place on 16-row tiles on Apple10 and Apple11 and gathers them onto 8-row tiles on Apple9, on 23 devices
+PASS kernel selection: a MoE decode step of up to 64 rows chains its passes in one K partition count, the down pass's where the law splits them differently, on 8-row tiles up to 32 rows, on 23 devices
+PASS kernel selection: warmup's prefill chunks select every plan of 23 devices, int8 activations on and off
+8,38 int8 moe plan Qwen3.6-35B-A3B q4k B1: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B q4k B2: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B q4k B3: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B q4k B4: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B q4k B5: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B q4k B6: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B q4k B7: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B q4k B8: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-bf16 B1: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-bf16 B2: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-bf16 B3: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-bf16 B4: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-bf16 B5: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-bf16 B6: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-bf16 B7: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-bf16 B8: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-q8_0 B1: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-q8_0 B2: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-q8_0 B3: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-q8_0 B4: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-q8_0 B5: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-q8_0 B6: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-q8_0 B7: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-q8_0 B8: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-mixed B1: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-mixed B2: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-mixed B3: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-mixed B4: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-mixed B5: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-mixed B6: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-mixed B7: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B router-mixed B8: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B af3g64 B1: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B af3g64 B2: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B af3g64 B3: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B af3g64 B4: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B af3g64 B5: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B af3g64 B6: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B af3g64 B7: a step of 1 rows selects another plan than its class's last, 2
+8,38 int8 moe plan Qwen3.6-35B-A3B af3g64 B8: a step of 1 rows selects another plan than its class's last, 2
+FAIL kernel selection: 864 decode step classes hold a kernel change

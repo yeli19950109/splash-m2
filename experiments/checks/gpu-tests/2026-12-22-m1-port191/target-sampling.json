@@ -1,0 +1,11 @@
+{
+  "test": "target-sampling",
+  "command": "MTL_SHADER_VALIDATION=1 build/port191/engine-tests/target-sampling build/port191/splash.metallib",
+  "start": "2026-12-22T09:37:35+08:00",
+  "log": "target-sampling.log",
+  "status": "failed",
+  "pid": 57195,
+  "exit_code": 1,
+  "end": "2026-12-22T09:44:47+08:00",
+  "seconds": 432.2
+}

@@ -1,0 +1,11 @@
+device Apple M2 Max, 2048 prompt tokens, 8 cycles per width, fp32 state
+== prefill 2048 rows: 1649.88 ms fused ==
+B1 decode cycle output digest 180caf21f219241f
+
+B1 decode cycle: fused gpu ms in order: 101.37 50.17 30.93 29.77 30.29 28.26 28.96 31.71
+B1 decode cycle: mean fused gpu 41.433 ms
+
+B1 decode cycle: median fused gpu 30.93 ms, wall 30.81 ms, 1 command(s) per cycle, 3.12 tokens per cycle, 13.42 wall ms per token
+table per_layer_token_embd.weight prefill: 2 stages, 65536 ids, 976 distinct, 488 hit, 488 read; stage mean 0.685 p50 0.128 p95 0.128 p99 0.128 max 1.278 ms; 0 of 1 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight decode: 9 stages, 1152 ids, 1152 distinct, 328 hit, 824 read; stage mean 0.379 p50 0.512 p95 0.512 p99 0.512 max 0.465 ms; 0 of 8 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight reads: 126720 bytes, 128 prefetched rows; a row's read p50 0.008 p95 0.256 p99 0.512 ms

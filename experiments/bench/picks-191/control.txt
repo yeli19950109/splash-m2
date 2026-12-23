@@ -1,0 +1,47 @@
+  if (std::getenv("CHECK_PICK")) {
+    const auto policy = plans.moe(shape, routerFormat, 1, splash::ops::StepKind::Decode).configuration();
+    if (!policy.pairSingleRow) throw std::runtime_error("unexpected device");
+    for (const uint32_t rows : {1u, 2u}) {
+#ifndef LANE_CONTROL
+      if (rows != 1) continue;
+#endif
+      const auto reset = local;
+      const auto create = [&](bool on) {
+        local = reset;
+        auto config = plans.moe(shape, routerFormat, rows, splash::ops::StepKind::Decode).configuration();
+#ifdef LANE_CONTROL
+        config.pairSingleRow = false;
+        config.pairColumnLanes = on;
+#else
+        config.pairSingleRow = on;
+#endif
+        return layers(MoE::plan(shape, rows, config), Routing::Random);
+      };
+      const auto a = create(false), b = create(true);
+      for (const auto *l : {&a, &b}) {
+        size_t n = 0, gathers = 0;
+        for (const auto &dispatch : l->graph.dispatches()) {
+          n += dispatch.pipelineName.ends_with("_paired_gate_up");
+          gathers += dispatch.pipelineName == "moe_gather_rows";
+        }
+        printf("row=%u variant=%c paired=%zu gathers=%zu\n", rows, l==&a?'A':'B', n, gathers);
+        for(unsigned w=0;w<6;++w) (void)backend.submitCommandAsync(l->graph.dispatches()).wait();
+      }
+      auto check = [&] {
+        for (size_t i=0; i<a.buffers.size(); ++i)
+          if (std::memcmp(a.buffers[i].output.contents(), b.buffers[i].output.contents(), rows*H*2))
+            throw std::runtime_error("output mismatch");
+      };
+      check();
+      auto sample = [&](const Layers &l) {
+        return backend.submitCommandAsync(l.graph.dispatches()).wait().gpuSeconds * 1e6/l.buffers.size();
+      };
+      for (unsigned r=0;r<rounds;++r) {
+        const auto a1=sample(a), b1=sample(b), b2=sample(b), a2=sample(a);
+        printf("timing %u %u %.6f %.6f %.6f %.6f\n", rows,r,a1,b1,b2,a2);
+      }
+      check();
+      printf("row=%u all 16 outputs match bitwise\n",rows);
+    }
+    return 0;
+  }

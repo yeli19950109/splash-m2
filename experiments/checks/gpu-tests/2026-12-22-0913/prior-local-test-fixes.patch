@@ -1,0 +1,60 @@
+diff --git a/dev/tests/engine/muse_glimmer_image_rows_test.mm b/dev/tests/engine/muse_glimmer_image_rows_test.mm
+index cca3bef6..255edbc8 100644
+--- a/dev/tests/engine/muse_glimmer_image_rows_test.mm
++++ b/dev/tests/engine/muse_glimmer_image_rows_test.mm
+@@ -56,6 +56,7 @@
+ #include <span>
+ #include <stdexcept>
+ #include <string>
++#include <string_view>
+ #include <vector>
+ 
+ using namespace splash;
+@@ -329,6 +330,7 @@ int main(int argc, char **argv) {
+       const model::ModelDescriptor descriptor = writeModel(root.path());
+       require(descriptor.valid(), "the small Muse Glimmer's descriptor is not valid");
+       metal::MetalBackend backend(argv[1]);
++      test::skipUnvalidatableOn(backend.capabilities().isApple7Or8());
+       model::LoadedModel model = model::loadModel(backend, root.path(), descriptor);
+       const uint32_t hidden = descriptor.vision.outputHiddenSize;
+       const uint32_t reads = descriptor.draft.targetLayerCount;
+@@ -422,6 +424,15 @@ int main(int argc, char **argv) {
+       std::printf(failures ? "muse-glimmer-image-rows: %d failures\n" : "muse-glimmer-image-rows: passed\n", failures);
+       return failures ? 1 : 0;
+     } catch (const std::exception &error) {
++      // Every image case needs the quantized tower. Ask the test runner to
++      // retry without instrumentation only for its known compiler failure.
++      const std::string_view message = error.what();
++      if (test::unvalidatable(error) &&
++          (message.starts_with("unable to create Metal pipeline gguf_prefill_q41_dense") ||
++           message.starts_with("unable to create Metal pipeline gguf_prefill_q80_dense"))) {
++        std::cerr << "muse-glimmer-image-rows: shader validation cannot compile the quantized tower on Apple7/8\n";
++        return 77;
++      }
+       std::cerr << "muse-glimmer-image-rows: " << error.what() << '\n';
+       return 1;
+     }
+diff --git a/dev/tests/engine/q8_chunked_prefill_metal_test.mm b/dev/tests/engine/q8_chunked_prefill_metal_test.mm
+index 9f6891f0..bf795734 100644
+--- a/dev/tests/engine/q8_chunked_prefill_metal_test.mm
++++ b/dev/tests/engine/q8_chunked_prefill_metal_test.mm
+@@ -1003,14 +1003,14 @@ void run(const char *libraryPath) {
+     throw std::runtime_error(error.localizedDescription.UTF8String);
+   id<MTLComputePipelineState> store =
+       makePipeline(device, library, kChunkedPrefillStorePipeline.data());
+-  const AttentionPipelines attention{
+-      makePipeline(device, library, kPrefillAttentionSplitPipeline.data()),
+-      makePipeline(device, library, kPrefillAttentionReducePipeline.data())};
+   id<MTLCommandQueue> queue = [device newCommandQueue];
+   testContract();
+-  // An Apple9's chunk attends in the decode lanes' tiles, which
+-  // paged-attention-plan checks.
++  // Earlier GPUs use the decode tiles checked by paged-attention-plan.
++  // Shader validation on Apple7/8 cannot compile the unused chunk split.
+   if ([device supportsFamily:MTLGPUFamilyApple10]) {
++    const AttentionPipelines attention{
++        makePipeline(device, library, kPrefillAttentionSplitPipeline.data()),
++        makePipeline(device, library, kPrefillAttentionReducePipeline.data())};
+     testAttentionAndDirectStore(device, queue, store, attention);
+     testAttentionGeometries(device, queue, store, attention);
+     testChunkReference(device, queue, store, attention);

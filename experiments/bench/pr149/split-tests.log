@@ -1,0 +1,6 @@
+Mon Dec 14 09:45:29 CST 2026 split qwen4-kernels
+Qwen4 kernel tests PASS
+Mon Dec 14 09:45:37 CST 2026 split bitwise
+Qwen4 kernel tests PASS
+Mon Dec 14 09:45:39 CST 2026 split gguf-projection
+gguf-projection: PASS

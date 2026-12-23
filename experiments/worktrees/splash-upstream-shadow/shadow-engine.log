@@ -1,0 +1,14 @@
+13:22:44 Weights released on request; the next request restores them
+13:22:44 Persistent cache: the SSD cache is full; new restore points of the conversations in memory are not written until it has room, and a crash loses what lies past each one's last point on the SSD (a larger --max-cache-disk gives room).
+13:22:48 Weights released on request; the next request restores them
+13:22:48 Weights restored in 0.00 s
+13:22:48 Weights released on request; the next request restores them
+13:22:48 Weights restored in 0.00 s
+release trees: 20 seeds, 312 claims (267 with no transfer in flight, 71 of bytes their count covered), 176 taken on their count; 79 releases; 2 starts placed Resident beside lanes on the count; 0 of the engine's runs overcounted; 70 completed, 4 failed
+release trees, apart:
+  requests that failed: 4
+    seed 16: requests past 200000 tokens keep their KV on the SSD cache, which takes no writes; the request, a Resident lane of 12833 tokens at its start, does not fit in the memory this server may use beside device_untracked_bytes=0 of Metal memory outside the server's buffers: it needs memory_needed_bytes=176357376, where memory_available_bytes=6782976 are there for it now
+    seed 16: requests past 200000 tokens keep their KV on the SSD cache, which takes no writes; the request, a Resident lane of 15073 tokens at its start, does not fit in the memory this server may use beside device_untracked_bytes=0 of Metal memory outside the server's buffers: it needs memory_needed_bytes=203489280, where memory_available_bytes=6782976 are there for it now
+    seed 18: could not allocate KV target: engine memory budget exceeded (additional_pages=1, free_pages=0); the request, a Spill lane of 14753 tokens at its resume, does not fit in the memory this server may use beside device_untracked_bytes=0 of Metal memory outside the server's buffers, even after every cached prefix was evicted and any store of streamed experts shrank to its floor
+    seed 19: could not allocate KV target: engine memory budget exceeded (additional_pages=1, free_pages=0); the request, a Spill lane of 10273 tokens at its resume, does not fit in the memory this server may use beside device_untracked_bytes=0 of Metal memory outside the server's buffers, even after every cached prefix was evicted and any store of streamed experts shrank to its floor
+engine: 570 passed, 0 failed

@@ -1,0 +1,85 @@
+1-m1 6 wall:6899.83 ttft:5436.75 prefill_tps:1293.71 decode_tps:174.29 step_ms:30.60 acceptance:60.31 steps:47.67 decode_time:1463.08 41.398967027664185
+2-up 6 wall:6806.21 ttft:5323.84 prefill_tps:1320.35 decode_tps:172.02 step_ms:30.55 acceptance:59.48 steps:48.33 decode_time:1482.37 40.8372323513031
+3-m2 6 wall:6577.47 ttft:5110.57 prefill_tps:1375.45 decode_tps:173.84 step_ms:31.72 acceptance:63.45 steps:46.17 decode_time:1466.90 39.46483016014099
+4-m2 6 wall:6666.28 ttft:5135.30 prefill_tps:1368.38 decode_tps:166.56 step_ms:31.21 acceptance:59.84 steps:49.00 decode_time:1530.98 39.997703075408936
+5-up 6 wall:6727.52 ttft:5260.03 prefill_tps:1336.67 decode_tps:173.77 step_ms:30.26 acceptance:60.12 steps:48.33 decode_time:1467.49 40.36512351036072
+6-m1 6 wall:6722.69 ttft:5305.13 prefill_tps:1325.00 decode_tps:179.89 step_ms:29.67 acceptance:60.89 steps:47.67 decode_time:1417.56 40.33613109588623
+Counter({('nominal', 'normal'): 36})
+512 series 509 25f471-33 25f471-33 25f471-32 25f471-32 25f471-33 25f471-33
+512 code 526 adcabf-67 80fa14-68 10b7a7-63 ea6a1e-65 db1dda-66 adcabf-67
+4096 series 4104 25f471-33 25f471-33 25f471-33 25f471-33 25f471-33 25f471-33
+4096 code 4113 a47d6a-63 ab168d-59 8790f6-59 21debc-69 ea4fcb-63 a47d6a-63
+16384 series 16372 25f471-33 25f471-33 25f471-33 25f471-33 25f471-33 25f471-33
+16384 code 16402 0c439e-57 0cbebe-64 63830d-57 923b72-62 235c6f-62 32ba2b-57
+---- None None
+m1 wall:6811.26 ttft:5370.94 prefill_tps:1309.17 decode_tps:177.04 step_ms:30.13 acceptance:60.60 steps:47.67 decode_time:1440.32
+up wall:6766.86 ttft:5291.94 prefill_tps:1328.46 decode_tps:172.89 step_ms:30.40 acceptance:59.80 steps:48.33 decode_time:1474.93
+m2 wall:6621.88 ttft:5122.94 prefill_tps:1371.91 decode_tps:170.12 step_ms:31.46 acceptance:61.60 steps:47.58 decode_time:1498.94
+vs m1 wall:-2.78 ttft:-4.62 prefill_tps:4.79 decode_tps:-3.91 step_ms:4.40 acceptance:1.66 steps:-0.17 decode_time:4.07
+vs up wall:-2.14 ttft:-3.19 prefill_tps:3.27 decode_tps:-1.60 step_ms:3.47 acceptance:3.02 steps:-1.55 decode_time:1.63
+---- 512 None
+m1 wall:1902.25 ttft:445.18 prefill_tps:1182.22 decode_tps:175.01 step_ms:29.07 acceptance:55.38 steps:50.00 decode_time:1457.07
+up wall:1915.11 ttft:441.82 prefill_tps:1194.21 decode_tps:173.08 step_ms:29.40 acceptance:55.58 steps:50.00 decode_time:1473.29
+m2 wall:1891.37 ttft:426.09 prefill_tps:1235.78 decode_tps:174.03 step_ms:30.47 acceptance:58.77 steps:48.00 decode_time:1465.28
+vs m1 wall:-0.57 ttft:-4.29 prefill_tps:4.53 decode_tps:-0.56 step_ms:4.80 acceptance:6.13 steps:-4.00 decode_time:0.56
+vs up wall:-1.24 ttft:-3.56 prefill_tps:3.48 decode_tps:0.55 step_ms:3.66 acceptance:5.74 steps:-4.00 decode_time:-0.54
+---- 4096 None
+m1 wall:4533.08 ttft:3070.11 prefill_tps:1345.15 decode_tps:174.30 step_ms:30.44 acceptance:61.09 steps:48.00 decode_time:1462.98
+up wall:4473.41 ttft:3007.96 prefill_tps:1372.87 decode_tps:174.01 step_ms:31.13 acceptance:62.30 steps:47.00 decode_time:1465.44
+m2 wall:4372.16 ttft:2858.63 prefill_tps:1443.06 decode_tps:168.48 step_ms:31.17 acceptance:62.05 steps:48.50 decode_time:1513.53
+vs m1 wall:-3.55 ttft:-6.89 prefill_tps:7.28 decode_tps:-3.34 step_ms:2.41 acceptance:1.58 steps:1.04 decode_time:3.46
+vs up wall:-2.26 ttft:-4.96 prefill_tps:5.11 decode_tps:-3.18 step_ms:0.14 acceptance:-0.39 steps:3.19 decode_time:3.28
+---- 16384 None
+m1 wall:13998.44 ttft:12597.53 prefill_tps:1304.84 decode_tps:182.02 step_ms:30.98 acceptance:66.17 steps:45.00 decode_time:1400.91
+up wall:13912.07 ttft:12426.03 prefill_tps:1322.43 decode_tps:171.60 step_ms:30.74 acceptance:61.95 steps:48.00 decode_time:1486.05
+m2 wall:13602.10 ttft:12084.09 prefill_tps:1359.83 decode_tps:167.98 step_ms:32.78 acceptance:64.21 steps:46.25 decode_time:1518.01
+vs m1 wall:-2.83 ttft:-4.08 prefill_tps:4.21 decode_tps:-7.71 step_ms:5.81 acceptance:-2.95 steps:2.78 decode_time:8.36
+vs up wall:-2.23 ttft:-2.75 prefill_tps:2.83 decode_tps:-2.11 step_ms:6.62 acceptance:3.65 steps:-3.65 decode_time:2.15
+---- None series
+m1 wall:6321.21 ttft:5337.89 prefill_tps:1315.72 decode_tps:259.32 step_ms:29.64 acceptance:97.52 steps:33.00 decode_time:983.33
+up wall:6265.77 ttft:5274.18 prefill_tps:1331.31 decode_tps:257.16 step_ms:29.82 acceptance:96.89 steps:33.00 decode_time:991.59
+m2 wall:6101.90 ttft:5097.07 prefill_tps:1377.74 decode_tps:253.77 step_ms:30.68 acceptance:98.24 steps:32.67 decode_time:1004.83
+vs m1 wall:-3.47 ttft:-4.51 prefill_tps:4.71 decode_tps:-2.14 step_ms:3.53 acceptance:0.74 steps:-1.01 decode_time:2.19
+vs up wall:-2.62 ttft:-3.36 prefill_tps:3.49 decode_tps:-1.32 step_ms:2.90 acceptance:1.40 steps:-1.01 decode_time:1.34
+---- None code
+m1 wall:7301.30 ttft:5403.99 prefill_tps:1302.70 decode_tps:134.40 step_ms:30.39 acceptance:42.19 steps:62.33 decode_time:1897.31
+up wall:7267.95 ttft:5309.69 prefill_tps:1325.63 decode_tps:130.22 step_ms:30.70 acceptance:41.39 steps:63.67 decode_time:1958.26
+m2 wall:7141.85 ttft:5148.80 prefill_tps:1366.14 decode_tps:127.94 step_ms:31.86 acceptance:43.03 steps:62.50 decode_time:1993.05
+vs m1 wall:-2.18 ttft:-4.72 prefill_tps:4.87 decode_tps:-4.80 step_ms:4.83 acceptance:2.00 steps:0.27 decode_time:5.05
+vs up wall:-1.73 ttft:-3.03 prefill_tps:3.06 decode_tps:-1.75 step_ms:3.76 acceptance:3.96 steps:-1.83 decode_time:1.78
+---- 512 series
+m1 wall:1371.65 ttft:427.02 prefill_tps:1205.92 decode_tps:269.95 step_ms:28.53 acceptance:99.11 steps:33.00 decode_time:944.63
+up wall:1391.00 ttft:429.24 prefill_tps:1206.50 decode_tps:265.14 step_ms:29.01 acceptance:96.96 steps:33.00 decode_time:961.75
+m2 wall:1362.66 ttft:414.93 prefill_tps:1250.96 decode_tps:269.07 step_ms:29.49 acceptance:100.00 steps:32.00 decode_time:947.73
+vs m1 wall:-0.66 ttft:-2.83 prefill_tps:3.73 decode_tps:-0.33 step_ms:3.37 acceptance:0.90 steps:-3.03 decode_time:0.33
+vs up wall:-2.04 ttft:-3.33 prefill_tps:3.69 decode_tps:1.48 step_ms:1.65 acceptance:3.14 steps:-3.03 decode_time:-1.46
+---- 512 code
+m1 wall:2432.84 ttft:463.34 prefill_tps:1160.16 decode_tps:129.47 step_ms:29.34 acceptance:36.42 steps:67.00 decode_time:1969.51
+up wall:2439.22 ttft:454.39 prefill_tps:1182.55 decode_tps:128.47 step_ms:29.59 acceptance:36.90 steps:67.00 decode_time:1984.83
+m2 wall:2420.08 ttft:437.25 prefill_tps:1221.44 decode_tps:128.60 step_ms:30.96 acceptance:39.65 steps:64.00 decode_time:1982.84
+vs m1 wall:-0.52 ttft:-5.63 prefill_tps:5.28 decode_tps:-0.67 step_ms:5.51 acceptance:8.87 steps:-4.48 decode_time:0.68
+vs up wall:-0.78 ttft:-3.77 prefill_tps:3.29 decode_tps:0.10 step_ms:4.65 acceptance:7.45 steps:-4.48 decode_time:-0.10
+---- 4096 series
+m1 wall:4033.56 ttft:3040.38 prefill_tps:1357.56 decode_tps:256.75 step_ms:30.06 acceptance:96.54 steps:33.00 decode_time:993.18
+up wall:3972.89 ttft:2981.32 prefill_tps:1385.62 decode_tps:257.17 step_ms:30.02 acceptance:96.75 steps:33.00 decode_time:991.56
+m2 wall:3844.71 ttft:2829.18 prefill_tps:1457.44 decode_tps:251.10 step_ms:30.74 acceptance:98.24 steps:33.00 decode_time:1015.53
+vs m1 wall:-4.68 ttft:-6.95 prefill_tps:7.36 decode_tps:-2.20 step_ms:2.27 acceptance:1.76 steps:0.00 decode_time:2.25
+vs up wall:-3.23 ttft:-5.10 prefill_tps:5.18 decode_tps:-2.36 step_ms:2.41 acceptance:1.54 steps:0.00 decode_time:2.42
+---- 4096 code
+m1 wall:5032.61 ttft:3099.84 prefill_tps:1333.00 decode_tps:131.93 step_ms:30.64 acceptance:42.89 steps:63.00 decode_time:1932.77
+up wall:4973.93 ttft:3034.60 prefill_tps:1360.38 decode_tps:131.49 step_ms:31.73 acceptance:44.27 steps:61.00 decode_time:1939.32
+m2 wall:4899.61 ttft:2888.08 prefill_tps:1428.98 decode_tps:126.77 step_ms:31.40 acceptance:43.42 steps:64.00 decode_time:2011.54
+vs m1 wall:-2.64 ttft:-6.83 prefill_tps:7.20 decode_tps:-3.92 step_ms:2.46 acceptance:1.25 steps:1.59 decode_time:4.08
+vs up wall:-1.49 ttft:-4.83 prefill_tps:5.04 decode_tps:-3.59 step_ms:-1.05 acceptance:-1.91 steps:4.92 decode_time:3.72
+---- 16384 series
+m1 wall:13558.43 ttft:12546.26 prefill_tps:1309.31 decode_tps:251.93 step_ms:30.34 acceptance:96.96 steps:33.00 decode_time:1012.17
+up wall:13433.44 ttft:12411.98 prefill_tps:1322.56 decode_tps:249.64 step_ms:30.44 acceptance:96.96 steps:33.00 decode_time:1021.46
+m2 wall:13098.34 ttft:12047.10 prefill_tps:1363.34 decode_tps:242.57 step_ms:31.79 acceptance:96.54 steps:33.00 decode_time:1051.24
+vs m1 wall:-3.39 ttft:-3.98 prefill_tps:4.13 decode_tps:-3.72 step_ms:4.80 acceptance:-0.43 steps:0.00 decode_time:3.86
+vs up wall:-2.49 ttft:-2.94 prefill_tps:3.08 decode_tps:-2.83 step_ms:4.46 acceptance:-0.43 steps:0.00 decode_time:2.92
+---- 16384 code
+m1 wall:14438.46 ttft:12648.80 prefill_tps:1300.41 decode_tps:142.49 step_ms:31.35 acceptance:48.77 steps:57.00 decode_time:1789.66
+up wall:14390.70 ttft:12440.07 prefill_tps:1322.29 decode_tps:130.73 step_ms:30.90 acceptance:43.71 steps:63.00 decode_time:1950.63
+m2 wall:14105.86 ttft:12121.09 prefill_tps:1356.33 decode_tps:128.48 step_ms:33.32 acceptance:46.50 steps:59.50 decode_time:1984.77
+vs m1 wall:-2.30 ttft:-4.17 prefill_tps:4.30 decode_tps:-9.83 step_ms:6.30 acceptance:-4.66 steps:4.39 decode_time:10.90
+vs up wall:-1.98 ttft:-2.56 prefill_tps:2.57 decode_tps:-1.72 step_ms:7.84 acceptance:6.37 steps:-5.56 decode_time:1.75

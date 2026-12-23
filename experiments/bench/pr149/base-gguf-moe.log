@@ -1,0 +1,11 @@
+2026-12-14 09:45:57.503 gguf-moe[49754:164061] Metal GPU Validation Enabled
+FAIL: unexpected exception: unable to create Metal pipeline gguf_moe_test_partial: error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+error: expression could not be resolved to a constant at device compile time
+

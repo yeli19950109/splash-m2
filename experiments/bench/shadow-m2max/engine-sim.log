@@ -1,0 +1,440 @@
+11:19:44 TTFT of request 301: 39410.2 ms: own prefill 39410.2, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:19:45 TTFT of request 101: 97872.2 ms: own prefill 39222.2, claim wait 0, decode 19890.7, other prefill 38759.3, unit wait 0, rest 0
+11:19:45 TTFT of request 201: 156363 ms: own prefill 39234.1, claim wait 0, decode 39781.5, other prefill 77347.7, unit wait 0, rest 2.91038e-11
+11:19:45 TTFT of request 102: 89632.6 ms: own prefill 48996, claim wait 0, decode 19890.7, other prefill 20745.9, unit wait 0, rest 0
+11:19:46 TTFT of request 302: 206217 ms: own prefill 48884.3, claim wait 0, decode 59672.2, other prefill 97660.6, unit wait 0, rest 0
+11:19:46 Memory: growth paused; waiting=0; suspended=0
+11:19:46 Memory: growth paused; waiting=1; suspended=0
+11:19:46 TTFT of request 202: 164004 ms: own prefill 53614.4, claim wait 0, decode 42361.2, other prefill 68028.6, unit wait 0, rest 0
+11:19:46 Memory: growth paused; waiting=0; suspended=0
+11:19:47 Memory: growth paused; waiting=1; suspended=0
+11:19:47 TTFT of request 103: 163802 ms: own prefill 59798.4, claim wait 0, decode 42361.2, other prefill 61642, unit wait 0, rest 0
+11:19:47 Memory: growth paused; waiting=0; suspended=0
+11:19:47 Memory: growth paused; waiting=1; suspended=0
+11:19:47 TTFT of request 104: 58731.8 ms: own prefill 58731.8, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:19:47 Memory: growth paused; waiting=0; suspended=0
+11:19:47 Memory: growth paused; waiting=1; suspended=0
+11:19:47 Memory: growth available; waiting=1; suspended=0
+11:19:47 Memory: growth available; resource wait cleared
+11:19:47 TTFT of request 303: 251577 ms: own prefill 56184, claim wait 90681, decode 19890.7, other prefill 84821.3, unit wait 0, rest 0
+11:19:48 TTFT of request 304: 9864.05 ms: own prefill 5154.25, claim wait 0, decode 0, other prefill 4709.8, unit wait 0, rest 0
+11:19:48 TTFT of request 203: 298055 ms: own prefill 56156.7, claim wait 50309.4, decode 67184.2, other prefill 124405, unit wait 0, rest 0
+11:19:49 TTFT of request 204: 10775.9 ms: own prefill 5098.73, claim wait 0, decode 0, other prefill 5677.12, unit wait 0, rest 0
+11:19:49 TTFT of request 105: 259218 ms: own prefill 75881, claim wait 0, decode 70996.5, other prefill 112341, unit wait 0, rest 0
+11:19:50 TTFT of request 301: 43249 ms: own prefill 43249, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:19:50 TTFT of request 101: 105550 ms: own prefill 43060.9, claim wait 0, decode 19890.7, other prefill 42598, unit wait 0, rest 0
+11:19:50 TTFT of request 201: 167880 ms: own prefill 43072.9, claim wait 0, decode 39781.5, other prefill 85025.2, unit wait 0, rest 2.91038e-11
+11:19:51 TTFT of request 102: 94291.9 ms: own prefill 50049.5, claim wait 0, decode 19890.7, other prefill 24351.7, unit wait 0, rest 0
+11:19:51 Memory: growth paused; waiting=0; suspended=0
+11:19:51 TTFT of request 302: 215938 ms: own prefill 50107.5, claim wait 0, decode 59672.2, other prefill 106158, unit wait 0, rest 0
+11:19:51 Memory: growth paused; waiting=1; suspended=0
+11:19:51 Memory: growth paused; waiting=0; suspended=0
+11:19:51 Memory: growth paused; waiting=1; suspended=0
+11:19:51 TTFT of request 202: 162924 ms: own prefill 50001.5, claim wait 0, decode 42617.7, other prefill 70305.2, unit wait 0, rest 0
+11:19:51 Memory: growth paused; waiting=0; suspended=0
+11:19:51 Memory: growth paused; waiting=1; suspended=0
+11:19:51 TTFT of request 103: 161978 ms: own prefill 59815.9, claim wait 24159.2, decode 22726.9, other prefill 55276.2, unit wait 0, rest 0
+11:19:52 Memory: growth paused; waiting=0; suspended=0
+11:19:52 Memory: growth paused; waiting=1; suspended=0
+11:19:52 TTFT of request 104: 59818.7 ms: own prefill 59818.7, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:19:52 Memory: growth paused; waiting=0; suspended=0
+11:19:52 Memory: growth paused; waiting=1; suspended=0
+11:19:52 Memory: growth available; waiting=1; suspended=0
+11:19:52 Memory: growth available; resource wait cleared
+11:19:52 TTFT of request 303: 295398 ms: own prefill 60437.9, claim wait 91934.6, decode 19890.7, other prefill 123135, unit wait 0, rest 0
+11:19:52 TTFT of request 304: 6769.69 ms: own prefill 2059.89, claim wait 0, decode 0, other prefill 4709.8, unit wait 0, rest 0
+11:19:53 TTFT of request 203: 310094 ms: own prefill 62336.6, claim wait 38843.1, decode 71098.8, other prefill 137816, unit wait 0, rest 0
+11:19:54 TTFT of request 204: 8561.49 ms: own prefill 2893.04, claim wait 0, decode 0, other prefill 5668.45, unit wait 0, rest 0
+11:19:54 TTFT of request 105: 273110 ms: own prefill 79465.6, claim wait 0, decode 74283.6, other prefill 119361, unit wait 0, rest 0
+11:19:54 TTFT of request 301: 43249 ms: own prefill 43249, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:19:55 TTFT of request 101: 105550 ms: own prefill 43060.9, claim wait 0, decode 19890.7, other prefill 42598, unit wait 0, rest 0
+11:19:55 TTFT of request 201: 167880 ms: own prefill 43072.9, claim wait 0, decode 39781.5, other prefill 85025.2, unit wait 0, rest 2.91038e-11
+11:19:55 TTFT of request 102: 93935.2 ms: own prefill 49692.7, claim wait 0, decode 19890.7, other prefill 24351.7, unit wait 0, rest 0
+11:19:56 Memory: growth paused; waiting=0; suspended=0
+11:19:56 TTFT of request 302: 215105 ms: own prefill 49630.9, claim wait 0, decode 59672.2, other prefill 105802, unit wait 0, rest 0
+11:19:56 Memory: growth paused; waiting=1; suspended=0
+11:19:56 Memory: growth paused; waiting=0; suspended=0
+11:19:56 Memory: growth paused; waiting=1; suspended=0
+11:19:56 TTFT of request 202: 163078 ms: own prefill 50988.8, claim wait 0, decode 42617.7, other prefill 69471.9, unit wait 0, rest 0
+11:19:56 Memory: growth paused; waiting=0; suspended=0
+11:19:56 Memory: growth paused; waiting=1; suspended=0
+11:19:56 TTFT of request 103: 161770 ms: own prefill 59097.4, claim wait 25176.6, decode 22726.9, other prefill 54769.5, unit wait 0, rest 0
+11:19:56 Memory: growth paused; waiting=0; suspended=0
+11:19:56 Memory: growth paused; waiting=1; suspended=0
+11:19:56 TTFT of request 104: 58980.3 ms: own prefill 58980.3, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:19:57 Memory: growth paused; waiting=0; suspended=0
+11:19:57 Memory: growth paused; waiting=1; suspended=0
+11:19:57 Memory: growth available; waiting=1; suspended=0
+11:19:57 Memory: growth available; resource wait cleared
+11:19:57 TTFT of request 303: 290983 ms: own prefill 56592.4, claim wait 90317.5, decode 19890.7, other prefill 124182, unit wait 0, rest 0
+11:19:57 TTFT of request 304: 10204 ms: own prefill 5494.17, claim wait 0, decode 0, other prefill 4709.8, unit wait 0, rest 0
+11:19:57 TTFT of request 203: 298337 ms: own prefill 56376.6, claim wait 39947.8, decode 67290, other prefill 134722, unit wait 0, rest 0
+11:19:58 TTFT of request 204: 4132.1 ms: own prefill 1764.79, claim wait 0, decode 0, other prefill 2367.31, unit wait 0, rest 0
+11:19:59 TTFT of request 105: 269515 ms: own prefill 78265.5, claim wait 0, decode 76516.2, other prefill 114734, unit wait 0, rest 0
+11:19:59 TTFT of request 301: 43249 ms: own prefill 43249, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:00 TTFT of request 101: 105550 ms: own prefill 43060.9, claim wait 0, decode 19890.7, other prefill 42598, unit wait 0, rest 0
+11:20:00 TTFT of request 201: 167880 ms: own prefill 43072.9, claim wait 0, decode 39781.5, other prefill 85025.2, unit wait 0, rest 2.91038e-11
+11:20:01 TTFT of request 102: 94078.6 ms: own prefill 49836.1, claim wait 0, decode 19890.7, other prefill 24351.7, unit wait 0, rest 0
+11:20:01 Memory: growth paused; waiting=0; suspended=0
+11:20:01 TTFT of request 302: 215392 ms: own prefill 49774.2, claim wait 0, decode 59672.2, other prefill 105945, unit wait 0, rest 0
+11:20:01 Memory: growth paused; waiting=1; suspended=0
+11:20:01 Memory: growth paused; waiting=0; suspended=0
+11:20:01 Memory: growth paused; waiting=1; suspended=0
+11:20:01 TTFT of request 202: 162165 ms: own prefill 49788.3, claim wait 0, decode 42617.7, other prefill 69758.6, unit wait 0, rest 0
+11:20:01 Memory: growth paused; waiting=0; suspended=0
+11:20:01 Memory: growth paused; waiting=1; suspended=0
+11:20:01 TTFT of request 103: 161002 ms: own prefill 59386.4, claim wait 29525.7, decode 22726.9, other prefill 49363.2, unit wait 0, rest 0
+11:20:02 Memory: growth paused; waiting=0; suspended=0
+11:20:02 Memory: growth paused; waiting=1; suspended=0
+11:20:02 TTFT of request 104: 59389.3 ms: own prefill 59389.3, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:02 Memory: growth paused; waiting=0; suspended=0
+11:20:02 Memory: growth paused; waiting=1; suspended=0
+11:20:02 Memory: growth available; waiting=1; suspended=0
+11:20:02 Memory: growth available; resource wait cleared
+11:20:02 TTFT of request 303: 293418 ms: own prefill 59530.1, claim wait 96977.3, decode 19890.7, other prefill 117020, unit wait 0, rest 0
+11:20:02 TTFT of request 304: 5975.31 ms: own prefill 1265.51, claim wait 0, decode 0, other prefill 4709.8, unit wait 0, rest 0
+11:20:03 TTFT of request 203: 307531 ms: own prefill 61915.6, claim wait 40256, decode 71098.8, other prefill 134260, unit wait 0, rest 0
+11:20:03 TTFT of request 204: 6063.64 ms: own prefill 3688.73, claim wait 0, decode 0, other prefill 2374.91, unit wait 0, rest 0
+11:20:04 TTFT of request 105: 273072 ms: own prefill 78844.2, claim wait 0, decode 76571.7, other prefill 117656, unit wait 0, rest 0
+11:20:05 TTFT of request 301: 43249 ms: own prefill 43249, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:05 TTFT of request 101: 105550 ms: own prefill 43060.9, claim wait 0, decode 19890.7, other prefill 42598, unit wait 0, rest 0
+11:20:05 TTFT of request 201: 167880 ms: own prefill 43072.9, claim wait 0, decode 39781.5, other prefill 85025.2, unit wait 0, rest 2.91038e-11
+11:20:06 TTFT of request 102: 94185.5 ms: own prefill 49943, claim wait 0, decode 19890.7, other prefill 24351.7, unit wait 0, rest 0
+11:20:06 Memory: growth paused; waiting=0; suspended=0
+11:20:06 TTFT of request 302: 215605 ms: own prefill 49881.1, claim wait 0, decode 59672.2, other prefill 106052, unit wait 0, rest 0
+11:20:06 Memory: growth paused; waiting=1; suspended=0
+11:20:06 Memory: growth paused; waiting=0; suspended=0
+11:20:06 Memory: growth paused; waiting=1; suspended=0
+11:20:06 TTFT of request 202: 162485 ms: own prefill 49895.1, claim wait 0, decode 42617.7, other prefill 69972.4, unit wait 0, rest 0
+11:20:06 Memory: growth paused; waiting=0; suspended=0
+11:20:06 Memory: growth paused; waiting=1; suspended=0
+11:20:06 TTFT of request 103: 161432 ms: own prefill 59602.2, claim wait 24061.7, decode 22726.9, other prefill 55041, unit wait 0, rest 0
+11:20:07 Memory: growth paused; waiting=0; suspended=0
+11:20:07 Memory: growth paused; waiting=1; suspended=0
+11:20:07 TTFT of request 104: 59605.1 ms: own prefill 59605.1, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:07 Memory: growth paused; waiting=0; suspended=0
+11:20:07 Memory: growth paused; waiting=1; suspended=0
+11:20:07 Memory: growth available; waiting=1; suspended=0
+11:20:07 Memory: growth available; resource wait cleared
+11:20:07 TTFT of request 303: 294442 ms: own prefill 60015.6, claim wait 97409, decode 19890.7, other prefill 117127, unit wait 0, rest 0
+11:20:07 TTFT of request 304: 6972.65 ms: own prefill 2262.85, claim wait 0, decode 0, other prefill 4709.8, unit wait 0, rest 0
+11:20:08 TTFT of request 203: 309446 ms: own prefill 62126.7, claim wait 39314.1, decode 71098.8, other prefill 136907, unit wait 0, rest 0
+11:20:08 TTFT of request 204: 6557.2 ms: own prefill 4182.29, claim wait 0, decode 0, other prefill 2374.91, unit wait 0, rest 0
+11:20:09 TTFT of request 105: 275050 ms: own prefill 79337.7, claim wait 0, decode 76571.7, other prefill 119140, unit wait 0, rest 0
+11:20:10 TTFT of request 301: 43249 ms: own prefill 43249, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:10 TTFT of request 101: 101635 ms: own prefill 43060.9, claim wait 0, decode 15976.1, other prefill 42598, unit wait 0, rest 0
+11:20:10 TTFT of request 201: 160050 ms: own prefill 43072.9, claim wait 0, decode 31952.2, other prefill 85025.2, unit wait 0, rest 2.91038e-11
+11:20:10 TTFT of request 102: 96488 ms: own prefill 50275.5, claim wait 0, decode 15976.1, other prefill 30236.4, unit wait 0, rest 0
+11:20:11 TTFT of request 302: 210361 ms: own prefill 50163.6, claim wait 0, decode 47928.2, other prefill 112269, unit wait 0, rest 0
+11:20:11 Memory: growth paused; waiting=0; suspended=0
+11:20:11 TTFT of request 202: 163578 ms: own prefill 53455.5, claim wait 0, decode 33883.2, other prefill 76239.1, unit wait 0, rest 0
+11:20:11 TTFT of request 103: 166422 ms: own prefill 67061.3, claim wait 0, decode 33883.2, other prefill 65477.8, unit wait 0, rest 0
+11:20:11 Memory: growth paused; waiting=1; suspended=0
+11:20:12 Memory: growth paused; waiting=0; suspended=0
+11:20:12 Memory: growth paused; waiting=1; suspended=0
+11:20:12 TTFT of request 104: 2132.86 ms: own prefill 2062.85, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 70.0178
+11:20:12 Memory: growth paused; waiting=0; suspended=0
+11:20:12 Memory: growth paused; waiting=1; suspended=0
+11:20:12 TTFT of request 303: 199113 ms: own prefill 62574.4, claim wait 18041.1, decode 34230.1, other prefill 84199.5, unit wait 0, rest 67.8298
+11:20:12 Memory: growth paused; waiting=0; suspended=0
+11:20:12 Memory: growth paused; waiting=1; suspended=0
+11:20:12 Memory: growth available; waiting=1; suspended=0
+11:20:12 Memory: growth available; resource wait cleared
+11:20:13 TTFT of request 304: 77294.9 ms: own prefill 60279.6, claim wait 0, decode 0, other prefill 17015.3, unit wait 0, rest 0
+11:20:13 TTFT of request 203: 301847 ms: own prefill 59980.7, claim wait 52996.5, decode 50206.2, other prefill 138593, unit wait 0, rest 70.0178
+11:20:14 TTFT of request 204: 8642.16 ms: own prefill 3461.38, claim wait 0, decode 0, other prefill 5180.78, unit wait 0, rest 0
+11:20:15 TTFT of request 105: 325289 ms: own prefill 77463.7, claim wait 0, decode 64990.5, other prefill 182835, unit wait 0, rest 0
+11:20:16 TTFT of request 301: 43249 ms: own prefill 43249, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:17 TTFT of request 101: 110840 ms: own prefill 43060.9, claim wait 0, decode 25180.8, other prefill 42598, unit wait 0, rest 0
+11:20:17 TTFT of request 201: 178460 ms: own prefill 43072.9, claim wait 0, decode 50361.7, other prefill 85025.2, unit wait 0, rest 2.91038e-11
+11:20:18 TTFT of request 102: 89816.6 ms: own prefill 50521.4, claim wait 0, decode 25180.8, other prefill 14114.3, unit wait 0, rest 0
+11:20:18 Memory: growth paused; waiting=0; suspended=0
+11:20:18 TTFT of request 302: 227637 ms: own prefill 54610.8, claim wait 0, decode 76627.7, other prefill 96398.1, unit wait 0, rest 0
+11:20:19 TTFT of request 202: 175886 ms: own prefill 53354.7, claim wait 0, decode 55257.6, other prefill 67273.8, unit wait 0, rest 0
+11:20:20 TTFT of request 103: 170266 ms: own prefill 60636.9, claim wait 0, decode 56925.3, other prefill 52703.7, unit wait 0, rest 0
+11:20:21 TTFT of request 104: 6181.39 ms: own prefill 3826.49, claim wait 0, decode 0, other prefill 2354.9, unit wait 0, rest 0
+11:20:21 Memory: growth available; resource wait cleared
+11:20:22 TTFT of request 303: 189130 ms: own prefill 63102.8, claim wait 0, decode 65921.8, other prefill 60105.9, unit wait 0, rest 0
+11:20:23 TTFT of request 203: 205863 ms: own prefill 63356.3, claim wait 0, decode 73475.2, other prefill 69031.1, unit wait 0, rest 0
+11:20:25 TTFT of request 304: 9744.08 ms: own prefill 1265.51, claim wait 0, decode 3263.97, other prefill 5214.6, unit wait 0, rest 0
+11:20:27 TTFT of request 105: 155734 ms: own prefill 81796.6, claim wait 0, decode 60987.3, other prefill 12950.6, unit wait 0, rest 0
+11:20:27 TTFT of request 204: 8819.01 ms: own prefill 1750.09, claim wait 0, decode 3238.17, other prefill 3830.75, unit wait 0, rest 0
+11:20:29 TTFT of request 301: 38362.1 ms: own prefill 38362.1, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:29 TTFT of request 101: 91861.2 ms: own prefill 38174, claim wait 0, decode 15976.1, other prefill 37711.1, unit wait 0, rest 0
+11:20:29 TTFT of request 201: 145389 ms: own prefill 38186, claim wait 0, decode 31952.2, other prefill 75251.3, unit wait 0, rest 2.91038e-11
+11:20:29 TTFT of request 102: 86610.3 ms: own prefill 45284.7, claim wait 0, decode 15976.1, other prefill 25349.5, unit wait 0, rest 0
+11:20:30 TTFT of request 302: 190546 ms: own prefill 45112.6, claim wait 0, decode 47928.2, other prefill 97504.6, unit wait 0, rest 0
+11:20:30 Memory: growth paused; waiting=0; suspended=0
+11:20:30 Memory: growth paused; waiting=1; suspended=0
+11:20:30 TTFT of request 202: 147404 ms: own prefill 48757.1, claim wait 0, decode 32450, other prefill 66197.3, unit wait 0, rest 0
+11:20:30 Memory: growth paused; waiting=0; suspended=0
+11:20:30 Memory: growth paused; waiting=1; suspended=0
+11:20:30 TTFT of request 103: 150322 ms: own prefill 58855.1, claim wait 0, decode 32450, other prefill 59017.2, unit wait 0, rest 0
+11:20:30 Memory: growth paused; waiting=0; suspended=0
+11:20:31 Memory: growth paused; waiting=1; suspended=0
+11:20:31 TTFT of request 104: 57569.1 ms: own prefill 57569.1, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:31 Memory: growth paused; waiting=0; suspended=0
+11:20:31 Memory: growth paused; waiting=1; suspended=0
+11:20:31 TTFT of request 303: 244600 ms: own prefill 57454.5, claim wait 82278.1, decode 15976.1, other prefill 88891.4, unit wait 0, rest 0
+11:20:31 Memory: growth paused; waiting=0; suspended=0
+11:20:31 Memory: growth available; resource wait cleared
+11:20:31 TTFT of request 203: 276946 ms: own prefill 55139.1, claim wait 73165.1, decode 31952.2, other prefill 116690, unit wait 0, rest 0
+11:20:31 TTFT of request 204: 8138.43 ms: own prefill 3899.61, claim wait 0, decode 0, other prefill 4238.82, unit wait 0, rest 0
+11:20:32 TTFT of request 304: 159179 ms: own prefill 55132.9, claim wait 0, decode 31952.2, other prefill 72094.3, unit wait 0, rest 0
+11:20:32 TTFT of request 105: 305800 ms: own prefill 71891.4, claim wait 0, decode 66182.3, other prefill 167726, unit wait 0, rest 0
+11:20:33 TTFT of request 301: 38762 ms: own prefill 38762, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:33 TTFT of request 101: 92660.9 ms: own prefill 38573.8, claim wait 0, decode 15976.1, other prefill 38111, unit wait 0, rest 0
+11:20:34 TTFT of request 201: 146589 ms: own prefill 38585.9, claim wait 0, decode 31952.2, other prefill 76051.1, unit wait 0, rest 2.91038e-11
+11:20:34 TTFT of request 102: 91096.9 ms: own prefill 48900.3, claim wait 0, decode 15976.1, other prefill 26220.4, unit wait 0, rest 0
+11:20:34 TTFT of request 302: 195593 ms: own prefill 50634.1, claim wait 0, decode 47928.2, other prefill 97031, unit wait 0, rest 0
+11:20:35 Memory: growth paused; waiting=0; suspended=0
+11:20:35 Memory: growth paused; waiting=1; suspended=0
+11:20:35 TTFT of request 202: 152461 ms: own prefill 49367, claim wait 0, decode 32751.7, other prefill 70342.7, unit wait 0, rest 0
+11:20:35 Memory: growth paused; waiting=0; suspended=0
+11:20:35 Memory: growth paused; waiting=1; suspended=0
+11:20:35 TTFT of request 103: 149306 ms: own prefill 56825.8, claim wait 0, decode 32751.7, other prefill 59728.6, unit wait 0, rest 0
+11:20:35 Memory: growth paused; waiting=0; suspended=0
+11:20:35 Memory: growth paused; waiting=1; suspended=0
+11:20:35 TTFT of request 104: 55649.3 ms: own prefill 55649.3, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:36 Memory: growth paused; waiting=0; suspended=0
+11:20:36 Memory: growth paused; waiting=1; suspended=0
+11:20:36 TTFT of request 303: 237397 ms: own prefill 55474.6, claim wait 80803.7, decode 15976.1, other prefill 85142.7, unit wait 0, rest 0
+11:20:36 Memory: growth paused; waiting=0; suspended=0
+11:20:36 Memory: growth available; resource wait cleared
+11:20:36 TTFT of request 203: 271356 ms: own prefill 55478.5, claim wait 71082.5, decode 31952.2, other prefill 112843, unit wait 0, rest 0
+11:20:36 TTFT of request 204: 9105.12 ms: own prefill 4498.06, claim wait 0, decode 0, other prefill 4607.05, unit wait 0, rest 0
+11:20:37 TTFT of request 304: 160061 ms: own prefill 55675.1, claim wait 0, decode 31952.2, other prefill 72433.8, unit wait 0, rest 0
+11:20:38 TTFT of request 105: 305219 ms: own prefill 72408.2, claim wait 0, decode 66182.3, other prefill 166628, unit wait 0, rest 0
+11:20:38 TTFT of request 301: 42656.2 ms: own prefill 42656.2, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:39 TTFT of request 101: 97663.6 ms: own prefill 43904.2, claim wait 0, decode 15976.1, other prefill 37783.4, unit wait 0, rest 0
+11:20:39 TTFT of request 201: 155362 ms: own prefill 42356.5, claim wait 0, decode 31952.2, other prefill 81053.8, unit wait 0, rest 0
+11:20:39 TTFT of request 102: 95539 ms: own prefill 49511.9, claim wait 0, decode 15976.1, other prefill 30051, unit wait 0, rest 0
+11:20:40 TTFT of request 302: 205270 ms: own prefill 49460.3, claim wait 0, decode 47928.2, other prefill 107882, unit wait 0, rest 0
+11:20:40 Memory: growth paused; waiting=0; suspended=0
+11:20:40 Memory: growth paused; waiting=1; suspended=0
+11:20:40 TTFT of request 202: 160068 ms: own prefill 51391.8, claim wait 0, decode 33536.2, other prefill 75140.5, unit wait 0, rest 0
+11:20:40 Memory: growth paused; waiting=0; suspended=0
+11:20:40 Memory: growth paused; waiting=1; suspended=0
+11:20:40 TTFT of request 103: 159224 ms: own prefill 59337.5, claim wait 0, decode 33536.2, other prefill 66350.5, unit wait 0, rest 0
+11:20:41 Memory: growth paused; waiting=0; suspended=0
+11:20:41 Memory: growth paused; waiting=1; suspended=0
+11:20:41 TTFT of request 104: 59340.4 ms: own prefill 59340.4, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:41 Memory: growth paused; waiting=0; suspended=0
+11:20:41 Memory: growth paused; waiting=1; suspended=0
+11:20:41 TTFT of request 303: 245197 ms: own prefill 59345.8, claim wait 87159.2, decode 15976.1, other prefill 82715.9, unit wait 0, rest 0
+11:20:41 Memory: growth paused; waiting=0; suspended=0
+11:20:41 Memory: growth available; resource wait cleared
+11:20:41 TTFT of request 203: 285331 ms: own prefill 59379.1, claim wait 75056.4, decode 31952.2, other prefill 118943, unit wait 0, rest 0
+11:20:41 TTFT of request 204: 10304.1 ms: own prefill 5594.32, claim wait 0, decode 0, other prefill 4709.8, unit wait 0, rest 0
+11:20:42 TTFT of request 304: 165090 ms: own prefill 60961.8, claim wait 0, decode 31952.2, other prefill 72175.8, unit wait 0, rest 0
+11:20:43 TTFT of request 105: 315432 ms: own prefill 73672.8, claim wait 0, decode 66182.3, other prefill 175577, unit wait 0, rest 0
+11:20:43 TTFT of request 301: 42656.2 ms: own prefill 42656.2, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:43 TTFT of request 101: 101578 ms: own prefill 43904.2, claim wait 0, decode 19890.7, other prefill 37783.4, unit wait 0, rest 0
+11:20:44 TTFT of request 201: 163192 ms: own prefill 42356.5, claim wait 0, decode 39781.5, other prefill 81053.8, unit wait 0, rest 0
+11:20:44 TTFT of request 102: 93509.5 ms: own prefill 49511.9, claim wait 0, decode 19890.7, other prefill 24106.8, unit wait 0, rest 0
+11:20:45 Memory: growth paused; waiting=0; suspended=0
+11:20:45 TTFT of request 302: 210892 ms: own prefill 49460.3, claim wait 0, decode 59672.2, other prefill 101759, unit wait 0, rest 0
+11:20:45 TTFT of request 202: 161202 ms: own prefill 49464.3, claim wait 0, decode 42617.7, other prefill 69120.5, unit wait 0, rest 0
+11:20:45 TTFT of request 103: 162686 ms: own prefill 61768.2, claim wait 0, decode 42617.7, other prefill 58300.3, unit wait 0, rest 0
+11:20:45 Memory: growth paused; waiting=1; suspended=0
+11:20:45 Memory: growth paused; waiting=0; suspended=0
+11:20:45 Memory: growth paused; waiting=1; suspended=0
+11:20:45 TTFT of request 104: 2276.61 ms: own prefill 2204.4, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 72.2059
+11:20:46 Memory: growth paused; waiting=0; suspended=0
+11:20:46 Memory: growth paused; waiting=1; suspended=0
+11:20:46 TTFT of request 303: 192504 ms: own prefill 59465.8, claim wait 22097.3, decode 42617.7, other prefill 68253.3, unit wait 0, rest 70.0178
+11:20:46 Memory: growth paused; waiting=0; suspended=0
+11:20:46 Memory: growth paused; waiting=1; suspended=0
+11:20:46 Memory: growth available; waiting=1; suspended=0
+11:20:46 Memory: growth available; resource wait cleared
+11:20:46 TTFT of request 304: 93409.2 ms: own prefill 59438.7, claim wait 0, decode 0, other prefill 33970.6, unit wait 0, rest 0
+11:20:47 TTFT of request 203: 309282 ms: own prefill 61709.3, claim wait 42370.4, decode 62508.4, other prefill 142622, unit wait 0, rest 72.2059
+11:20:48 TTFT of request 204: 2663.05 ms: own prefill 1237.74, claim wait 0, decode 0, other prefill 1425.31, unit wait 0, rest 0
+11:20:48 TTFT of request 105: 319736 ms: own prefill 74039.6, claim wait 0, decode 68794.6, other prefill 176902, unit wait 0, rest 0
+11:20:49 TTFT of request 301: 44819.4 ms: own prefill 44819.4, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:49 TTFT of request 101: 104776 ms: own prefill 44631.3, claim wait 0, decode 15976.1, other prefill 44168.5, unit wait 0, rest 0
+11:20:50 TTFT of request 201: 164762 ms: own prefill 44643.3, claim wait 0, decode 31952.2, other prefill 88166.1, unit wait 0, rest 2.91038e-11
+11:20:50 TTFT of request 102: 103021 ms: own prefill 55238.5, claim wait 0, decode 15976.1, other prefill 31806.8, unit wait 0, rest 0
+11:20:50 Memory: growth paused; waiting=0; suspended=0
+11:20:50 TTFT of request 302: 219227 ms: own prefill 56566.2, claim wait 0, decode 47928.2, other prefill 114733, unit wait 0, rest 0
+11:20:51 TTFT of request 202: 172105 ms: own prefill 55910.1, claim wait 0, decode 34230.1, other prefill 81964.3, unit wait 0, rest 0
+11:20:51 Memory: growth paused; waiting=1; suspended=0
+11:20:51 Memory: growth paused; waiting=0; suspended=0
+11:20:51 Memory: growth paused; waiting=1; suspended=0
+11:20:51 TTFT of request 103: 171595 ms: own prefill 63163.4, claim wait 0, decode 36508.1, other prefill 71923.4, unit wait 0, rest 0
+11:20:52 Memory: growth paused; waiting=0; suspended=0
+11:20:52 Memory: growth paused; waiting=1; suspended=0
+11:20:52 TTFT of request 104: 61707.4 ms: own prefill 61707.4, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:52 Memory: growth paused; waiting=0; suspended=0
+11:20:52 Memory: growth paused; waiting=1; suspended=0
+11:20:52 Memory: growth available; waiting=1; suspended=0
+11:20:52 Memory: growth available; resource wait cleared
+11:20:52 TTFT of request 303: 263244 ms: own prefill 61592.7, claim wait 87524.1, decode 18254.1, other prefill 95872.6, unit wait 0, rest 0
+11:20:53 TTFT of request 304: 9614.11 ms: own prefill 4904.31, claim wait 0, decode 0, other prefill 4709.8, unit wait 0, rest 0
+11:20:53 TTFT of request 203: 310291 ms: own prefill 61615.8, claim wait 46378.8, decode 62120.2, other prefill 140085, unit wait 91.8984, rest 0
+11:20:54 TTFT of request 204: 6279.57 ms: own prefill 2028.28, claim wait 0, decode 0, other prefill 4251.29, unit wait 0, rest 0
+11:20:55 TTFT of request 105: 275880 ms: own prefill 81543.4, claim wait 0, decode 69007.9, other prefill 125237, unit wait 91.8984, rest 0
+11:20:56 TTFT of request 301: 45343.3 ms: own prefill 45343.3, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:20:57 TTFT of request 101: 114968 ms: own prefill 45095.3, claim wait 0, decode 25180.8, other prefill 44692.3, unit wait 0, rest 0
+11:20:57 TTFT of request 201: 184623 ms: own prefill 45107.1, claim wait 0, decode 50361.7, other prefill 89153.9, unit wait 0, rest 0
+11:20:58 TTFT of request 102: 104912 ms: own prefill 54876.2, claim wait 0, decode 25180.8, other prefill 24855, unit wait 0, rest 0
+11:20:58 Memory: growth paused; waiting=0; suspended=0
+11:20:58 TTFT of request 302: 240975 ms: own prefill 57621.6, claim wait 0, decode 75542.5, other prefill 107811, unit wait 0, rest 2.91038e-11
+11:20:58 Memory: growth paused; waiting=1; suspended=0
+11:20:58 Memory: growth paused; waiting=0; suspended=0
+11:20:58 Memory: growth paused; waiting=1; suspended=0
+11:20:58 TTFT of request 202: 187633 ms: own prefill 58510.5, claim wait 0, decode 53952.1, other prefill 75170.4, unit wait 0, rest 0
+11:20:59 Memory: growth paused; waiting=0; suspended=0
+11:20:59 Memory: growth paused; waiting=1; suspended=0
+11:20:59 TTFT of request 103: 181023 ms: own prefill 64679.3, claim wait 29792.4, decode 28771.3, other prefill 57779.6, unit wait 0, rest 0
+11:20:59 Memory: growth paused; waiting=0; suspended=0
+11:20:59 Memory: growth paused; waiting=1; suspended=0
+11:20:59 Memory: growth available; waiting=1; suspended=0
+11:20:59 Memory: growth available; resource wait cleared
+11:20:59 TTFT of request 104: 73475.8 ms: own prefill 62172.2, claim wait 0, decode 0, other prefill 11303.5, unit wait 0, rest 0
+11:21:00 TTFT of request 303: 328615 ms: own prefill 62058.3, claim wait 65834.5, decode 50361.7, other prefill 150360, unit wait 0, rest 0
+11:21:01 TTFT of request 203: 330181 ms: own prefill 62138.4, claim wait 0, decode 79133, other prefill 188910, unit wait 0, rest 0
+11:21:01 TTFT of request 304: 3026.58 ms: own prefill 1265.51, claim wait 0, decode 846.215, other prefill 914.856, unit wait 0, rest 0
+11:21:02 TTFT of request 301: 43249 ms: own prefill 43249, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:21:02 Memory: growth available; waiting=1; suspended=0
+11:21:02 Memory: growth available; resource wait cleared
+11:21:02 TTFT of request 101: 110840 ms: own prefill 43060.9, claim wait 0, decode 25180.8, other prefill 42598, unit wait 0, rest 0
+11:21:02 Memory: growth available; waiting=1; suspended=0
+11:21:02 Memory: growth available; resource wait cleared
+11:21:02 TTFT of request 201: 178460 ms: own prefill 43072.9, claim wait 0, decode 50361.7, other prefill 85025.2, unit wait 0, rest 2.91038e-11
+11:21:03 TTFT of request 102: 89947 ms: own prefill 50651.8, claim wait 0, decode 25180.8, other prefill 14114.3, unit wait 0, rest 0
+11:21:03 Memory: growth paused; waiting=0; suspended=0
+11:21:03 TTFT of request 302: 224891 ms: own prefill 54669.7, claim wait 0, decode 73693, other prefill 96528.5, unit wait 0, rest 0
+11:21:03 Memory: growth paused; waiting=1; suspended=1; waiting for resident requests to finish
+11:21:04 Memory: growth paused; waiting=1; suspended=1
+11:21:04 Memory: growth paused; waiting=0; suspended=0
+11:21:04 TTFT of request 202: 186151 ms: own prefill 61253.1, claim wait 0, decode 57470, other prefill 67427.5, unit wait 0, rest 0
+11:21:04 Memory: growth paused; waiting=1; suspended=0
+11:21:04 Memory: growth paused; waiting=0; suspended=0
+11:21:05 Memory: growth paused; waiting=1; suspended=0
+11:21:05 TTFT of request 103: 170612 ms: own prefill 63148.3, claim wait 28771.3, decode 23331.4, other prefill 55361.3, unit wait 0, rest 0
+11:21:05 Memory: growth paused; waiting=0; suspended=0
+11:21:05 Memory: growth paused; waiting=1; suspended=0
+11:21:06 Memory: growth available; waiting=1; suspended=0
+11:21:06 Memory: growth available; resource wait cleared
+11:21:06 TTFT of request 104: 72003.2 ms: own prefill 60579.7, claim wait 0, decode 0, other prefill 11423.5, unit wait 0, rest 0
+11:21:06 Memory: growth available; waiting=1; suspended=1; waiting for resident requests to finish
+11:21:07 Memory: growth available; waiting=1; suspended=1
+11:21:07 Memory: growth available; resource wait cleared
+11:21:07 TTFT of request 303: 327489 ms: own prefill 61019, claim wait 70990.1, decode 56456.4, other prefill 138932, unit wait 91.8984, rest 0
+11:21:09 TTFT of request 304: 2510.61 ms: own prefill 1265.51, claim wait 0, decode 0, other prefill 1245.1, unit wait 0, rest 0
+11:21:09 TTFT of request 203: 337594 ms: own prefill 66592.5, claim wait 0, decode 84896.9, other prefill 186013, unit wait 91.8984, rest 0
+11:21:10 Memory: growth available; waiting=1; suspended=1; waiting for resident requests to finish
+11:21:10 Memory: growth available; waiting=1; suspended=1
+11:21:10 Memory: growth available; resource wait cleared
+11:21:10 Memory: growth available; waiting=1; suspended=1; waiting for resident requests to finish
+11:21:11 Memory: growth available; waiting=1; suspended=1
+11:21:11 Memory: growth available; resource wait cleared
+11:21:11 TTFT of request 204: 5267.89 ms: own prefill 2912.99, claim wait 0, decode 0, other prefill 2354.9, unit wait 0, rest 0
+11:21:12 Memory: growth available; waiting=1; suspended=1; waiting for resident requests to finish
+11:21:13 Memory: growth available; waiting=1; suspended=1
+11:21:13 Memory: growth available; resource wait cleared
+11:21:14 TTFT of request 105: 263775 ms: own prefill 85577.9, claim wait 120.888, decode 106216, other prefill 71860.4, unit wait 0, rest 0
+11:21:17 Memory: growth available; waiting=1; suspended=0
+11:21:17 TTFT of request 1: 13741.5 ms: own prefill 13741.5, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:21:17 Memory: growth available; resource wait cleared
+11:21:17 Memory: growth available; waiting=1; suspended=0
+11:21:17 TTFT of request 2: 35218.4 ms: own prefill 13991.5, claim wait 360.712, decode 7124.68, other prefill 13741.5, unit wait 0, rest 0
+11:21:17 Memory: growth available; resource wait cleared
+11:21:18 TTFT of request 3: 56635.3 ms: own prefill 13931.5, claim wait 360.712, decode 14249.4, other prefill 27733, unit wait 0, rest 360.712
+11:21:18 Memory: growth available; waiting=1; suspended=0
+11:21:22 Memory: growth available; resource wait cleared
+11:21:22 TTFT of request 4: 3145.58 ms: own prefill 613.727, claim wait 2531.86, decode 0, other prefill 0, unit wait 0, rest 0
+11:21:22 TTFT of request 1: 7452.47 ms: own prefill 7452.47, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:21:22 TTFT of request 2: 22770.9 ms: own prefill 13441.5, claim wait 28.4987, decode 1848.41, other prefill 7452.47, unit wait 0, rest 0
+11:21:22 TTFT of request 3: 38185.6 ms: own prefill 13501.5, claim wait 0, decode 3790.07, other prefill 20894, unit wait 0, rest 0
+11:23:09 TTFT of request 1: 7452.47 ms: own prefill 7452.47, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:23:09 TTFT of request 2: 22770.9 ms: own prefill 13441.5, claim wait 28.4987, decode 1848.41, other prefill 7452.47, unit wait 0, rest 0
+11:23:10 TTFT of request 3: 38185.6 ms: own prefill 13501.5, claim wait 0, decode 3790.07, other prefill 20894, unit wait 0, rest 0
+11:23:10 Memory: growth paused; waiting=0; suspended=0
+11:23:10 Memory: growth available; resource wait cleared
+11:23:16 TTFT of request 1: 61988.6 ms: own prefill 56336.9, claim wait 0, decode 0, other prefill 5651.76, unit wait 0, rest 0
+11:23:16 Memory: growth available; waiting=1; suspended=1; waiting for resident requests to finish
+11:23:16 Memory: growth paused; waiting=1; suspended=1; waiting for resident requests to finish
+11:23:16 Memory: growth available; waiting=1; suspended=1; waiting for resident requests to finish
+11:23:16 Memory: growth available; waiting=1; suspended=1
+11:23:16 Memory: growth available; resource wait cleared
+11:23:16 TTFT of request 5: 58313.7 ms: own prefill 5584.33, claim wait 0, decode 17596.6, other prefill 35132.8, unit wait 0, rest 0
+11:23:16 TTFT of request 2: 163225 ms: own prefill 70865.4, claim wait 0, decode 19313.8, other prefill 73045.9, unit wait 0, rest 0
+11:23:17 TTFT of request 3: 244591 ms: own prefill 73940.2, claim wait 0, decode 38458.8, other prefill 132192, unit wait 0, rest 0
+11:23:18 TTFT of request 4: 250661 ms: own prefill 9200.99, claim wait 0, decode 40968.5, other prefill 200492, unit wait 0, rest 0
+11:23:18 TTFT of request 1: 61942.9 ms: own prefill 56291.1, claim wait 0, decode 0, other prefill 5651.76, unit wait 0, rest 0
+11:23:18 TTFT of request 5: 28429.5 ms: own prefill 5536.47, claim wait 0, decode 7406.13, other prefill 15486.9, unit wait 0, rest 0
+11:23:19 TTFT of request 2: 162789 ms: own prefill 67765.8, claim wait 0, decode 16390.7, other prefill 78632.7, unit wait 0, rest 0
+11:23:20 TTFT of request 3: 228147 ms: own prefill 67742.1, claim wait 0, decode 31410.2, other prefill 128995, unit wait 0, rest 0
+11:23:20 TTFT of request 4: 234513 ms: own prefill 9097.76, claim wait 0, decode 34266.9, other prefill 191148, unit wait 0, rest 0
+11:23:20 Memory: growth paused; waiting=0; suspended=0
+11:23:20 Memory: growth available; resource wait cleared
+11:23:20 TTFT of request 5: 14353.4 ms: own prefill 2730.84, claim wait 0, decode 0, other prefill 11622.5, unit wait 0, rest 0
+11:23:20 TTFT of request 2: 20057 ms: own prefill 17326.1, claim wait 0, decode 0, other prefill 2730.84, unit wait 0, rest 0
+11:23:21 TTFT of request 1: 154080 ms: own prefill 46532, claim wait 0, decode 9619.37, other prefill 97928.1, unit wait 0, rest 0
+11:23:21 TTFT of request 3: 185238 ms: own prefill 60328.6, claim wait 0, decode 20186.8, other prefill 104723, unit wait 0, rest 0
+11:23:22 TTFT of request 4: 230092 ms: own prefill 75722.5, claim wait 0, decode 27452, other prefill 126918, unit wait 0, rest 0
+11:23:23 TTFT of request 2: 17067.1 ms: own prefill 17067.1, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0
+11:23:23 TTFT of request 5: 6926.6 ms: own prefill 4571.7, claim wait 0, decode 0, other prefill 2354.9, unit wait 0, rest 0
+11:23:23 TTFT of request 1: 180899 ms: own prefill 59917.9, claim wait 0, decode 9627.97, other prefill 111353, unit wait 0, rest 0
+11:23:23 TTFT of request 3: 195407 ms: own prefill 59483.4, claim wait 0, decode 15129.7, other prefill 120794, unit wait 0, rest 0
+11:23:24 TTFT of request 4: 235892 ms: own prefill 72303.5, claim wait 0, decode 23790.8, other prefill 139798, unit wait 0, rest 0
+11:23:25 Memory: growth paused; waiting=0; suspended=0
+11:23:25 Memory: growth available; resource wait cleared
+11:23:25 TTFT of request 5: 31558.2 ms: own prefill 8512.14, claim wait 0, decode 0, other prefill 23046, unit wait 0, rest 0
+11:23:25 Memory: growth available; waiting=1; suspended=1; waiting for resident requests to finish
+11:23:25 TTFT of request 4: 87328.7 ms: own prefill 57120, claim wait 0, decode 529.009, other prefill 29679.7, unit wait 0, rest 0
+11:23:25 Memory: growth available; waiting=1; suspended=1
+11:23:25 Memory: growth available; resource wait cleared
+11:23:25 TTFT of request 2: 162422 ms: own prefill 10127.2, claim wait 0, decode 20573.4, other prefill 131722, unit wait 0, rest 0
+11:23:25 TTFT of request 1: 167323 ms: own prefill 59647.6, claim wait 1193.79, decode 19379.6, other prefill 87102.5, unit wait 0, rest 0
+11:23:26 Memory: growth available; waiting=1; suspended=1; waiting for resident requests to finish
+11:23:26 Memory: growth available; waiting=1; suspended=1
+11:23:26 Memory: growth available; resource wait cleared
+11:23:27 TTFT of request 3: 265836 ms: own prefill 87555.6, claim wait 0, decode 42873.5, other prefill 135407, unit wait 0, rest 0
+11:23:28 TTFT of request 5: 38243.9 ms: own prefill 8512.14, claim wait 0, decode 0, other prefill 29731.7, unit wait 0, rest 0
+11:23:28 TTFT of request 2: 75545.9 ms: own prefill 10096.2, claim wait 0, decode 0, other prefill 65449.7, unit wait 0, rest 0
+11:23:28 Memory: growth available; waiting=0; suspended=1
+11:23:28 TTFT of request 1: 81283.2 ms: own prefill 56917.3, claim wait 0, decode 105.802, other prefill 24260.1, unit wait 0, rest 0
+11:23:28 Memory: growth available; resource wait cleared
+11:23:28 TTFT of request 4: 158323 ms: own prefill 56413.7, claim wait 0, decode 16364.9, other prefill 85544.5, unit wait 0, rest 0
+11:23:29 TTFT of request 3: 239329 ms: own prefill 72834.9, claim wait 0, decode 34554.2, other prefill 131939, unit wait 0, rest 0
+11:23:30 Memory: growth paused; waiting=0; suspended=0
+11:23:30 Memory: growth available; resource wait cleared
+11:23:30 TTFT of request 5: 14639 ms: own prefill 3016.48, claim wait 0, decode 0, other prefill 11622.5, unit wait 0, rest 0
+11:23:30 Memory: growth available; waiting=1; suspended=1; waiting for resident requests to finish
+11:23:30 Memory: growth available; waiting=1; suspended=1
+11:23:30 TTFT of request 1: 95182.9 ms: own prefill 77487, claim wait 0, decode 740.613, other prefill 16955.3, unit wait 0, rest 0
+11:23:30 Memory: growth available; waiting=2; suspended=2; waiting for resident requests to finish
+11:23:30 Memory: growth available; waiting=2; suspended=2
+11:23:30 Memory: growth available; resource wait cleared
+11:23:31 Memory: growth available; waiting=1; suspended=1; waiting for resident requests to finish
+11:23:31 TTFT of request 3: 206932 ms: own prefill 77920.1, claim wait 1435.57, decode 16093.4, other prefill 111483, unit wait 0, rest 0
+11:23:32 Memory: growth available; waiting=2; suspended=2
+11:23:32 Memory: growth available; resource wait cleared
+11:23:32 TTFT of request 4: 287176 ms: own prefill 90606.2, claim wait 120.888, decode 29738.6, other prefill 166711, unit wait 0, rest 0
+11:23:34 TTFT of request 2: 363032 ms: own prefill 80873, claim wait 0, decode 36145.7, other prefill 246013, unit wait 0, rest 0
+11:23:35 Memory: growth available; waiting=0; suspended=1
+11:23:35 TTFT of request 5: 19952.3 ms: own prefill 3879.02, claim wait 0, decode 0, other prefill 16073.3, unit wait 0, rest 0
+11:23:35 TTFT of request 1: 115209 ms: own prefill 76936, claim wait 0, decode 423.207, other prefill 37849.6, unit wait 0, rest 0
+11:23:36 Memory: growth available; resource wait cleared
+11:23:36 TTFT of request 3: 203088 ms: own prefill 67317.8, claim wait 0, decode 15332.7, other prefill 120437, unit wait 0, rest 2.91038e-11
+11:23:37 TTFT of request 4: 253489 ms: own prefill 62276.8, claim wait 0, decode 26124.5, other prefill 165088, unit wait 0, rest 0
+11:23:38 TTFT of request 2: 313961 ms: own prefill 72308.1, claim wait 0, decode 31732, other prefill 209921, unit wait 0, rest 0
+engine-sim: the 27B's 64K prompt prefilled in 275339.798754 ms of its own beside two decoders, 262696.598754 ms alone
+engine-sim: m6-dense-27b: beside steady Foreground traffic a Normal request made progress 10 times in 120 s, at most 14834.925932 ms apart, a Background one 5 times, 23956.146683 ms; the Foreground lane decoded 4423 tokens against 4895 alone, its prompts' longest first token 6821.847867 ms against 5844.220950
+engine-sim: studio-flint: beside steady Foreground traffic a Normal request made progress 11 times in 120 s, at most 10219.315403 ms apart, a Background one 5 times, 20228.692338 ms; the Foreground lane decoded 53687 tokens against 53911 alone, its prompts' longest first token 336.338468 ms against 336.338468
+engine-sim: studio-36g-flash-next-q2: beside steady Foreground traffic a Normal request made progress 15 times in 120 s, at most 11941.011813 ms apart, a Background one 9 times, 20453.688328 ms; the Foreground lane decoded 13831 tokens against 14711 alone, its prompts' longest first token 3462.588258 ms against 3462.588258
+engine-sim: m6-flash-next-q2: beside steady Foreground traffic a Normal request made progress 27 times in 120 s, at most 17995.538800 ms apart, a Background one 20 times, 22455.370733 ms; the Foreground lane decoded 2295 tokens against 2719 alone, its prompts' longest first token 15333.858880 ms against 7046.323696
+engine-sim: studio-18g-35b: beside steady Foreground traffic a Normal request made progress 12 times in 120 s, at most 10301.571456 ms apart, a Background one 6 times, 20306.868621 ms; the Foreground lane decoded 28079 tokens against 28391 alone, its prompts' longest first token 831.148582 ms against 831.148582
+engine-sim: studio-18g-legacy: 1 workloads, the longest decode gap 712.331382 ms of 837.679886 at a first prompt of 56043 tokens, rounds of 12200, outputs of 1504, 12 requests; the longest waits for memory /status reported, workload by workload: 102755 ms
+engine-sim: studio-18g-legacy: 12 workloads, the longest decode gap 734.170750 ms of 837.679886 at a first prompt of 59043 tokens, rounds of 13200, outputs of 1904, 11 requests; the longest waits for memory /status reported, workload by workload: 103829, 102271, 108871, 109303, 59256, 0, 94352, 92878, 99113, 48510, 99598, 77789 ms
+engine-sim: studio-18g: 13 requests, 5 resumptions, 22257 replayed tokens, longest decode gap 50710.171657 ms
+engine-sim: studio-18g-35b: three 60K prompts finished 2,000 tokens each, the first restored 59968 tokens on resend
+engine-sim: studio-18g-35b: the burst took a chunk at 9.194444 s, the last request ended at 40.198723 s, the chunk came back at 69.214249 s after 594.775391 MiB of copies while idle
+engine-sim: studio-18g-35b: critical passes took 1077 MiB at 44.500000 s; 1183 MiB at 45.500000 s; 650 MiB at 49.500000 s, the resume point with it;
+engine-sim: the 27B's 1.5K prompt answered 11.014054 s after it arrived beside P's 30K prefill and a refused 45K prompt; P answered at 109.441056 s
+engine-sim: the 35B's cold 38,133-token prompt led 4.522117 s after it arrived, behind 3 commands of 6 cached resends
+engine-sim: random schedules with 154 releases ended as where nothing was short; at the tight limit 29 yields of promoted lanes or lanes of their priority outside the critical pressure, and 90112 tokens replayed after yields against 0 at twice the limit
+engine-sim: 11 passed, 0 failed

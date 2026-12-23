@@ -1,0 +1,55 @@
+from pathlib import Path
+import os,sys,json,subprocess,hashlib,statistics,re,time,ctypes
+d=Path(__file__).resolve().parent
+root=next((d.parent/'sc117-abba-2df0440d/data/models/.resolved').glob('788476*'))
+meta=json.loads((root/'model.json').read_text())
+assert 'models--SC117--' in meta['model'] and 'UD-Q4_K_XL' in meta['model']
+assert all((root/p).stat().st_size==m['bytes'] for p,m in meta['files'].items())
+runs=d/'runs'
+runs.mkdir(exist_ok=True)
+def thermal():
+    lib=ctypes.CDLL('/System/Library/Frameworks/Foundation.framework/Foundation')
+    objc=ctypes.CDLL('/usr/lib/libobjc.A.dylib')
+    ptr=ctypes.c_void_p
+    for f in (objc.sel_registerName,objc.objc_getClass):
+        f.argtypes=(ctypes.c_char_p,);f.restype=ptr
+    msg=ctypes.CFUNCTYPE(ptr,ptr,ptr)(('objc_msgSend',objc))
+    info=msg(objc.objc_getClass(b'NSProcessInfo'),objc.sel_registerName(b'processInfo'))
+    k=ctypes.CFUNCTYPE(ctypes.c_long,ptr,ptr)(('objc_msgSend',objc))(info,objc.sel_registerName(b'thermalState'))
+    return ('nominal','fair','serious','critical')[k]
+def log(*a):print(time.strftime('%H:%M:%S'),*a,flush=True)
+modes={'plain':['--plain','1'],'two':['--plain','2'],'draft':['--step-rows','8']}
+def bench(mode,v,index):
+    tag=f'{mode}-{index:02d}-{v}'
+    f=runs/(tag+'.log')
+    if f.exists() and 'fused census:' in f.read_text() and (runs/(tag+'.json')).exists():return
+    build=d/v/'build'
+    cmd=[str(build/'engine-tests/decode-profile'),str(build/'splash.metallib'),str(root),
+        '--prompt','chat','--prompt-tokens','2048','--cycles','96','--answer-tokens','2048','--widths','1',
+        '--kv-format','int8','--weights','auto','--activations','bf16','--state-format','fp32',
+        '--expert-memory','auto','--ple-memory','auto','--verify-rows','all','--step-log','on',
+        '--attribute','off','--census','on','--census-cycles','8',*modes[mode]]
+    log('start',tag)
+    start=thermal()
+    with f.open('w') as out:
+        p=subprocess.run(cmd,cwd=d/v,stdout=out,stderr=subprocess.STDOUT,env={k:x for k,x in os.environ.items() if not k.startswith(('SPLASH_','MTL_'))})
+    end=thermal()
+    txt=f.read_text()
+    if p.returncode or 'fused census:' not in txt:raise RuntimeError((p.returncode,txt[-1200:]))
+    vals=[float(x) for x in re.search('fused gpu ms in order: (.+)',txt)[1].split()]
+    assert len(vals)==96
+    sha=re.search('output digest (.*)',txt)[1]
+    rows=re.findall('answer cycle: .*?rows (\\d+)',txt)
+    times={}
+    for l in txt.split('pipeline                                      count')[-1].splitlines():
+        m=re.match(r'^(\w+)\s+(?:~\s+)?(\d+)\s+([\d.]+)\s+([\d.]+)',l)
+        if m:times[m[1]]=[int(m[2]),float(m[4])]
+    stat=dict(tag=tag,variant=v,mode=mode,position=index,sha=sha,rows=rows,tokens=float(re.search(r'([\d.]+) tokens per cycle',txt)[1]),
+        med=statistics.median(vals[8:]),p90=sorted(vals[8:])[79],mean=statistics.mean(vals[8:]),gpu=vals,thermal=[start,end],pipelines=times,cmd=cmd)
+    (runs/(tag+'.json')).write_text(json.dumps(stat,indent=2))
+    log(tag,sha,round(stat['med'],3),stat['tokens'],start,end,[x for x in times if 'gate_up' in x or 'gather_rows' in x])
+orders={'plain':'base single inplace lane moe col all','draft':'base inplace lane all col moe single','two':'base inplace lane all'}
+if __name__=='__main__':
+ for mode in sys.argv[1:]:
+    seq=orders[mode].split()
+    for i,v in enumerate(seq+seq[::-1],1):bench(mode,v,i)

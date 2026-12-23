@@ -1,0 +1,48 @@
+Starting plain-base-5 Mon Dec 14 09:38:58 CST 2026
+B1 decode cycle output digest 3f8e95a765b89fb9
+B1 decode cycle: fused gpu ms in order: 143.41 38.65 18.55 18.79 18.90 18.73 18.86 18.79 18.72 18.78 19.42 18.54 19.00 18.48 18.93 18.65
+B1 decode cycle: mean fused gpu 27.824 ms
+B1 decode cycle: median fused gpu 18.79 ms, wall 19.76 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 28.76 wall ms per token
+== B1 decode cycle fused census: 4 cycles of 765 dispatches; the cycle 18.79 ms fused, 18.73 ms as a captured cycle (18.05-19.04), 16.29 ms as each pipeline alone ==
+Starting plain-column-1 Mon Dec 14 09:39:07 CST 2026
+B1 decode cycle output digest 8ca77688f1b4c3a6
+B1 decode cycle: fused gpu ms in order: 139.58 16.75 16.66 16.81 17.15 16.81 34.10 16.85 16.90 17.00 19.35 16.57 17.00 16.92 17.14 16.65
+B1 decode cycle: mean fused gpu 25.765 ms
+B1 decode cycle: median fused gpu 16.92 ms, wall 17.72 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 26.73 wall ms per token
+== B1 decode cycle fused census: 4 cycles of 765 dispatches; the cycle 16.92 ms fused, 16.50 ms as a captured cycle (16.13-16.58), 14.29 ms as each pipeline alone ==
+Starting plain-column-2 Mon Dec 14 09:39:18 CST 2026
+B1 decode cycle output digest 8ca77688f1b4c3a6
+B1 decode cycle: fused gpu ms in order: 103.51 16.85 16.71 16.99 17.26 17.30 17.48 17.63 17.70 17.82 18.07 36.07 17.77 17.85 17.17 17.06
+B1 decode cycle: mean fused gpu 23.952 ms
+B1 decode cycle: median fused gpu 17.63 ms, wall 18.42 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 25.04 wall ms per token
+== B1 decode cycle fused census: 4 cycles of 765 dispatches; the cycle 17.63 ms fused, 16.72 ms as a captured cycle (16.57-16.88), 14.42 ms as each pipeline alone ==
+Starting plain-base-6 Mon Dec 14 09:39:27 CST 2026
+B1 decode cycle output digest 3f8e95a765b89fb9
+B1 decode cycle: fused gpu ms in order: 130.57 18.01 17.87 18.01 18.19 18.34 18.24 18.08 18.38 47.41 18.37 18.08 18.64 18.51 18.50 18.11
+B1 decode cycle: mean fused gpu 27.082 ms
+B1 decode cycle: median fused gpu 18.34 ms, wall 19.08 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 28.02 wall ms per token
+== B1 decode cycle fused census: 4 cycles of 765 dispatches; the cycle 18.34 ms fused, 18.82 ms as a captured cycle (18.18-19.05), 16.45 ms as each pipeline alone ==
+Starting draft-base-5 Mon Dec 14 09:39:37 CST 2026
+B1 decode cycle output digest dbedd3de6dee3543
+B1 decode cycle: fused gpu ms in order: 133.88 53.25 31.06 30.26 32.02 31.38 32.39 29.16 31.11 31.35 31.12 29.22 29.66 29.52 28.69 28.57
+B1 decode cycle: mean fused gpu 38.291 ms
+B1 decode cycle: median fused gpu 31.11 ms, wall 31.08 ms, 1 command(s) per cycle, 2.12 tokens per cycle, 18.13 wall ms per token
+== B1 decode cycle fused census: 4 cycles of 1141 dispatches; the cycle 31.11 ms fused, 30.59 ms as a captured cycle (29.53-31.64), 29.42 ms as each pipeline alone ==
+Starting draft-column-1 Mon Dec 14 09:39:47 CST 2026
+B1 decode cycle output digest dbedd3de6dee3543
+B1 decode cycle: fused gpu ms in order: 104.41 52.71 30.09 30.21 31.64 31.17 31.76 29.65 30.64 31.16 30.57 29.55 30.04 29.45 29.00 28.31
+B1 decode cycle: mean fused gpu 36.272 ms
+B1 decode cycle: median fused gpu 30.57 ms, wall 30.55 ms, 1 command(s) per cycle, 2.12 tokens per cycle, 17.20 wall ms per token
+== B1 decode cycle fused census: 4 cycles of 1141 dispatches; the cycle 30.57 ms fused, 31.42 ms as a captured cycle (29.65-31.51), 29.78 ms as each pipeline alone ==
+Starting draft-column-2 Mon Dec 14 09:39:58 CST 2026
+B1 decode cycle output digest dbedd3de6dee3543
+B1 decode cycle: fused gpu ms in order: 110.56 54.32 30.47 31.27 32.42 32.57 33.02 30.38 31.74 32.48 31.64 30.87 30.83 30.14 29.91 28.98
+B1 decode cycle: mean fused gpu 37.600 ms
+B1 decode cycle: median fused gpu 31.64 ms, wall 31.64 ms, 1 command(s) per cycle, 2.12 tokens per cycle, 18.05 wall ms per token
+== B1 decode cycle fused census: 4 cycles of 1141 dispatches; the cycle 31.64 ms fused, 30.96 ms as a captured cycle (30.47-31.01), 30.67 ms as each pipeline alone ==
+Starting draft-base-6 Mon Dec 14 09:40:08 CST 2026
+B1 decode cycle output digest dbedd3de6dee3543
+B1 decode cycle: fused gpu ms in order: 92.56 53.10 30.13 30.03 31.17 31.25 31.54 29.60 30.52 31.13 30.90 29.63 30.08 29.66 29.09 28.48
+B1 decode cycle: mean fused gpu 35.555 ms
+B1 decode cycle: median fused gpu 30.52 ms, wall 30.50 ms, 1 command(s) per cycle, 2.12 tokens per cycle, 16.85 wall ms per token
+== B1 decode cycle fused census: 4 cycles of 1141 dispatches; the cycle 30.52 ms fused, 30.12 ms as a captured cycle (29.80-31.31), 29.57 ms as each pipeline alone ==

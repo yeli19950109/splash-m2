@@ -1,0 +1,44 @@
+11:19:58 Loading · OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+[transformers] You are using a model of type `qwen4_exp` to instantiate a model of type ``. This may be expected if you are loading a checkpoint that shares a subset of the architecture (e.g., loading a `sam2_video` checkpoint into `Sam2Model`), but is otherwise not supported and can yield errors. Please verify that the checkpoint is compatible with the model you are instantiating.
+[transformers] The tokenizer you are loading from '/Users/USER/mac/splash-m2/install/models/.resolved/328166241851613fbb59f6788738f644503313371a98c36196044936ea53afed/tokenizer' with an incorrect regex pattern: https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503/discussions/84#69121093e8b480e709447d5e. This will lead to incorrect tokenization. You should set the `fix_mistral_regex=True` flag when loading this tokenizer to fix this issue.
+11:20:00 Chat template · renders later system messages in place, declares later tools with the top-level tools, generation prompt 4-5 tokens
+11:20:01 Warming up · 0 of 11 steps
+11:20:01 Weights loaded in 2.20 s.
+11:20:01 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+11:20:01 Table per_layer_token_embd.weight streams from its file: 13428 MiB stay on the SSD; row cache of 2091581 rows in 232 MiB; 32 readers.
+11:20:01 Routed experts load with their layers: memory holds their 18641 MiB (--expert-memory auto).
+11:20:01 Neural Engine mixer offload active: gates, fp16, 40 layers, min rows 256, 664 MiB Metal (0.03 s).
+11:20:01 Long requests keep their KV in memory, the SSD cache is off: 1048576 tokens of context.
+11:20:01 Decode step costs of 1 lane as an earlier start measured them: 2:8:22.608542 3:8:24.606958 8:8:28.884042 9:16:34.095083 16:16:37.611167
+11:20:02 Warming up · 1 of 11 steps
+11:20:02 Warming up · 2 of 11 steps
+11:20:03 Warming up · 3 of 11 steps
+11:20:03 Warming up · 4 of 11 steps
+11:20:03 Warming up · 5 of 11 steps
+11:20:03 Warming up · 6 of 11 steps
+11:20:03 Warming up · 7 of 11 steps
+11:20:03 Warming up · 8 of 11 steps
+11:20:03 Warming up · 9 of 11 steps
+11:20:03 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 39.67 37.21 37.17 ms, the table's 37.61 ms
+11:20:03 Warming up · 10 of 11 steps
+11:20:03 Warming up · 11 of 11 steps
+11:20:03 Runtime precision on GPU family 8 with 38 cores: weights auto, 16-bit projections as Q8_0 (--weights), KV cache int8 (--kv-format), cached states int8 (--cached-states), activations bf16 (--activations).
+11:20:03 Ready · OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF · context 4K · text only · http://127.0.0.1:63821
+11:20:05 Started · request 1 · input 26 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+11:20:05 TTFT of request 1: 76.9556 ms: own prefill 76.4811, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.474458
+11:20:05 Done · request 1 · input 26 · cached 0 · output 8 · TTFT 0.1s · 75.4 tok/s · 2.3 tok/cycle
+11:20:05 Started · request 2 · input 487 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+11:20:06 TTFT of request 2: 452.581 ms: own prefill 452.442, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.138375
+11:20:07 Done · request 2 · input 487 · cached 0 · output 489 · TTFT 0.5s · 316.9 tok/s · 13.9 tok/cycle
+11:20:07 Started · request 3 · input 492 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+11:20:08 TTFT of request 3: 435.184 ms: own prefill 435.067, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.116542
+11:20:10 Done · request 3 · input 492 · cached 0 · output 512 · TTFT 0.4s · 183.5 tok/s · 7.1 tok/cycle
+11:20:10 Started · request 4 · input 286 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+11:20:11 TTFT of request 4: 330.118 ms: own prefill 329.78, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.337876
+11:20:12 Done · request 4 · input 286 · cached 0 · output 270 · TTFT 0.3s · 311.4 tok/s · 12.8 tok/cycle
+11:20:12 Started · request 5 · input 39 · cached 0 · reuse ended: nothing matched · effort none · thinking off
+11:20:12 TTFT of request 5: 88.7205 ms: own prefill 88.4355, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.284999
+11:20:14 Done · request 5 · input 39 · cached 0 · output 192 · TTFT 0.1s · 93.0 tok/s · 2.6 tok/cycle
+11:20:14 Stopping · running requests get up to 5 s to finish; a second stop signal ends them now
+11:20:14 Stopping · releasing engine resources

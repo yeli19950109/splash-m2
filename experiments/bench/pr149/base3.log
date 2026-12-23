@@ -1,0 +1,81 @@
+python3 dev/tools/build_config.py record --output 'build/metal/decode/draft.air' --config 241ab8ee5ebadb70-9f21c46c5c8f5be6 -- xcrun -sdk macosx metal -std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/decode/draft.metal -o build/metal/decode/draft.air
+python3 dev/tools/build_config.py record --output 'build/metal/decode/draft_ahead.air' --config 241ab8ee5ebadb70-9f21c46c5c8f5be6 -- xcrun -sdk macosx metal -std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/decode/draft_ahead.metal -o build/metal/decode/draft_ahead.air
+python3 dev/tools/build_config.py record --output 'build/metal/decode/gdn.air' --config 241ab8ee5ebadb70-9f21c46c5c8f5be6 -- xcrun -sdk macosx metal -std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/decode/gdn.metal -o build/metal/decode/gdn.air
+python3 dev/tools/build_config.py record --output 'build/metal/decode/gdn_sg16.air' --config 241ab8ee5ebadb70-9f21c46c5c8f5be6 -- xcrun -sdk macosx metal -std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/decode/gdn_sg16.metal -o build/metal/decode/gdn_sg16.air
+python3 dev/tools/build_config.py record --output 'build/metal/decode/linear_gguf_column.air' --config 241ab8ee5ebadb70-9f21c46c5c8f5be6 -- xcrun -sdk macosx metal -std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/decode/linear_gguf_column.metal -o build/metal/decode/linear_gguf_column.air
+python3 dev/tools/build_config.py record --output 'build/metal/decode/linear_gguf_matrix.air' --config 241ab8ee5ebadb70-9f21c46c5c8f5be6 -- xcrun -sdk macosx metal -std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/decode/linear_gguf_matrix.metal -o build/metal/decode/linear_gguf_matrix.air
+python3 dev/tools/build_config.py record --output 'build/metal/decode/linear_gguf_sgmatrix.air' --config 241ab8ee5ebadb70-9f21c46c5c8f5be6 -- xcrun -sdk macosx metal -std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/decode/linear_gguf_sgmatrix.metal -o build/metal/decode/linear_gguf_sgmatrix.air
+python3 dev/tools/build_config.py record --output 'build/metal/decode/sampling.air' --config 241ab8ee5ebadb70-9f21c46c5c8f5be6 -- xcrun -sdk macosx metal -std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/decode/sampling.metal -o build/metal/decode/sampling.air
+python3 dev/tools/build_config.py record --output 'build/metal/prefill/ane_ffn.air' --config 241ab8ee5ebadb70-9f21c46c5c8f5be6 -- xcrun -sdk macosx metal -std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/prefill/ane_ffn.metal -o build/metal/prefill/ane_ffn.air
+python3 dev/tools/build_config.py record --output 'build/metal/prefill/draft_context.air' --config 241ab8ee5ebadb70-9f21c46c5c8f5be6 -- xcrun -sdk macosx metal -std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/prefill/draft_context.metal -o build/metal/prefill/draft_context.air
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_types-2D252T3CI3F97.pcm': 'Operation not permitted'
+error: error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_types-2D252T3CI3F97.pcm': 'Operation not permitted'
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_types-2D252T3CI3F97.pcm': 'Operation not permitted'
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_types-2D252T3CI3F97.pcm': 'Operation not permitted'error: 
+unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_types-2D252T3CI3F97.pcm': 'Operation not permitted'error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_types-2D252T3CI3F97.pcm': 'Operation not permitted'error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_types-2D252T3CI3F97.pcm': 'Operation not permitted'
+
+
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_types-2D252T3CI3F97.pcm': 'Operation not permitted'
+unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_types-2D252T3CI3F97.pcm': 'Operation not permitted'
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_types-2D252T3CI3F97.pcm': 'Operation not permitted'
+<built-in><built-in><built-in><built-in>:<built-in><built-in><built-in><built-in>:::11:<built-in>:1:<built-in>1:11:::::10::1011011:::1010:10: fatal error:  :::10 :1 :could not build module 'metal_types' fatal error:  10could not build module 'metal_types'
+fatal error: could not build module 'metal_types'fatal error: : 
+fatal error: could not build module 'metal_types'fatal error: could not build module 'metal_types'could not build module 'metal_types'
+fatal error: 
+could not build module 'metal_types'10
+#include "metal_types"#include "metal_types":#include "metal_types"::
+
+
+ fatal error: #include "metal_types"10
+:#include "metal_types"  ~~~~~~~~^~~~~~~~~~~~~ ~~~~~~~~^~~~~~~~~~~~~could not build module 'metal_types' 
+
+
+ ~~~~~~~~^~~~~~~~~~~~~ ~~~~~~~~^~~~~~~~~~~~~
+ ~~~~~~~~^~~~~~~~~~~~~
+
+
+#include "metal_types"
+fatal error: 
+#include "metal_types"#include "metal_types"
+ ~~~~~~~~^~~~~~~~~~~~~fatal error: could not build module 'metal_types'
+
+
+ ~~~~~~~~^~~~~~~~~~~~~
+
+could not build module 'metal_types'#include "metal_types"
+
+ ~~~~~~~~^~~~~~~~~~~~~
+#include "metal_types"
+ ~~~~~~~~^~~~~~~~~~~~~
+ ~~~~~~~~^~~~~~~~~~~~~
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_stdlib-2D252T3CI3F97.pcm': 'Operation not permitted'
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_stdlib-2D252T3CI3F97.pcm': 'Operation not permitted'
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_stdlib-2D252T3CI3F97.pcm': 'Operation not permitted'
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_stdlib-2D252T3CI3F97.pcm': 'Operation not permitted'
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_stdlib-2D252T3CI3F97.pcm': 'Operation not permitted'
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_stdlib-2D252T3CI3F97.pcm': 'Operation not permitted'
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_stdlib-2D252T3CI3F97.pcm': 'Operation not permitted'
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_stdlib-2D252T3CI3F97.pcm': 'Operation not permitted'
+error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_stdlib-2D252T3CI3F97.pcm': 'Operation not permitted'error: unable to open output file '/var/folders/LOCAL/TEMP/C/clang/ModuleCache/2UT5GZ2IJOCKI/metal_stdlib-2D252T3CI3F97.pcm': 'Operation not permitted'
+
+3 errors generated.
+3 errors generated.
+make: *** [build/metal/decode/draft_ahead.air] Error 1
+make: *** Waiting for unfinished jobs....
+33 errors generated errors generated.
+.
+3 errors generated.
+3 errors generated.
+make: *** [build/metal/prefill/draft_context.air] Error 1
+3 errors generated.
+make: *** [build/metal/decode/linear_gguf_column.air] Error 1
+make: *** [build/metal/prefill/ane_ffn.air] Error 1
+make: *** [build/metal/decode/linear_gguf_matrix.air] Error 1
+3 errors generated.
+make: *** [build/metal/decode/sampling.air] Error 1
+make: *** [build/metal/decode/draft.air] Error 1
+3 errors generated.
+make: *** [build/metal/decode/gdn_sg16.air] Error 1
+make: *** [build/metal/decode/gdn.air] Error 1
+3 errors generated.
+make: *** [build/metal/decode/linear_gguf_sgmatrix.air] Error 1

@@ -1,0 +1,61 @@
+trace-token 2
+begin-trace
+trace-token 2
+trace-token 561
+trace-token 12386
+trace-token 19825
+trace-token 25
+trace-token 357
+trace-token 10776
+trace-token 494
+trace-token 11962
+trace-token 286
+trace-token 44942
+trace-token 310
+trace-token 7711
+trace-token 36636
+trace-token 271
+trace-token 550
+trace-token 67139
+trace-token 321
+trace-token 279
+trace-token 9078
+trace-token 95109
+trace-token 271
+trace-token 49
+trace-token 617
+trace-token 5820
+trace-token 11
+trace-token 3956
+trace-token 310
+trace-token 1141
+trace-token 1765
+trace-token 1379
+trace-token 77313
+trace-token 3255
+trace-token 11
+trace-token 430
+trace-token 264
+trace-token 19850
+trace-token 3438
+trace-token 16576
+trace-token 314
+trace-token 21057
+trace-token 321
+trace-token 1542
+trace-token 38278
+trace-token 383
+trace-token 279
+trace-token 30942
+trace-token 88
+device Apple M2 Max, 2048 prompt tokens, 48 cycles per width, fp32 state
+== prefill 2048 rows: 1637.75 ms fused ==
+B1 decode cycle output digest 757939e8e98e3185
+
+B1 decode cycle: fused gpu ms in order: 116.04 18.72 19.63 18.87 19.02 19.04 19.13 19.35 38.69 19.47 19.51 18.96 19.25 19.13 19.20 18.76 19.44 19.33 19.62 18.80 19.46 19.82 19.86 18.85 19.16 19.55 20.05 18.85 19.12 19.38 19.00 18.82 19.08 19.03 19.51 19.23 19.30 19.10 19.03 18.76 20.00 19.10 18.99 18.78 19.26 19.72 20.11 18.75
+B1 decode cycle: mean fused gpu 21.658 ms
+
+B1 decode cycle: median fused gpu 19.20 ms, wall 20.02 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 22.55 wall ms per token
+table per_layer_token_embd.weight prefill: 2 stages, 65536 ids, 976 distinct, 488 hit, 488 read; stage mean 0.752 p50 0.256 p95 0.256 p99 0.256 max 1.357 ms; 0 of 1 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight decode: 49 stages, 784 ids, 784 distinct, 784 hit, 0 read; stage mean 0.004 p50 0.004 p95 0.008 p99 0.016 max 0.015 ms; 0 of 0 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight reads: 109824 bytes, 760 prefetched rows; a row's read p50 0.008 p95 0.256 p99 0.512 ms

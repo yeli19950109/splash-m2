@@ -1,0 +1,303 @@
+{
+  "model": "SC117",
+  "tag": "SC117-two-03-trial",
+  "variant": "trial",
+  "mode": "two",
+  "position": 3,
+  "sha": "d0dc9e5d4646ada3",
+  "rows": [
+    "2",
+    "2"
+  ],
+  "tokens": 1.0,
+  "med": 19.615000000000002,
+  "p90": 20.16,
+  "mean": 19.881818181818183,
+  "gpu": [
+    19.08,
+    19.7,
+    19.52,
+    19.82,
+    19.31,
+    19.17,
+    19.62,
+    19.58,
+    19.3,
+    19.61,
+    19.77,
+    19.02,
+    19.02,
+    19.31,
+    19.83,
+    40.65,
+    19.12,
+    19.19,
+    19.47,
+    18.96,
+    18.97,
+    18.94,
+    19.26,
+    19.53,
+    19.76,
+    19.25,
+    19.85,
+    19.36,
+    19.65,
+    19.68,
+    19.42,
+    19.39,
+    19.54,
+    19.72,
+    19.69,
+    20.06,
+    20.75,
+    20.02,
+    19.44,
+    19.55,
+    19.05,
+    19.87,
+    19.41,
+    19.9,
+    19.7,
+    19.87,
+    20.94,
+    20.95,
+    19.95,
+    18.99,
+    19.6,
+    19.86,
+    19.41,
+    20.3,
+    20.15,
+    20.26,
+    19.53,
+    18.95,
+    19.24,
+    19.95,
+    19.88,
+    19.67,
+    19.94,
+    19.28,
+    19.34,
+    19.26,
+    19.25,
+    20.59,
+    19.51,
+    20.16,
+    19.83,
+    19.48,
+    19.62,
+    19.83,
+    19.51,
+    19.38,
+    19.53,
+    19.76,
+    19.61,
+    19.75,
+    19.88,
+    19.5,
+    19.94,
+    19.92,
+    20.1,
+    19.9,
+    19.72,
+    19.45,
+    19.89,
+    19.8,
+    19.91,
+    19.55,
+    19.09,
+    19.19,
+    20.24,
+    19.38
+  ],
+  "thermal": [
+    "nominal",
+    "nominal"
+  ],
+  "pipelines": {
+    "moe_expert_gguf_mma_m8_gate_up": [
+      40,
+      3.599
+    ],
+    "gguf_column_fused": [
+      40,
+      3.168
+    ],
+    "gguf_column_l_ordered": [
+      81,
+      1.563
+    ],
+    "moe_expert_gguf_mma_m8_down": [
+      40,
+      1.52
+    ],
+    "gguf_column_a": [
+      42,
+      1.325
+    ],
+    "gguf_column_a_f32": [
+      1,
+      1.171
+    ],
+    "gguf_column_u": [
+      81,
+      1.111
+    ],
+    "verify_gdn_fused_vh32_f32": [
+      30,
+      0.89
+    ],
+    "attention_q8_sparse_sgf_kv2_g8_vt": [
+      10,
+      0.649
+    ],
+    "gguf_float_bf16_f32": [
+      50,
+      0.538
+    ],
+    "hyper_connection_combine_norm_streams1_2048": [
+      79,
+      0.489
+    ],
+    "moe_route_select_f32": [
+      40,
+      0.332
+    ],
+    "moe_combine": [
+      40,
+      0.192
+    ],
+    "moe_group_routes_verified": [
+      40,
+      0.18
+    ],
+    "moe_gather_rows": [
+      40,
+      0.111
+    ],
+    "attention_sparse_reduce_kv2_g8_vt": [
+      10,
+      0.1
+    ],
+    "block_indexer_score_tree_sgf": [
+      10,
+      0.092
+    ],
+    "block_indexer_select_tree": [
+      10,
+      0.089
+    ],
+    "attention_block_lists": [
+      10,
+      0.076
+    ],
+    "block_indexer_project_pool_tree_precise": [
+      10,
+      0.063
+    ],
+    "attention_q8_qkv_kv2_g8_vt_f32": [
+      10,
+      0.057
+    ],
+    "ngram_embedding_hash": [
+      1,
+      0.05
+    ],
+    "ngram_embedding_gate": [
+      1,
+      0.048
+    ],
+    "decode_sample_argmax_sharded": [
+      1,
+      0.019
+    ],
+    "copy_rows_bf16": [
+      5,
+      0.014
+    ],
+    "hyper_connection_norm_streams1_2048": [
+      2,
+      0.013
+    ],
+    "decode_accept_tree": [
+      1,
+      0.007
+    ],
+    "ngram_embedding_conv": [
+      1,
+      0.007
+    ],
+    "block_indexer_commit": [
+      1,
+      0.007
+    ],
+    "gguf_embed_iq4nl": [
+      2,
+      0.007
+    ],
+    "ngram_embedding_commit": [
+      1,
+      0.006
+    ],
+    "rope_build_tree_tables_precise": [
+      1,
+      0.006
+    ],
+    "hyper_connection_combine": [
+      1,
+      0.005
+    ],
+    "attention_q8_commit_kv2_vt": [
+      1,
+      0.005
+    ],
+    "decode_sample_argmax_reduce": [
+      1,
+      0.005
+    ],
+    "hyper_connection_init": [
+      1,
+      0.004
+    ]
+  },
+  "cmd": [
+    "/Users/USER/mac/splash-m2/build/pair191/trial/build/engine-tests/decode-profile",
+    "/Users/USER/mac/splash-m2/build/pair191/trial/build/splash.metallib",
+    "/Users/USER/mac/splash-m2/build/sc117-abba-2df0440d/data/models/.resolved/78847668b14ef1ddc1db8dbd859b71b63a991b550d9cdb7e398376b295f0aa17",
+    "--prompt",
+    "chat",
+    "--prompt-tokens",
+    "2048",
+    "--cycles",
+    "96",
+    "--answer-tokens",
+    "2048",
+    "--widths",
+    "1",
+    "--kv-format",
+    "int8",
+    "--weights",
+    "auto",
+    "--activations",
+    "bf16",
+    "--state-format",
+    "fp32",
+    "--expert-memory",
+    "auto",
+    "--ple-memory",
+    "auto",
+    "--verify-rows",
+    "all",
+    "--step-log",
+    "on",
+    "--attribute",
+    "off",
+    "--census",
+    "on",
+    "--census-cycles",
+    "8",
+    "--plain",
+    "2"
+  ]
+}

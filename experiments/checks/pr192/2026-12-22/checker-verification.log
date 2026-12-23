@@ -1,0 +1,15 @@
+bc9b5d8087727f873f702e1f5300c8d9b0621da4
+ dev/tests/tools/test_check_kernel_memory.py        | 17 +++++++++--
+ dev/tools/check_kernel_memory.py                   | 34 ++++++++++++++++++----
+ .../kernels/decode/linear_gguf_sgmatrix.metal      |  2 +-
+ 3 files changed, 45 insertions(+), 8 deletions(-)
+python3 dev/tools/build_config.py record --output 'build/metal/decode/linear_gguf_sgmatrix.air' --config a67dc1dd0b78b9af-0116ffc284208a84 -- xcrun -sdk macosx metal -std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/decode/linear_gguf_sgmatrix.metal -o build/metal/decode/linear_gguf_sgmatrix.air
+/Users/USER/mac/splash-m2/.venv/bin/python dev/tools/check_kernel_memory.py build/metal/decode/draft.air build/metal/decode/draft_ahead.air build/metal/decode/gdn.air build/metal/decode/gdn_sg16.air build/metal/decode/linear_gguf_column.air build/metal/decode/linear_gguf_matrix.air build/metal/decode/linear_gguf_ordered.air build/metal/decode/linear_gguf_sgmatrix.air build/metal/decode/sampling.air build/metal/prefill/ane_ffn.air build/metal/prefill/chunk_attention.air build/metal/prefill/draft_context.air build/metal/prefill/gdn.air build/metal/prefill/gdn_blocks.air build/metal/prefill/gdn_blocks_alu.air build/metal/prefill/gguf_prefill_int8.air build/metal/prefill/gguf_prefill_trellis.air build/metal/prefill/sparse_chunk_attention.air build/metal/shared/attention_qkv.air build/metal/shared/attention_splits.air build/metal/shared/block_indexer.air build/metal/shared/block_residual_mix.air build/metal/shared/dense_attention.air build/metal/shared/dense_linear.air build/metal/shared/embedding.air build/metal/shared/gguf_float.air build/metal/shared/gguf_linear.air build/metal/shared/gguf_linear_mma.air build/metal/shared/gguf_repack.air build/metal/shared/gguf_repack_apple7_8.air build/metal/shared/gguf_rotation.air build/metal/shared/hyper_connection.air build/metal/shared/inkling_lora.air build/metal/shared/inkling_vision.air build/metal/shared/kv_path_commit.air build/metal/shared/kv_stage.air build/metal/shared/logit_finish.air build/metal/shared/loop_adapter.air build/metal/shared/lora.air build/metal/shared/lora_mma.air build/metal/shared/message_gate.air build/metal/shared/message_gate_matrix.air build/metal/shared/moe.air build/metal/shared/moe_gguf.air build/metal/shared/moe_gguf_mma.air build/metal/shared/moe_int8.air build/metal/shared/muse_glimmer_vision.air build/metal/shared/ngram_embedding.air build/metal/shared/normalization.air build/metal/shared/paged_attention.air build/metal/shared/relative_attention.air build/metal/shared/residency.air build/metal/shared/rope.air build/metal/shared/row_copy.air build/metal/shared/short_convolution.air build/metal/shared/sparse_attention.air build/metal/shared/state_codec.air build/metal/shared/trellis_moe.air build/metal/shared/vision.air build/metal/shared/vision_mma.air
+kernel memory: 4658 kernels of 60 files
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.663s
+
+OK
+All checks passed!
+2 files already formatted

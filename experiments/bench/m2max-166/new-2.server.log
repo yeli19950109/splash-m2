@@ -1,0 +1,44 @@
+10:49:47 Loading · local/qwen4
+10:49:48 Chat template · renders later system messages in place, declares later tools with the top-level tools, generation prompt 4-5 tokens
+10:49:49 Warming up · 0 of 14 steps
+10:49:49 Weights loaded in 1.93 s.
+10:49:49 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+10:49:49 Table per_layer_token_embd.weight streams from its file: 13428 MiB stay on the SSD; row cache of 2097152 rows in 233 MiB, the most --ple-memory auto takes: the rows of every id a 128K-token prompt stages; 32 readers.
+10:49:49 Routed experts load with their layers: memory holds their 18641 MiB (--expert-memory auto).
+10:49:49 Neural Engine mixer offload active: gates, fp16, 40 layers, min rows 256, 664 MiB Metal (0.03 s).
+10:49:49 Long requests keep their KV in memory, the SSD cache is off: 1048576 tokens of context.
+10:49:49 Decode step costs of 1 lane as an earlier start measured them: 2:8:22.642417 3:8:24.481292 8:8:28.412291 9:16:33.742417 16:16:37.471625
+10:49:49 Decode step costs of 2 lanes as an earlier start measured them: 3:8:26.47375 8:8:29.406958 9:8:36.027 16:8:42.986209 16:16:41.272166 17:16:47.553 24:16:52.391416 25:16:59.397417 32:16:62.861667
+10:49:49 Decode step costs of 3 lanes as an earlier start measured them: 3:8:29.728667 8:8:32.991 9:8:39.071208 16:8:42.867333 17:8:48.820666 24:8:53.145 24:16:53.483208 25:16:61.055708 32:16:66.868042 33:16:78.207833 34:16:79.932125 35:16:83.757125 38:16:84.326667 39:16:84.432333 40:16:85.495875 41:16:89.053125 48:16:92.373209
+10:49:49 Decode step costs of 4 lanes as an earlier start measured them: 4:8:32.362583 8:8:34.292791 9:8:40.316375 16:8:46.355583 17:8:52.582875 24:8:57.780208 25:8:64.703542 32:8:70.164375 32:16:68.41875 33:16:82.904667 34:16:83.418875 35:16:84.063041 38:16:84.799166 39:16:86.661417 40:16:88.8865 41:16:93.449125 48:16:96.811 49:16:102.730458 56:16:105.512834 57:16:116.100375 64:16:119.717333
+10:49:50 Warming up · 1 of 14 steps
+10:49:50 Warming up · 2 of 14 steps
+10:49:51 Warming up · 3 of 14 steps
+10:49:51 Warming up · 4 of 14 steps
+10:49:51 Warming up · 5 of 14 steps
+10:49:51 Warming up · 6 of 14 steps
+10:49:51 Warming up · 7 of 14 steps
+10:49:51 Warming up · 8 of 14 steps
+10:49:51 Warming up · 9 of 14 steps
+10:49:51 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 38.87 37.11 37.17 ms, the table's 37.47 ms
+10:49:51 Warming up · 10 of 14 steps
+10:49:51 Warming up · 11 of 14 steps
+10:49:51 Warming up · 12 of 14 steps
+10:49:51 Warming up · 13 of 14 steps
+10:49:52 Warming up · 14 of 14 steps
+10:49:52 Runtime precision on GPU family 8 with 38 cores: weights auto, 16-bit projections as Q8_0 (--weights), KV cache int8 (--kv-format), cached states int8 (--cached-states), activations bf16 (--activations).
+10:49:52 Ready · local/qwen4 · context 8K · text only · http://127.0.0.1:62593
+10:49:52 Started · request 1 · input 127 · cached 0 · reuse ended: nothing matched · effort low · thinking on
+10:49:53 TTFT of request 1: 191.089 ms: own prefill 189.945, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 1.14383
+10:49:53 Done · request 1 · input 127 · cached 0 · output 24 · TTFT 0.2s · 160.0 tok/s · 5.8 tok/cycle · thinking open at length
+10:49:53 Started · request 2 · input 474 · cached 0 · reuse ended: nothing matched · effort low · thinking on
+10:49:53 TTFT of request 2: 412.206 ms: own prefill 412.057, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.149166
+10:49:55 Done · request 2 · input 474 · cached 0 · output 192 · TTFT 0.4s · 123.4 tok/s · 3.7 tok/cycle · thinking open at length
+10:49:55 Started · request 3 · input 2,047 · cached 0 · reuse ended: nothing matched · effort low · thinking on
+10:49:56 TTFT of request 3: 1497.63 ms: own prefill 1497.46, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.173625
+10:49:58 Done · request 3 · input 2,047 · cached 0 · output 192 · TTFT 1.5s · 96.4 tok/s · 3.1 tok/cycle · thinking open at length
+10:49:58 Started · request 4 · input 4,108 · cached 0 · reuse ended: nothing matched · effort low · thinking on
+10:50:01 TTFT of request 4: 3229.74 ms: own prefill 3229.2, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.536542
+10:50:02 Done · request 4 · input 4,108 · cached 0 · output 192 · TTFT 3.2s · 214.7 tok/s · 6.9 tok/cycle
+10:50:02 Stopping · running requests get up to 5 s to finish; a second stop signal ends them now
+10:50:02 Stopping · releasing engine resources

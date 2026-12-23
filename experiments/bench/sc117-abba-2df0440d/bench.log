@@ -1,0 +1,60 @@
+09:44:56 1-m1 starting {'version': '1.9.1-m1', 'commit': '4d7c15be9d0fbc944912f175c8495c55a001997d', 'clean': True}
+09:45:31 1-m1 ready after 34.9 s
+09:45:33 1-m1 warm 1024 tokens 1025 64 cache 0 prefill 1254.3 decode 223.1 wall 1.11s nominal
+09:45:34 1-m1 series 512 tokens 509 256 cache 0 prefill 1206.7 decode 267.6 wall 1.38s nominal
+09:45:40 1-m1 code 4096 tokens 4113 256 cache 0 prefill 1319.0 decode 131.7 wall 5.07s nominal
+09:45:54 1-m1 series 16384 tokens 16372 256 cache 0 prefill 1292.9 decode 248.3 wall 13.74s nominal
+09:45:57 1-m1 code 512 tokens 526 256 cache 0 prefill 1158.5 decode 127.2 wall 2.47s nominal
+09:46:02 1-m1 series 4096 tokens 4104 256 cache 0 prefill 1343.8 decode 250.2 wall 4.09s nominal
+09:46:17 1-m1 code 16384 tokens 16402 256 cache 0 prefill 1284.1 decode 138.7 wall 14.66s nominal
+09:46:17 1-m1 stopped 0
+09:46:17 2-up starting {'version': '1.9.1-m1-8f16763d', 'commit': '8f16763dc3132197ef78996775fc096e8059a009'}
+09:46:32 2-up ready after 15.0 s
+09:46:34 2-up warm 1024 tokens 1025 64 cache 0 prefill 1296.7 decode 221.5 wall 1.09s nominal
+09:46:36 2-up series 512 tokens 509 256 cache 0 prefill 1195.0 decode 263.8 wall 1.40s nominal
+09:46:41 2-up code 4096 tokens 4113 256 cache 0 prefill 1360.6 decode 137.9 wall 4.89s nominal
+09:46:55 2-up series 16384 tokens 16372 256 cache 0 prefill 1316.2 decode 245.9 wall 13.51s nominal
+09:46:58 2-up code 512 tokens 526 256 cache 0 prefill 1169.3 decode 123.6 wall 2.52s nominal
+09:47:02 2-up series 4096 tokens 4104 256 cache 0 prefill 1369.0 decode 253.9 wall 4.02s nominal
+09:47:17 2-up code 16384 tokens 16402 256 cache 0 prefill 1312.8 decode 129.2 wall 14.50s nominal
+09:47:18 2-up stopped 0
+09:47:18 3-m2 starting {'version': '1.9.1-m2max', 'commit': '2df0440d8f8d1aa9bc827bc28057ea21c436b745', 'clean': True}
+09:47:30 3-m2 ready after 12.7 s
+09:47:32 3-m2 warm 1024 tokens 1025 64 cache 0 prefill 1398.1 decode 235.9 wall 1.01s nominal
+09:47:34 3-m2 series 512 tokens 509 256 cache 0 prefill 1235.7 decode 269.1 wall 1.37s nominal
+09:47:39 3-m2 code 4096 tokens 4113 256 cache 0 prefill 1451.2 decode 136.3 wall 4.72s nominal
+09:47:52 3-m2 series 16384 tokens 16372 256 cache 0 prefill 1364.9 decode 245.4 wall 13.08s nominal
+09:47:55 3-m2 code 512 tokens 526 256 cache 0 prefill 1216.4 decode 129.1 wall 2.41s nominal
+09:48:00 3-m2 series 4096 tokens 4104 256 cache 0 prefill 1454.0 decode 250.2 wall 3.85s nominal
+09:48:14 3-m2 code 16384 tokens 16402 256 cache 0 prefill 1360.2 decode 130.8 wall 14.04s nominal
+09:48:14 3-m2 stopped 0
+09:48:14 4-m2 starting {'version': '1.9.1-m2max', 'commit': '2df0440d8f8d1aa9bc827bc28057ea21c436b745', 'clean': True}
+09:48:25 4-m2 ready after 10.6 s
+09:48:27 4-m2 warm 1024 tokens 1025 64 cache 0 prefill 1384.4 decode 233.5 wall 1.02s nominal
+09:48:28 4-m2 series 512 tokens 509 256 cache 0 prefill 1266.6 decode 269.0 wall 1.36s nominal
+09:48:34 4-m2 code 4096 tokens 4113 256 cache 0 prefill 1407.5 decode 118.5 wall 5.08s nominal
+09:48:47 4-m2 series 16384 tokens 16372 256 cache 0 prefill 1361.7 decode 239.8 wall 13.12s nominal
+09:48:50 4-m2 code 512 tokens 526 256 cache 0 prefill 1226.5 decode 128.1 wall 2.43s nominal
+09:48:55 4-m2 series 4096 tokens 4104 256 cache 0 prefill 1460.9 decode 252.0 wall 3.83s nominal
+09:49:09 4-m2 code 16384 tokens 16402 256 cache 0 prefill 1352.5 decode 126.2 wall 14.18s nominal
+09:49:10 4-m2 stopped 0
+09:49:10 5-up starting {'version': '1.9.1-m1-8f16763d', 'commit': '8f16763dc3132197ef78996775fc096e8059a009'}
+09:49:21 5-up ready after 11.0 s
+09:49:22 5-up warm 1024 tokens 1025 64 cache 0 prefill 1356.3 decode 238.1 wall 1.03s nominal
+09:49:24 5-up series 512 tokens 509 256 cache 0 prefill 1218.2 decode 266.5 wall 1.38s nominal
+09:49:29 5-up code 4096 tokens 4113 256 cache 0 prefill 1360.2 decode 125.7 wall 5.06s nominal
+09:49:43 5-up series 16384 tokens 16372 256 cache 0 prefill 1329.0 decode 253.5 wall 13.36s nominal
+09:49:46 5-up code 512 tokens 526 256 cache 0 prefill 1196.1 decode 133.8 wall 2.36s nominal
+09:49:50 5-up series 4096 tokens 4104 256 cache 0 prefill 1402.7 decode 260.5 wall 3.92s nominal
+09:50:05 5-up code 16384 tokens 16402 256 cache 0 prefill 1331.9 decode 132.3 wall 14.28s nominal
+09:50:06 5-up stopped 0
+09:50:06 6-m1 starting {'version': '1.9.1-m1', 'commit': '4d7c15be9d0fbc944912f175c8495c55a001997d', 'clean': True}
+09:50:16 6-m1 ready after 10.2 s
+09:50:17 6-m1 warm 1024 tokens 1025 64 cache 0 prefill 1300.7 decode 231.5 wall 1.07s nominal
+09:50:19 6-m1 series 512 tokens 509 256 cache 0 prefill 1205.2 decode 272.3 wall 1.37s nominal
+09:50:25 6-m1 code 4096 tokens 4113 256 cache 0 prefill 1347.3 decode 132.1 wall 4.99s nominal
+09:50:38 6-m1 series 16384 tokens 16372 256 cache 0 prefill 1326.2 decode 255.7 wall 13.38s nominal
+09:50:41 6-m1 code 512 tokens 526 256 cache 0 prefill 1161.8 decode 131.8 wall 2.40s nominal
+09:50:46 6-m1 series 4096 tokens 4104 256 cache 0 prefill 1371.6 decode 263.7 wall 3.98s nominal
+09:51:00 6-m1 code 16384 tokens 16402 256 cache 0 prefill 1317.2 decode 146.5 wall 14.22s nominal
+09:51:01 6-m1 stopped 0

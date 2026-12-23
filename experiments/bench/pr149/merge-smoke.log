@@ -1,0 +1,6 @@
+Starting draft-merge-smoke Mon Dec 14 09:59:45 CST 2026
+B1 decode cycle output digest dbedd3de6dee3543
+B1 decode cycle: fused gpu ms in order: 116.47 50.70 30.17 30.59 31.65 31.79 31.73 29.81 30.82 31.69 30.93 31.25 31.89 30.93 29.48 30.71
+B1 decode cycle: mean fused gpu 37.538 ms
+B1 decode cycle: median fused gpu 31.25 ms, wall 31.23 ms, 1 command(s) per cycle, 2.12 tokens per cycle, 17.77 wall ms per token
+== B1 decode cycle fused census: 4 cycles of 1101 dispatches; the cycle 31.25 ms fused, 31.61 ms as a captured cycle (30.99-31.93), 30.83 ms as each pipeline alone ==

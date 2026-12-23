@@ -1,0 +1,72 @@
+float simdgroup   K=96 N= 16: rows 1-2048, bf16/f32 at a column offset: |error| / sum|x w| mean 1.12e-08 worst 8.80e-08 ok
+float simdgroup   K=96 N= 64: rows 1-2048, bf16/f32 at a column offset: |error| / sum|x w| mean 1.15e-08 worst 1.25e-07 ok
+float simdgroup   K=96 N=256: rows 1-2048, bf16/f32 at a column offset: |error| / sum|x w| mean 1.14e-08 worst 1.26e-07 ok
+float simdgroup   K=512 N= 16: rows 1-2048, bf16/f32 at a column offset: |error| / sum|x w| mean 6.07e-09 worst 3.28e-08 ok
+float simdgroup   K=512 N= 64: rows 1-2048, bf16/f32 at a column offset: |error| / sum|x w| mean 6.00e-09 worst 3.73e-08 ok
+float simdgroup   K=512 N=256: rows 1-2048, bf16/f32 at a column offset: |error| / sum|x w| mean 6.05e-09 worst 4.46e-08 ok
+float simdgroup   K=2048 N= 16: rows 1-2048, bf16/f32 at a column offset: |error| / sum|x w| mean 5.38e-09 worst 3.25e-08 ok
+float simdgroup   K=2048 N= 64: rows 1-2048, bf16/f32 at a column offset: |error| / sum|x w| mean 5.37e-09 worst 3.35e-08 ok
+float simdgroup   K=2048 N=256: rows 1-2048, bf16/f32 at a column offset: |error| / sum|x w| mean 5.37e-09 worst 3.82e-08 ok
+float simdgroup   K=2080 N= 16: rows 1-2048, bf16/f32 at a column offset: |error| / sum|x w| mean 5.41e-09 worst 3.38e-08 ok
+float simdgroup   K=2080 N= 64: rows 1-2048, bf16/f32 at a column offset: |error| / sum|x w| mean 5.39e-09 worst 3.32e-08 ok
+float simdgroup   K=2080 N=256: rows 1-2048, bf16/f32 at a column offset: |error| / sum|x w| mean 5.38e-09 worst 3.67e-08 ok
+float simdgroup   K=512 N= 16: BF16 weights give the F32 tensor's outputs bit for bit, bf16/f32 ok
+float simdgroup   K=512 N=256: BF16 weights give the F32 tensor's outputs bit for bit, bf16/f32 ok
+float simdgroup   K=2048 N= 16: BF16 weights give the F32 tensor's outputs bit for bit, bf16/f32 ok
+float simdgroup   K=2048 N=256: BF16 weights give the F32 tensor's outputs bit for bit, bf16/f32 ok
+float native q4k     K=512,2048 N=16,256: the F32 values' outputs bit for bit, both tiles ok
+float native iq4xs   K=512,2048 N=16,256: the F32 values' outputs bit for bit, both tiles ok
+float native q6k     K=512,2048 N=16,256: the F32 values' outputs bit for bit, both tiles ok
+float native nvfp4   K=512,2048 N=16,256: the F32 values' outputs bit for bit, both tiles ok
+float native q20     K=512,2048 N=16,256: the F32 values' outputs bit for bit, both tiles ok
+native pairs: one dispatch of one format and tile, two beside F32, each projection's outputs as alone ok
+float pairs: one dispatch of one value type and tile, two otherwise, each projection's outputs as alone ok
+float segment: fused Q8_0|Q4_K|F32 (64 float columns) decode B1-8 and prefill 1/24/33/263 rows at Apple family 8 (register and neural accelerator tiles only where the family has them) ok
+float segment: fused Q8_0|Q4_K|F32 (96 float columns) decode B1-8 and prefill 1/24/33/263 rows at Apple family 8 (register and neural accelerator tiles only where the family has them) ok
+float-only projection: a device-family plan chained after it prepares its own table, B1-8 ok
+q4k/iq4xs/iq4nl/q5k/q6k/q3k staged   decode B1-8 (B1-4 also in two K partitions, 12 and 16 rows on 16-row tiles, 0 chained runs), prefill 263/27/9/8: gate/up 17.25% and down 9.70% of outputs differ from bf16(fp64), errors at most 3.1e-03/3.7e-03 of sum|x w|, 345 rows compared bitwise, 47 across tile kinds ok
+q4k/iq4xs/iq4nl/q5k/q6k/q3k staged   prefill 263/33/16 (32-row tiles, simdgroup router): gate/up 17.34% and down 9.74% of outputs differ from bf16(fp64), errors at most 3.1e-03/3.7e-03 of sum|x w|, 65 rows compared bitwise, 0 across tile kinds, 0 on 64-row tiles bitwise ok
+q4k/q4k/iq4nl/q5k/q5k/q3k staged   decode B1-8 (B1-4 also in two K partitions, 12 and 16 rows on 16-row tiles, 0 chained runs), prefill 263/27/9/8: gate/up 17.33% and down 9.42% of outputs differ from bf16(fp64), errors at most 3.2e-03/4.0e-03 of sum|x w|, 347 rows compared bitwise, 45 across tile kinds ok
+q4k/q4k/iq4nl/q5k/q5k/q3k staged   prefill 263/33/16 (32-row tiles, simdgroup router): gate/up 17.52% and down 9.44% of outputs differ from bf16(fp64), errors at most 3.2e-03/4.0e-03 of sum|x w|, 65 rows compared bitwise, 0 across tile kinds, 0 on 64-row tiles bitwise ok
+iq4xs/iq4nl/q5k/q6k/q3k/q80 staged   decode B1-8 (B1-4 also in two K partitions, 12 and 16 rows on 16-row tiles, 0 chained runs), prefill 263/27/9/8: gate/up 17.09% and down 9.18% of outputs differ from bf16(fp64), errors at most 1.5e-03/2.1e-03 of sum|x w|, 348 rows compared bitwise, 44 across tile kinds ok
+iq4xs/iq4nl/q5k/q6k/q3k/q80 staged   prefill 263/33/16 (32-row tiles, simdgroup router): gate/up 17.01% and down 9.29% of outputs differ from bf16(fp64), errors at most 1.5e-03/2.1e-03 of sum|x w|, 65 rows compared bitwise, 0 across tile kinds, 0 on 64-row tiles bitwise ok
+iq4xs/iq4xs/q5k/q6k/q6k/q80 staged   decode B1-8 (B1-4 also in two K partitions, 12 and 16 rows on 16-row tiles, 0 chained runs), prefill 263/27/9/8: gate/up 17.11% and down 10.16% of outputs differ from bf16(fp64), errors at most 9.4e-04/1.8e-03 of sum|x w|, 342 rows compared bitwise, 50 across tile kinds ok
+iq4xs/iq4xs/q5k/q6k/q6k/q80 staged   prefill 263/33/16 (32-row tiles, simdgroup router): gate/up 17.14% and down 10.11% of outputs differ from bf16(fp64), errors at most 9.4e-04/1.8e-03 of sum|x w|, 65 rows compared bitwise, 0 across tile kinds, 0 on 64-row tiles bitwise ok
+q6k/q3k/q80/iq3s/q2k/iq3xxs staged   decode B1-8 (B1-4 also in two K partitions, 12 and 16 rows on 16-row tiles, 0 chained runs), prefill 263/27/9/8: gate/up 17.11% and down 9.99% of outputs differ from bf16(fp64), errors at most 8.4e-04/1.8e-03 of sum|x w|, 344 rows compared bitwise, 48 across tile kinds ok
+q6k/q3k/q80/iq3s/q2k/iq3xxs staged   prefill 263/33/16 (32-row tiles, simdgroup router): gate/up 17.11% and down 9.98% of outputs differ from bf16(fp64), errors at most 8.4e-04/1.8e-03 of sum|x w|, 65 rows compared bitwise, 0 across tile kinds, 0 on 64-row tiles bitwise ok
+q6k/q6k/q80/iq3s/iq3s/iq3xxs staged   decode B1-8 (B1-4 also in two K partitions, 12 and 16 rows on 16-row tiles, 0 chained runs), prefill 263/27/9/8: gate/up 17.42% and down 9.98% of outputs differ from bf16(fp64), errors at most 9.3e-04/1.8e-03 of sum|x w|, 345 rows compared bitwise, 47 across tile kinds ok
+q6k/q6k/q80/iq3s/iq3s/iq3xxs staged   prefill 263/33/16 (32-row tiles, simdgroup router): gate/up 17.38% and down 9.97% of outputs differ from bf16(fp64), errors at most 9.3e-04/1.8e-03 of sum|x w|, 65 rows compared bitwise, 0 across tile kinds, 0 on 64-row tiles bitwise ok
+nvfp4/fp8/q50/q51/bf16/f16 staged   decode B1-8 (B1-4 also in two K partitions, 12 and 16 rows on 16-row tiles, 0 chained runs), prefill 263/27/9/8: gate/up 15.48% and down 7.81% of outputs differ from bf16(fp64), errors at most 9.1e-04/1.3e-03 of sum|x w|, 343 rows compared bitwise, 49 across tile kinds ok
+nvfp4/fp8/q50/q51/bf16/f16 staged   prefill 263/33/16 (32-row tiles, simdgroup router): gate/up 15.69% and down 7.82% of outputs differ from bf16(fp64), errors at most 9.1e-04/1.3e-03 of sum|x w|, 65 rows compared bitwise, 0 across tile kinds, 0 on 64-row tiles bitwise ok
+nvfp4/nvfp4/q50/q51/q51/f16 staged   decode B1-8 (B1-4 also in two K partitions, 12 and 16 rows on 16-row tiles, 0 chained runs), prefill 263/27/9/8: gate/up 16.89% and down 7.81% of outputs differ from bf16(fp64), errors at most 8.4e-04/1.3e-03 of sum|x w|, 345 rows compared bitwise, 47 across tile kinds ok
+nvfp4/nvfp4/q50/q51/q51/f16 staged   prefill 263/33/16 (32-row tiles, simdgroup router): gate/up 17.23% and down 7.79% of outputs differ from bf16(fp64), errors at most 8.4e-04/1.3e-03 of sum|x w|, 65 rows compared bitwise, 0 across tile kinds, 0 on 64-row tiles bitwise ok
+q20/nvfp464/mxfp8/bf1664/f1664/fp8128 staged   decode B1-8 (B1-4 also in two K partitions, 12 and 16 rows on 16-row tiles, 0 chained runs), prefill 263/27/9/8: gate/up 7.33% and down 1.98% of outputs differ from bf16(fp64), errors at most 1.1e-03/2.3e-03 of sum|x w|, 345 rows compared bitwise, 47 across tile kinds ok
+q20/nvfp464/mxfp8/bf1664/f1664/fp8128 staged   prefill 263/33/16 (32-row tiles, simdgroup router): gate/up 7.43% and down 1.99% of outputs differ from bf16(fp64), errors at most 1.1e-03/2.3e-03 of sum|x w|, 57 rows compared bitwise, 8 across tile kinds, 0 on 64-row tiles bitwise ok
+q20/q20/mxfp8/bf1664/bf1664/fp8128 staged   decode B1-8 (B1-4 also in two K partitions, 12 and 16 rows on 16-row tiles, 0 chained runs), prefill 263/27/9/8: gate/up 0.04% and down 1.97% of outputs differ from bf16(fp64), errors at most 6.1e-04/2.7e-03 of sum|x w|, 341 rows compared bitwise, 51 across tile kinds ok
+q20/q20/mxfp8/bf1664/bf1664/fp8128 staged   prefill 263/33/16 (32-row tiles, simdgroup router): gate/up 0.04% and down 1.97% of outputs differ from bf16(fp64), errors at most 6.1e-04/2.7e-03 of sum|x w|, 55 rows compared bitwise, 10 across tile kinds, 0 on 64-row tiles bitwise ok
+q40/q40/q4k/q40/q40/q4k column rows=1: column tile ran, against fp64 ok
+q40/q40/q4k/q40/q40/q4k column rows=2: column tile ran, against fp64 ok
+q40/q40/q6k/q40/q40/q6k column rows=1: column tile ran, against fp64 ok
+q40/q40/q6k/q40/q40/q6k column rows=2: column tile ran, against fp64 ok
+q4k/q4k/iq4nl/q5k/q5k/q3k staged   prefill 256/48/12/1 (32-row tiles, concentrated routing): gate/up 17.64% and down 9.49% of outputs differ from bf16(fp64), errors at most 2.5e-03/3.4e-03 of sum|x w|, 74 rows compared bitwise, 0 across tile kinds, 0 on 64-row tiles bitwise ok
+q4k/q4k/iq4nl/q5k/q5k/q3k staged   prefill 256/48/12/1 (32-row tiles, skewed routing): gate/up 17.10% and down 9.43% of outputs differ from bf16(fp64), errors at most 2.6e-03/3.6e-03 of sum|x w|, 74 rows compared bitwise, 0 across tile kinds, 0 on 64-row tiles bitwise ok
+q4k/q4k/iq4nl/q5k/q5k/q3k af8g64 router: decode B1-8, prefill 263/33/16 on both float tiles route and output as its F32 values bit for bit ok
+q4k/q4k/iq4nl/q5k/q5k/q3k q80 router: decode B1-8, prefill 263/33/16 on both float tiles route and output as its F32 values bit for bit ok
+q4k/iq4xs/iq4nl/q5k/q6k/q3k staged   permuted slot table, decode B8 and prefill 263: ok
+q4k/iq4xs/iq4nl/q5k/q6k/q3k staged   lanes of 8/5/2/1/7/3/8/1 rows, 29 of no lane, lanes of every row: bitwise; 35 lane rows bitwise, 8 with a column-tile route: ok
+q4k/iq4xs/iq4nl/q5k/q6k/q3k staged   rows of no lane around lanes of 6/2/3/1/4/5/1/7, lanes of every row: bitwise; 29 lane rows bitwise, 8 with a column-tile route: ok
+q4k/iq4xs/iq4nl/q5k/q6k/q3k staged   a floor of 6 slots and chunks of 3, permuted slots, decode B1-8 and prefill 33/263: ok
+q5k/q6k/q3k/q80/iq3s/q2k staged   a floor of 6 slots and chunks of 3, permuted slots, decode B1-8 and prefill 33/263: ok
+q4k/q4k/iq4nl/q5k/q5k/q3k staged   a floor of 6 slots and chunks of 3, permuted slots, decode B1-8 and prefill 33/263: ok
+q5k/q5k/q3k/q80/q80/q2k staged   a floor of 6 slots and chunks of 3, permuted slots, decode B1-8 and prefill 33/263: ok
+int8 passes: not run here (the device's family does not run the int8 prefill tile); every plan keeps the staged passes
+af4g64   staged prefill 263/33/16/1: gate/up worst 6.2e-04, down 1.3e-03 of sum|x w|, 0 rows bitwise the widest chunk's ok
+af4g64   staged prefill 263/33/16/1: gate/up worst 6.2e-04, down 1.3e-03 of sum|x w|, 0 rows bitwise the widest chunk's ok
+af5g64   staged prefill 263/33/16/1: gate/up worst 5.7e-04, down 1.5e-03 of sum|x w|, 0 rows bitwise the widest chunk's ok
+af5g64   staged prefill 263/33/16/1: gate/up worst 5.7e-04, down 1.5e-03 of sum|x w|, 0 rows bitwise the widest chunk's ok
+q80      staged prefill 263/33/16/1: gate/up worst 9.0e-04, down 1.6e-03 of sum|x w|, 0 rows bitwise the widest chunk's ok
+q80      staged prefill 263/33/16/1: gate/up worst 9.0e-04, down 1.6e-03 of sum|x w|, 0 rows bitwise the widest chunk's ok
+af3g64   staged prefill 263/33/16/1: gate/up worst 3.5e-04, down 1.5e-03 of sum|x w|, 0 rows bitwise the widest chunk's ok
+af3g64   staged prefill 263/33/16/1: gate/up worst 3.5e-04, down 1.5e-03 of sum|x w|, 0 rows bitwise the widest chunk's ok
+staged-only function constant: skipped on the Apple7/8 MMA expert kernels
+gguf_moe_test: PASS

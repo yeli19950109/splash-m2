@@ -1,0 +1,11 @@
+2026-12-22T09:14:28+08:00  MTL_SHADER_VALIDATION=1 build/engine-tests/target-sampling build/splash.metallib
+2026-12-22 09:14:28.659 target-sampling[5855:50668] Metal GPU Validation Enabled
+sampling search top_k 20 temperature 1 top_p 0.95: 2.05858 ms, ordinary 4.682 ms
+sampling search top_k 20 temperature 0.7 top_p 0.8: 2.06567 ms, ordinary 4.682 ms
+extreme search top_k 1000 at temperature 1e-6: 6.30592 ms, ordinary 4.682 ms
+extreme search top_k in a tail saturated by repetition 1e38: 22.2795 ms, ordinary 4.682 ms
+extreme search top_k in a tail spread by repetition 1e6: 7.96654 ms, ordinary 4.682 ms
+extreme search top_k in a saturated tail at temperature 1e-5: 21.817 ms, ordinary 4.682 ms
+target_sampling_metal_test: FAIL (excluded tokens, vocabulary 248320): Metal command 20708 failed: Impacting Interactivity (0000000e:kIOGPUCommandBufferCallbackErrorImpactingInteractivity)
+
+{"test": "target-sampling", "command": "MTL_SHADER_VALIDATION=1 build/engine-tests/target-sampling build/splash.metallib", "start": "2026-12-22T09:14:28+08:00", "log": "target-sampling.log", "status": "failed", "pid": 5855, "exit_code": 1, "end": "2026-12-22T09:40:48+08:00", "seconds": 1580.3}

@@ -1,0 +1,8 @@
+10:58:23 start SC117-plain-05-candidate
+10:58:35 SC117-plain-05-candidate 02f22d2d7b9faaab 16.675 1.0 nominal nominal ['moe_expert_gguf_mma_m8_paired_gate_up', 'moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:58:35 start SC117-plain-06-base
+10:58:46 SC117-plain-06-base 02f22d2d7b9faaab 17.11 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:58:46 start SC117-plain-07-base
+10:58:57 SC117-plain-07-base 02f22d2d7b9faaab 17.075 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:58:57 start SC117-plain-08-candidate
+10:59:09 SC117-plain-08-candidate 02f22d2d7b9faaab 16.77 1.0 nominal nominal ['moe_expert_gguf_mma_m8_paired_gate_up', 'moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']

@@ -1,0 +1,13 @@
+model,tag,variant,mode,position,sha,rows,tokens,med,p90,mean,thermal,wall_per_token_ms,autoSteps,gather,gather_ms,dedicated,dedicated_ms,generic,generic_ms,upstream,upstream_ms,gate,gate_ms,batch
+Open,Open-plain-01-base,base,plain,1,6fba4acfc468b9c5,1,1.0,16.72,18.32,16.956136363636364,nominal/nominal,18.14,,40,0.107,0,0,0,0,40,2.073,40,2.073,0
+Open,Open-plain-02-candidate,candidate,plain,2,6fba4acfc468b9c5,1,1.0,15.28,16.17,15.569431818181819,nominal/nominal,16.45,,0,0,40,1.531,0,0,0,0,40,1.531,0
+Open,Open-plain-03-candidate,candidate,plain,3,6fba4acfc468b9c5,1,1.0,15.645,16.82,15.886477272727273,nominal/nominal,17.32,,0,0,40,1.512,0,0,0,0,40,1.512,0
+Open,Open-plain-04-base,base,plain,4,6fba4acfc468b9c5,1,1.0,16.77,17.55,16.963409090909092,nominal/nominal,18.11,,40,0.085,0,0,0,0,40,2.061,40,2.061,0
+Open,Open-two-01-base,base,two,1,e37327442674591b,2,1.0,20.44,21.31,20.462386363636362,nominal/nominal,21.38,,40,0.097,0,0,0,0,40,3.023,40,3.023,0
+Open,Open-two-02-candidate,candidate,two,2,e37327442674591b,2,1.0,20.035,21.1,20.11090909090909,nominal/nominal,21.03,,40,0.11,0,0,0,0,40,2.884,40,2.884,0
+Open,Open-two-03-candidate,candidate,two,3,e37327442674591b,2,1.0,19.78,20.86,19.97431818181818,nominal/nominal,21.14,,40,0.085,0,0,0,0,40,2.859,40,2.859,0
+Open,Open-two-04-base,base,two,4,e37327442674591b,2,1.0,20.25,21.26,20.59125,nominal/nominal,21.65,,40,0.087,0,0,0,0,40,2.972,40,2.972,0
+SC117,SC117-plain-01-base,base,plain,1,02f22d2d7b9faaab,1,1.0,17.03,17.69,17.470568181818184,nominal/nominal,18.4,,40,0.11,0,0,0,0,40,2.584,40,2.584,0
+SC117,SC117-plain-02-candidate,candidate,plain,2,02f22d2d7b9faaab,1,1.0,16.765,17.59,16.903522727272726,nominal/nominal,17.99,,16,0.044,24,1.002,0,0,16,0.781,40,1.783,0
+SC117,SC117-plain-03-candidate,candidate,plain,3,02f22d2d7b9faaab,1,1.0,16.595,17.33,16.83034090909091,nominal/nominal,17.88,,16,0.044,24,0.992,0,0,16,0.767,40,1.759,0
+SC117,SC117-plain-04-base,base,plain,4,02f22d2d7b9faaab,1,1.0,17.235,17.89,17.316704545454545,nominal/nominal,18.57,,40,0.108,0,0,0,0,40,2.641,40,2.641,0

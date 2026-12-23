@@ -1,0 +1,8 @@
+10:16:44 start two-01-base
+10:16:56 two-01-base d0dc9e5d4646ada3 19.785 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:16:56 start two-02-col
+10:17:07 two-02-col d0dc9e5d4646ada3 19.55 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:17:07 start two-03-col
+10:17:19 two-03-col d0dc9e5d4646ada3 19.925 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:17:19 start two-04-base
+10:17:31 two-04-base d0dc9e5d4646ada3 20.065 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']

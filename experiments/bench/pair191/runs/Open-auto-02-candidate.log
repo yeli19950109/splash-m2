@@ -1,0 +1,183 @@
+10:36:15 Decode step costs of 1 lane measured: 2:8:20.732333 3:8:23.167625 8:8:27.122167 9:16:32.163584 16:16:34.317417
+10:36:15 Decode pipelines of 2 lanes created without a warmup step, in 0.0242048 s
+10:36:15 Decode pipelines of 3 lanes created without a warmup step, in 0.0296938 s
+10:36:15 Decode pipelines of 4 lanes created without a warmup step, in 0.0336993 s
+prefill warmups: most rows 1.41 s, 11 row classes 0.65 s, pipelines 80 then 128
+B1 decode warmup: 0.54 s
+B1 step class 2-2 rows, lane cap 8: 20.73 ms
+B1 step class 3-3 rows, lane cap 8: 23.17 ms
+B1 step class 4-8 rows, lane cap 8: 27.12 ms
+B1 step class 9-9 rows, lane cap 16: 32.16 ms
+B1 step class 10-16 rows, lane cap 16: 34.32 ms
+B2 decode pipelines prepared, no warmup step: 0.02 s
+B3 decode pipelines prepared, no warmup step: 0.03 s
+B4 decode pipelines prepared, no warmup step: 0.03 s
+start: 171 pipelines after 2.69 s of warmups
+device Apple M2 Max, 2048 prompt tokens, 96 cycles per width, fp32 state
+== prefill 2048 rows: 1389.23 ms fused ==
+B1 decode cycle output digest f81ed86d23df4e1c
+B1 decode cycle answer cycle: lane 0, cycle 1, rows 8, tokens 2
+B1 decode cycle answer cycle: lane 0, cycle 2, rows 8, tokens 4
+B1 decode cycle step: 8 rows at lane cap 8 (expected 8.000, cost 37.00 ms), verified 8, retained 2, wall 38.80 ms, gpu 27.60 ms, k 4.8232, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 3.819, cost 37.97 ms), verified 8, retained 4, wall 35.86 ms, gpu 35.96 ms, k 5.2898, floor 0.0000
+B1 decode cycle step: 6 rows at lane cap 8 (expected 3.678, cost 35.71 ms), verified 6, retained 3, wall 27.11 ms, gpu 27.18 ms, k 4.9514, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 3.031, cost 35.11 ms), verified 8, retained 1, wall 27.39 ms, gpu 27.45 ms, k 3.8808, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.796, cost 33.52 ms), verified 8, retained 1, wall 28.79 ms, gpu 28.84 ms, k 3.1063, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.413, cost 32.70 ms), verified 8, retained 2, wall 27.63 ms, gpu 27.70 ms, k 2.7098, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 3.171, cost 31.95 ms), verified 8, retained 2, wall 27.80 ms, gpu 27.89 ms, k 2.3425, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.949, cost 31.41 ms), verified 8, retained 2, wall 27.21 ms, gpu 27.31 ms, k 2.0790, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 3.337, cost 30.92 ms), verified 8, retained 2, wall 27.06 ms, gpu 27.12 ms, k 1.8400, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.864, cost 30.51 ms), verified 8, retained 3, wall 28.28 ms, gpu 28.33 ms, k 1.6403, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.585, cost 30.30 ms), verified 8, retained 2, wall 28.09 ms, gpu 28.16 ms, k 1.5348, floor 0.0000
+B1 decode cycle step: 5 rows at lane cap 8 (expected 3.622, cost 27.73 ms), verified 5, retained 2, wall 24.95 ms, gpu 25.00 ms, k 1.4387, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.349, cost 29.87 ms), verified 8, retained 1, wall 26.23 ms, gpu 26.29 ms, k 1.3258, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.764, cost 29.58 ms), verified 8, retained 1, wall 26.56 ms, gpu 26.60 ms, k 1.1867, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 2.563, cost 28.57 ms), verified 7, retained 1, wall 26.06 ms, gpu 26.12 ms, k 1.0783, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.637, cost 29.19 ms), verified 8, retained 2, wall 26.67 ms, gpu 26.73 ms, k 0.9937, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.490, cost 29.02 ms), verified 8, retained 4, wall 28.07 ms, gpu 28.24 ms, k 0.9150, floor 0.0000
+B1 decode cycle step: 5 rows at lane cap 8 (expected 3.179, cost 26.60 ms), verified 5, retained 1, wall 26.54 ms, gpu 26.60 ms, k 0.8876, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.407, cost 28.97 ms), verified 8, retained 2, wall 28.22 ms, gpu 28.28 ms, k 0.8873, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.636, cost 28.93 ms), verified 8, retained 2, wall 27.85 ms, gpu 27.92 ms, k 0.8674, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.595, cost 28.87 ms), verified 8, retained 1, wall 26.38 ms, gpu 26.44 ms, k 0.8393, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.592, cost 28.74 ms), verified 8, retained 2, wall 27.36 ms, gpu 27.42 ms, k 0.7754, floor 0.0000
+B1 decode cycle step: 6 rows at lane cap 8 (expected 3.034, cost 27.09 ms), verified 6, retained 6, wall 26.13 ms, gpu 26.19 ms, k 0.7417, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 3.364, cost 28.63 ms), verified 8, retained 4, wall 27.35 ms, gpu 27.40 ms, k 0.7193, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 3.480, cost 28.57 ms), verified 8, retained 2, wall 27.25 ms, gpu 27.29 ms, k 0.6902, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 3.451, cost 28.51 ms), verified 8, retained 2, wall 26.67 ms, gpu 26.72 ms, k 0.6609, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.757, cost 28.43 ms), verified 8, retained 1, wall 27.23 ms, gpu 27.28 ms, k 0.6209, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 3.059, cost 27.59 ms), verified 7, retained 3, wall 27.82 ms, gpu 27.87 ms, k 0.5959, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 3.477, cost 27.60 ms), verified 7, retained 2, wall 27.19 ms, gpu 27.26 ms, k 0.6016, floor 0.0000
+B1 decode cycle step: 5 rows at lane cap 8 (expected 3.365, cost 26.00 ms), verified 5, retained 2, wall 27.22 ms, gpu 27.25 ms, k 0.5941, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.618, cost 28.43 ms), verified 8, retained 3, wall 28.31 ms, gpu 28.40 ms, k 0.6190, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.828, cost 28.43 ms), verified 8, retained 1, wall 28.82 ms, gpu 28.89 ms, k 0.6176, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.523, cost 28.45 ms), verified 8, retained 1, wall 29.94 ms, gpu 29.99 ms, k 0.6260, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 3.260, cost 28.51 ms), verified 8, retained 3, wall 29.48 ms, gpu 29.58 ms, k 0.6544, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 3.490, cost 27.76 ms), verified 7, retained 3, wall 27.36 ms, gpu 27.44 ms, k 0.6727, floor 0.0000
+B1 decode cycle step: 5 rows at lane cap 8 (expected 2.889, cost 26.17 ms), verified 5, retained 2, wall 27.11 ms, gpu 27.21 ms, k 0.6666, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.805, cost 28.58 ms), verified 8, retained 1, wall 28.48 ms, gpu 28.55 ms, k 0.6838, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.437, cost 28.58 ms), verified 8, retained 1, wall 28.71 ms, gpu 28.77 ms, k 0.6832, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.489, cost 28.58 ms), verified 8, retained 1, wall 28.42 ms, gpu 28.48 ms, k 0.6862, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.643, cost 28.58 ms), verified 8, retained 3, wall 29.89 ms, gpu 29.95 ms, k 0.6843, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 3.078, cost 27.84 ms), verified 7, retained 2, wall 29.02 ms, gpu 29.10 ms, k 0.7059, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 3.212, cost 28.67 ms), verified 8, retained 1, wall 30.56 ms, gpu 30.61 ms, k 0.7253, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 3.249, cost 27.94 ms), verified 7, retained 3, wall 29.10 ms, gpu 29.19 ms, k 0.7555, floor 0.0000
+B1 decode cycle step: 5 rows at lane cap 8 (expected 2.771, cost 26.40 ms), verified 5, retained 2, wall 26.05 ms, gpu 26.14 ms, k 0.7739, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.327, cost 28.77 ms), verified 8, retained 2, wall 27.98 ms, gpu 28.01 ms, k 0.7693, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.727, cost 28.75 ms), verified 8, retained 2, wall 27.92 ms, gpu 28.00 ms, k 0.7582, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.621, cost 28.72 ms), verified 8, retained 2, wall 26.97 ms, gpu 26.93 ms, k 0.7467, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 2.415, cost 27.88 ms), verified 7, retained 2, wall 28.04 ms, gpu 28.17 ms, k 0.7221, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 3.221, cost 27.89 ms), verified 7, retained 3, wall 26.98 ms, gpu 27.04 ms, k 0.7249, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.760, cost 28.66 ms), verified 8, retained 2, wall 29.03 ms, gpu 29.06 ms, k 0.7128, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.909, cost 28.67 ms), verified 8, retained 2, wall 28.23 ms, gpu 28.29 ms, k 0.7183, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 3.073, cost 27.87 ms), verified 7, retained 2, wall 27.53 ms, gpu 27.59 ms, k 0.7129, floor 0.0000
+B1 decode cycle step: 5 rows at lane cap 8 (expected 2.710, cost 26.28 ms), verified 5, retained 2, wall 25.44 ms, gpu 25.48 ms, k 0.7088, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.559, cost 28.63 ms), verified 8, retained 4, wall 26.21 ms, gpu 26.22 ms, k 0.6981, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.666, cost 28.57 ms), verified 8, retained 1, wall 29.46 ms, gpu 29.62 ms, k 0.6672, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.010, cost 28.59 ms), verified 8, retained 2, wall 27.41 ms, gpu 27.49 ms, k 0.6795, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.548, cost 28.56 ms), verified 8, retained 1, wall 27.87 ms, gpu 27.91 ms, k 0.6651, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.723, cost 28.55 ms), verified 8, retained 2, wall 27.52 ms, gpu 27.59 ms, k 0.6568, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.471, cost 28.52 ms), verified 8, retained 2, wall 27.58 ms, gpu 27.63 ms, k 0.6444, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.418, cost 28.50 ms), verified 8, retained 3, wall 26.25 ms, gpu 26.30 ms, k 0.6333, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 2.864, cost 27.65 ms), verified 7, retained 3, wall 27.20 ms, gpu 27.26 ms, k 0.6064, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 3.089, cost 28.43 ms), verified 8, retained 2, wall 27.93 ms, gpu 28.01 ms, k 0.6015, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.381, cost 28.42 ms), verified 8, retained 2, wall 28.58 ms, gpu 28.64 ms, k 0.5960, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.737, cost 28.43 ms), verified 8, retained 1, wall 27.53 ms, gpu 27.71 ms, k 0.5986, floor 0.0000
+B1 decode cycle step: 4 rows at lane cap 8 (expected 2.511, cost 25.24 ms), verified 4, retained 2, wall 25.86 ms, gpu 25.93 ms, k 0.5887, floor 0.0000
+B1 decode cycle step: 5 rows at lane cap 8 (expected 2.839, cost 26.05 ms), verified 5, retained 3, wall 25.67 ms, gpu 25.73 ms, k 0.5965, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.020, cost 28.42 ms), verified 8, retained 4, wall 28.20 ms, gpu 28.05 ms, k 0.5928, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 2.286, cost 27.63 ms), verified 7, retained 2, wall 27.31 ms, gpu 27.60 ms, k 0.5908, floor 0.0000
+B1 decode cycle step: 4 rows at lane cap 8 (expected 2.217, cost 25.25 ms), verified 4, retained 1, wall 24.43 ms, gpu 24.48 ms, k 0.5878, floor 0.0000
+B1 decode cycle step: 6 rows at lane cap 8 (expected 1.748, cost 26.81 ms), verified 6, retained 1, wall 25.92 ms, gpu 25.98 ms, k 0.5790, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.176, cost 28.37 ms), verified 8, retained 3, wall 26.59 ms, gpu 26.66 ms, k 0.5694, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.197, cost 28.33 ms), verified 8, retained 4, wall 26.47 ms, gpu 26.49 ms, k 0.5501, floor 0.0000
+B1 decode cycle step: 5 rows at lane cap 8 (expected 2.214, cost 25.92 ms), verified 5, retained 2, wall 25.46 ms, gpu 25.54 ms, k 0.5299, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 1.962, cost 28.28 ms), verified 8, retained 2, wall 26.25 ms, gpu 26.30 ms, k 0.5253, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 2.447, cost 27.44 ms), verified 7, retained 2, wall 25.49 ms, gpu 25.47 ms, k 0.5037, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.019, cost 28.19 ms), verified 8, retained 1, wall 27.82 ms, gpu 27.96 ms, k 0.4830, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.181, cost 28.18 ms), verified 8, retained 1, wall 27.73 ms, gpu 27.78 ms, k 0.4795, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.075, cost 28.17 ms), verified 8, retained 1, wall 27.61 ms, gpu 27.63 ms, k 0.4751, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.556, cost 28.16 ms), verified 8, retained 2, wall 26.45 ms, gpu 26.57 ms, k 0.4697, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.854, cost 28.12 ms), verified 8, retained 2, wall 27.47 ms, gpu 27.54 ms, k 0.4523, floor 0.0000
+B1 decode cycle step: 6 rows at lane cap 8 (expected 3.519, cost 26.53 ms), verified 6, retained 4, wall 26.84 ms, gpu 26.93 ms, k 0.4461, floor 0.0000
+B1 decode cycle step: 6 rows at lane cap 8 (expected 4.496, cost 26.54 ms), verified 6, retained 1, wall 28.36 ms, gpu 28.42 ms, k 0.4499, floor 0.0000
+B1 decode cycle step: 6 rows at lane cap 8 (expected 2.616, cost 26.58 ms), verified 6, retained 3, wall 27.74 ms, gpu 27.83 ms, k 0.4692, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 2.339, cost 27.40 ms), verified 7, retained 4, wall 28.60 ms, gpu 28.67 ms, k 0.4815, floor 0.0000
+B1 decode cycle step: 5 rows at lane cap 8 (expected 3.319, cost 25.85 ms), verified 5, retained 1, wall 26.97 ms, gpu 27.03 ms, k 0.4942, floor 0.0000
+B1 decode cycle step: 6 rows at lane cap 8 (expected 1.791, cost 26.67 ms), verified 6, retained 1, wall 28.47 ms, gpu 28.55 ms, k 0.5061, floor 0.0000
+B1 decode cycle step: 5 rows at lane cap 8 (expected 1.706, cost 25.92 ms), verified 5, retained 2, wall 26.31 ms, gpu 26.40 ms, k 0.5247, floor 0.0000
+B1 decode cycle step: 7 rows at lane cap 8 (expected 1.970, cost 27.51 ms), verified 7, retained 2, wall 27.23 ms, gpu 27.18 ms, k 0.5292, floor 0.0000
+B1 decode cycle step: 6 rows at lane cap 8 (expected 2.078, cost 26.72 ms), verified 6, retained 2, wall 26.38 ms, gpu 26.57 ms, k 0.5268, floor 0.0000
+B1 decode cycle step: 8 rows at lane cap 8 (expected 2.379, cost 28.29 ms), verified 8, retained 3, wall 28.04 ms, gpu 28.09 ms, k 0.5240, floor 0.0000
+B1 decode cycle step: 6 rows at lane cap 8 (expected 2.467, cost 26.71 ms), verified 6, retained 5, wall 27.07 ms, gpu 27.15 ms, k 0.5219, floor 0.0000
+B1 decode cycle step: 6 rows at lane cap 8 (expected 4.201, cost 26.72 ms), verified 6, retained 4, wall 26.66 ms, gpu 26.72 ms, k 0.5259, floor 0.0000
+B1 decode cycle step: 5 rows at lane cap 8 (expected 2.843, cost 25.93 ms), verified 5, retained 3, wall 27.59 ms, gpu 27.67 ms, k 0.5258, floor 0.0000
+B1 decode cycle step: 6 rows at lane cap 8 (expected 3.350, cost 26.76 ms), verified 6, retained 2, wall 28.58 ms, gpu 28.65 ms, k 0.5424, floor 0.0000
+B1 decode cycle step: 5 rows at lane cap 8 (expected 3.207, cost 26.01 ms), verified 5, retained 4, wall 26.41 ms, gpu 26.33 ms, k 0.5604, floor 0.0000
+B1 decode cycle step: 5 rows at lane cap 8 (expected 3.029, cost 26.02 ms), verified 5, retained 4, wall 27.48 ms, gpu 27.71 ms, k 0.5647, floor 0.0000
+
+B1 decode cycle: fused gpu ms in order: 27.60 35.96 27.18 27.45 28.84 27.70 27.89 27.31 27.12 28.33 28.16 25.00 26.29 26.60 26.12 26.73 28.24 26.60 28.28 27.92 26.44 27.42 26.19 27.40 27.29 26.72 27.28 27.87 27.26 27.25 28.40 28.89 29.99 29.58 27.44 27.21 28.55 28.77 28.48 29.95 29.10 30.61 29.19 26.14 28.01 28.00 26.93 28.17 27.04 29.06 28.29 27.59 25.48 26.22 29.62 27.49 27.91 27.59 27.63 26.30 27.26 28.01 28.64 27.71 25.93 25.73 28.05 27.60 24.48 25.98 26.66 26.49 25.54 26.30 25.47 27.96 27.78 27.63 26.57 27.54 26.93 28.42 27.83 28.67 27.03 28.55 26.40 27.18 26.57 28.09 27.15 26.72 27.67 28.65 26.33 27.71
+B1 decode cycle: mean fused gpu 27.576 ms
+
+B1 decode cycle: median fused gpu 27.59 ms, wall 27.57 ms, 1 command(s) per cycle, 2.21 tokens per cycle, 12.54 wall ms per token
+
+== B1 decode cycle fused census: 8 cycles of 1144 dispatches; the cycle 27.59 ms fused, 27.81 ms as a captured cycle (22.71-29.20), 25.88 ms as each pipeline alone ==
+routed experts a visit, cycle by cycle, distinct and by their routes 1/2-4/5-8/9-16/17+:
+  40 visits of 6 rows, 8 a row: 22.77 (11.93/8.50/2.35/0.00/0.00)
+  40 visits of 6 rows, 8 a row: 18.55 (6.92/8.35/3.27/0.00/0.00)
+  40 visits of 7 rows, 8 a row: 20.80 (9.03/7.55/4.22/0.00/0.00)
+  40 visits of 6 rows, 8 a row: 20.98 (10.30/7.75/2.92/0.00/0.00)
+  40 visits of 7 rows, 8 a row: 25.18 (11.88/10.78/2.52/0.00/0.00)
+  40 visits of 2 rows, 8 a row: 11.78 (7.55/4.22/0.00/0.00/0.00)
+  40 visits of 4 rows, 8 a row: 15.70 (7.70/8.00/0.00/0.00/0.00)
+  40 visits of 8 rows, 8 a row: 21.32 (7.95/8.30/5.08/0.00/0.00)
+pipeline                                      count   fused_us  fused_ms  least_ms   most_ms replayed_us   ratio
+moe_expert_gguf_mma_m8_gate_up ~                 40     155.03     6.201     2.962     6.756
+moe_expert_gguf_mma_m8_down ~                    40      81.29     3.252     1.450     3.529
+gguf_decode_sgf_q6k_l1_a_f32                      5     553.87     2.769     1.436     2.830
+gguf_decode_sgf_af4g64_l1_a                      32      26.25     0.840     0.623     0.857
+attention_q8_sparse_sgf_kv2_g8_vt                10      59.83     0.598     0.052     0.711
+gguf_float_bf16_f32                              50      11.25     0.563     0.480     0.573
+hyper_connection_combine_norm_streams1_2048      79       6.39     0.505     0.489     0.511
+moe_route_select_f32                             40       8.30     0.332     0.327     0.335
+gguf_decode_sgf_af4g64_l1_gu                      5      64.47     0.322     0.316     0.327
+decode_linear_gguf_prepare_f                    104       3.02     0.314     0.055     0.320
+gguf_float_bf16_bf16                             30       8.55     0.256     0.221     0.262
+draft_attention_bf16_split_q16kv2_causal_k64      5      44.22     0.221     0.215     0.226
+moe_combine                                      40       5.08     0.203     0.162     0.213
+moe_group_routes_verified                        40       4.72     0.189     0.170     0.194
+moe_gather_rows                                  40       3.37     0.135     0.112     0.136
+draft_select_top16_sharded                        1     117.83     0.118     0.116     0.125
+block_indexer_select_tree                        10       9.89     0.099     0.090     0.107
+block_indexer_score_tree_sgf                     10       9.54     0.095     0.086     0.097
+draft_select_tree                                 1      92.92     0.093     0.092     0.094
+norm_rms_table16f_decode                         12       7.27     0.087     0.077     0.088
+attention_block_lists                            10       7.95     0.080     0.025     0.087
+draft_conv                                       20       3.41     0.068     0.059     0.069
+attention_q8_qkv_kv2_g8_vt_f32                   10       5.83     0.058     0.034     0.061
+block_indexer_project_pool_tree_precise          10       5.65     0.057     0.025     0.072
+ngram_embedding_hash                              1      52.79     0.053     0.045     0.054
+draft_select_edges                                1      48.63     0.049     0.044     0.049
+ngram_embedding_gate                              1      46.63     0.047     0.046     0.052
+draft_attention_bf16_reduce_q16kv2                5       9.06     0.045     0.038     0.046
+decode_sample_argmax_sharded                      1      23.12     0.023     0.019     0.025
+draft_context_kv_commit_kv2                       5       4.53     0.023     0.017     0.023
+draft_attention_qkv_q16kv2                        5       4.11     0.021     0.019     0.021
+copy_rows_bf16                                    6       3.06     0.018     0.014     0.019
+hyper_connection_norm_streams1_2048               2       7.60     0.015     0.013     0.018
+draft_verify_rows                                 1      11.04     0.011     0.010     0.012
+ngram_embedding_conv                              1       8.63     0.009     0.007     0.009
+gguf_embed_q4k                                    2       3.79     0.008     0.007     0.008
+decode_accept_tree                                1       7.42     0.007     0.007     0.009
+block_indexer_commit                              1       6.71     0.007     0.007     0.007
+rope_build_tree_tables_precise                    1       5.92     0.006     0.006     0.006
+draft_context_window_commit                       1       5.71     0.006     0.006     0.006
+ngram_embedding_commit                            1       5.63     0.006     0.005     0.006
+rope_build_tables_precise                         1       5.29     0.005     0.005     0.005
+hyper_connection_combine                          1       5.25     0.005     0.005     0.006
+attention_q8_commit_kv2_vt                        1       5.00     0.005     0.005     0.007
+decode_sample_argmax_reduce                       1       4.83     0.005     0.005     0.005
+hyper_connection_init                             1       4.63     0.005     0.004     0.005
+gguf_embed_q50                                    1       4.50     0.005     0.004     0.005
+table per_layer_token_embd.weight prefill: 21 stages, 103840 ids, 1544 distinct, 1016 hit, 528 read; stage mean 0.298 p50 0.016 p95 1.024 p99 1.024 max 5.279 ms; 0 of 2 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight decode: 121 stages, 13776 ids, 13384 distinct, 4224 hit, 9160 read; stage mean 0.628 p50 1.024 p95 1.024 p99 2.048 max 2.075 ms; 0 of 114 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight reads: 996864 bytes, 1640 prefetched rows; a row's read p50 0.256 p95 0.512 p99 1.024 ms

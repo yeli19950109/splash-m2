@@ -1,0 +1,16 @@
+base-1 Mon Dec 14 10:27:37 CST 2026
+B1 decode cycle output digest 757939e8e98e3185
+B1 decode cycle: median fused gpu 18.81 ms, wall 21.46 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 24.79 wall ms per token
+gguf_column_l                                    81      35.39     2.866     2.838     2.950
+fixed-1 Mon Dec 14 10:27:50 CST 2026
+B1 decode cycle output digest 757939e8e98e3185
+B1 decode cycle: median fused gpu 17.80 ms, wall 18.93 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 22.54 wall ms per token
+gguf_column_l_ordered                            81      16.35     1.324     1.287     1.334
+fixed-2 Mon Dec 14 10:28:02 CST 2026
+B1 decode cycle output digest 757939e8e98e3185
+B1 decode cycle: median fused gpu 17.47 ms, wall 19.02 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 21.98 wall ms per token
+gguf_column_l_ordered                            81      15.91     1.289     1.259     1.324
+base-2 Mon Dec 14 10:28:13 CST 2026
+B1 decode cycle output digest 757939e8e98e3185
+B1 decode cycle: median fused gpu 19.05 ms, wall 20.75 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 24.21 wall ms per token
+gguf_column_l                                    81      35.16     2.848     2.813     2.864

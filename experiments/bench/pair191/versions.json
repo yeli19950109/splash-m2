@@ -1,0 +1,33 @@
+{
+  "base": {
+    "build/engine-tests/decode-profile": "f7933a90f51d53bad11364bba2f232f068e46c60a88bd6211789ae6b25671454",
+    "build/splash.metallib": "5974842e67c544e021d6d875f975c0e640b6c4ad7a1b6741cb1ee2880d444654",
+    "commit": "8f16763dc3132197ef78996775fc096e8059a009"
+  },
+  "narrow": {
+    "build/engine-tests/decode-profile": "a989a5b0dd877d67518a5f4201e29a8455d2ac5530ae623e47ef0ef703e540b1",
+    "build/splash.metallib": "3dc7f626808aadd5d07e050d245e6d4ee1db69f17dabc2e28f61c4c7cbdb4f5c",
+    "commit": "3ad32a31840fdbd5b43b7bce401e4e740d76691c"
+  },
+  "old": {
+    "build/engine-tests/decode-profile": "af4be10d77bbb0a36ff7d3d83683a8a1a867533bc0844a06017af66616134c8b",
+    "build/splash.metallib": "837ee6de42a30b6058158ef6aedbf14e65868388664e7f08c665f369c4a38b9e",
+    "commit": "2df0440d8f8d1aa9bc827bc28057ea21c436b745"
+  },
+  "trial": {
+    "build/engine-tests/decode-profile": "c09fc65fe03572062bc9a0dc3673866f374fde326fa16ab117d12de460ebf462",
+    "build/splash.metallib": "7cfd9b4997a91d81e1c2246f0c51f3e35b724036f34dc41986908ff555d5ea2f",
+    "build_id": "src-da158753104ba20227a2ff88d8b983778bec667841305dc03c53a51c70f0f7c8",
+    "commit": "3bf845dfc4384383808818f7a82f7bd51d000f98"
+  },
+  "runs-candidate": {
+    "commit": "304374a5ba33157b97fe65a2877bea6407c67e41",
+    "build/engine-tests/decode-profile-prefix": "a457147755ed",
+    "build/splash.metallib-prefix": "a8a388c59622"
+  },
+  "priced-candidate": {
+    "build/engine-tests/decode-profile": "3cfd7640af4e387ba2c263eef5b31fc015a4ed7ac9bf1df4c0d6257a444af876",
+    "build/splash.metallib": "3dc7f626808aadd5d07e050d245e6d4ee1db69f17dabc2e28f61c4c7cbdb4f5c",
+    "commit": "5f62c76da62ad87a21cdbf43745edee228a22fa8"
+  }
+}

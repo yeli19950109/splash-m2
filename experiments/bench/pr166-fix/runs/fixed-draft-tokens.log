@@ -1,0 +1,48 @@
+trace-token 2
+trace-token 561
+begin-trace
+trace-token 2
+trace-token 561
+trace-token 12386
+trace-token 19825
+trace-token 25
+trace-token 357
+trace-token 10776
+trace-token 494
+trace-token 11962
+trace-token 286
+trace-token 44942
+trace-token 310
+trace-token 7711
+trace-token 36636
+trace-token 271
+trace-token 550
+trace-token 67139
+trace-token 321
+trace-token 279
+trace-token 9078
+trace-token 95109
+trace-token 271
+trace-token 49
+trace-token 617
+trace-token 5820
+trace-token 11
+trace-token 3956
+trace-token 310
+trace-token 1141
+trace-token 1765
+trace-token 1379
+trace-token 77313
+trace-token 3255
+trace-token 11
+device Apple M2 Max, 2048 prompt tokens, 16 cycles per width, fp32 state
+== prefill 2048 rows: 1626.33 ms fused ==
+B1 decode cycle output digest dbedd3de6dee3543
+
+B1 decode cycle: fused gpu ms in order: 125.21 32.11 30.67 30.89 33.90 33.77 35.73 32.28 32.88 33.13 33.70 31.77 30.93 31.52 30.87 30.82
+B1 decode cycle: mean fused gpu 38.138 ms
+
+B1 decode cycle: median fused gpu 32.28 ms, wall 31.87 ms, 1 command(s) per cycle, 2.12 tokens per cycle, 18.24 wall ms per token
+table per_layer_token_embd.weight prefill: 2 stages, 65536 ids, 976 distinct, 488 hit, 488 read; stage mean 2.990 p50 0.512 p95 0.512 p99 0.512 max 5.620 ms; 0 of 1 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight decode: 17 stages, 2176 ids, 2160 distinct, 624 hit, 1536 read; stage mean 0.946 p50 1.024 p95 2.048 p99 2.048 max 1.220 ms; 0 of 16 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight reads: 200640 bytes, 256 prefetched rows; a row's read p50 0.256 p95 0.512 p99 2.048 ms

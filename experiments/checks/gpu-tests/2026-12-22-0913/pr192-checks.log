@@ -1,0 +1,39 @@
+2026-12-22 09:21:43 +0800
+fe6e210d01a13aa1b635b8b5ca0711dff0fcc4e3
+python3 dev/tools/build_config.py record --output 'build/engine-tests/kernels/prefill/chunk_attention.air' --config 0965adb2b2418bd9-0116ffc284208a84 -- xcrun -sdk macosx metal -std=metal4.0 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/prefill/chunk_attention.metal -o build/engine-tests/kernels/prefill/chunk_attention.air
+python3 dev/tools/build_config.py record --output 'build/engine-tests/kernels/shared/paged_attention.air' --config 0965adb2b2418bd9-0116ffc284208a84 -- xcrun -sdk macosx metal -std=metal4.0 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/shared/paged_attention.metal -o build/engine-tests/kernels/shared/paged_attention.air
+python3 dev/tools/build_config.py record --output 'build/engine-tests/kernels/shared/attention_splits.air' --config 0965adb2b2418bd9-0116ffc284208a84 -- xcrun -sdk macosx metal -std=metal4.0 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/shared/attention_splits.metal -o build/engine-tests/kernels/shared/attention_splits.air
+python3 dev/tools/build_config.py record --output 'build/engine-tests/kernels/shared/kv_path_commit.air' --config 0965adb2b2418bd9-0116ffc284208a84 -- xcrun -sdk macosx metal -std=metal4.0 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/shared/kv_path_commit.metal -o build/engine-tests/kernels/shared/kv_path_commit.air
+python3 dev/tools/build_config.py record --output 'build/engine-tests/kernels/shared/sparse_attention.air' --config 0965adb2b2418bd9-0116ffc284208a84 -- xcrun -sdk macosx metal -std=metal4.0 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/shared/sparse_attention.metal -o build/engine-tests/kernels/shared/sparse_attention.air
+python3 dev/tools/build_config.py record --output 'build/engine-tests/attention-store-test.air' --config 0965adb2b2418bd9-0116ffc284208a84 -- xcrun -sdk macosx metal -std=metal4.0 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c dev/tests/engine/attention_store_test.metal -o build/engine-tests/attention-store-test.air
+python3 dev/tools/build_config.py record --output 'build/engine-tests/muse-glimmer-image-rows' --config 0965adb2b2418bd9 -- xcrun -sdk macosx clang++ -std=c++20 -O2 -Wall -Wextra -Werror -Iruntime -Idev -mmacosx-version-min=26.4 -fobjc-arc dev/tests/engine/muse_glimmer_image_rows_test.mm build/engine/model/RuntimeInstrumented.o build/engine/libsplash.a \
+		-framework Foundation -framework Metal -framework IOKit -framework IOSurface -framework AVFoundation -framework CoreMedia -framework CoreVideo -o build/engine-tests/muse-glimmer-image-rows
+python3 dev/tools/build_identity.py check --root . \
+		--header build/engine/BuildIdentity.hpp --stamp build/engine/build-identity.json \
+		--constant 'runtime=qwen-hybrid-dflash8' --constant 'engine_cxxflags=-std=c++20 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4' --constant 'engine_objcxxflags=-std=c++20 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -fobjc-arc' --constant 'engine_linkflags=-framework Foundation -framework Metal -framework IOKit -framework IOSurface -framework AVFoundation -framework CoreMedia -framework CoreVideo' --constant 'production_metalflags=-std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4' --binary build/splash
+.venv/bin/python dev/tools/check_architecture.py
+{"build_id": "src-4491fe326e39b1c7dd2fadfeca7888d16203b8a850b1c21969bab512821feed9", "verified": true}
+python3 dev/tools/build_config.py record --output 'build/engine-tests/q8-attention-pr192.metallib' --config 0965adb2b2418bd9-0116ffc284208a84 -- xcrun -sdk macosx metallib build/engine-tests/kernels/shared/paged_attention.air build/engine-tests/kernels/prefill/chunk_attention.air build/engine-tests/kernels/shared/attention_splits.air build/engine-tests/kernels/shared/kv_path_commit.air build/engine-tests/kernels/shared/sparse_attention.air build/engine-tests/attention-store-test.air -o build/engine-tests/q8-attention-pr192.metallib
+python3 dev/tools/build_config.py record --output 'build/engine-tests/q8-chunked-prefill' --config 0965adb2b2418bd9 -- xcrun -sdk macosx clang++ -std=c++20 -O2 -Wall -Wextra -Werror -Iruntime -Idev -mmacosx-version-min=26.4 -fobjc-arc dev/tests/engine/q8_chunked_prefill_metal_test.mm build/engine/libsplash.a \
+		-framework Foundation -framework Metal -framework IOKit -framework IOSurface -framework AVFoundation -framework CoreMedia -framework CoreVideo -o build/engine-tests/q8-chunked-prefill
+runtime/engine: 37669 production lines, budget 37674
+backend architecture: PASS
++zsh:12> MTL_SHADER_VALIDATION=1 build/engine-tests/q8-chunked-prefill build/engine-tests/q8-attention-pr192.metallib
+2026-12-22 09:21:48.474 q8-chunked-prefill[6750:59610] Metal GPU Validation Enabled
+q8_chunked_prefill_metal_test: ok
++zsh:13> MTL_SHADER_VALIDATION=0 build/engine-tests/q8-chunked-prefill build/engine-tests/q8-attention-pr192.metallib
+q8_chunked_prefill_metal_test: ok
++zsh:14> MTL_SHADER_VALIDATION=1 build/engine-tests/muse-glimmer-image-rows build/splash.metallib
+2026-12-22 09:21:48.859 muse-glimmer-image-rows[6754:59635] Metal GPU Validation Enabled
+SKIP muse-glimmer-image-rows: shader validation cannot compile gguf_prefill_q41_dense here; its cases are skipped
+shader validation could not compile 1 pipeline(s); cases skipped: gguf_prefill_q41_dense x1
++zsh:15> MTL_SHADER_VALIDATION=0 build/engine-tests/muse-glimmer-image-rows build/splash.metallib
+1 command(s): worst row error against the normed rows 0.00207, the nearest image row to the tower's own row 0.994, positions not their row's index 0: passed
+2 command(s): worst row error against the normed rows 0.00207, the nearest image row to the tower's own row 0.994, positions not their row's index 0: passed
+muse-glimmer-image-rows: passed
++zsh:16> .venv/bin/python -m unittest dev.tests.tools.test_build_identity dev.tests.tools.test_makefile
+....................
+----------------------------------------------------------------------
+Ran 20 tests in 70.581s
+
+OK

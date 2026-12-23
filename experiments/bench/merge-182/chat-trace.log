@@ -1,0 +1,61 @@
+trace-token 2
+begin-trace
+trace-token 2
+trace-token 561
+trace-token 12386
+trace-token 19825
+trace-token 25
+trace-token 357
+trace-token 10776
+trace-token 494
+trace-token 11962
+trace-token 286
+trace-token 44942
+trace-token 310
+trace-token 7711
+trace-token 36636
+trace-token 271
+trace-token 550
+trace-token 67139
+trace-token 321
+trace-token 279
+trace-token 9078
+trace-token 95109
+trace-token 271
+trace-token 49
+trace-token 617
+trace-token 5820
+trace-token 11
+trace-token 3956
+trace-token 310
+trace-token 1141
+trace-token 1765
+trace-token 1379
+trace-token 77313
+trace-token 3255
+trace-token 11
+trace-token 430
+trace-token 264
+trace-token 19850
+trace-token 3438
+trace-token 16576
+trace-token 314
+trace-token 21057
+trace-token 321
+trace-token 1542
+trace-token 38278
+trace-token 383
+trace-token 279
+trace-token 30942
+trace-token 88
+device Apple M2 Max, 2048 prompt tokens, 48 cycles per width, fp32 state
+== prefill 2048 rows: 1615.64 ms fused ==
+B1 decode cycle output digest 757939e8e98e3185
+
+B1 decode cycle: fused gpu ms in order: 141.94 16.00 16.39 18.82 20.25 16.76 18.05 17.21 17.67 17.46 17.12 16.74 17.50 16.43 17.68 17.24 17.90 17.29 17.59 17.25 17.32 17.13 17.29 16.97 17.19 17.78 17.30 17.93 17.66 18.76 18.57 17.47 16.69 16.68 92.33 16.85 17.53 17.58 17.95 17.94 18.07 18.20 18.37 17.18 17.57 18.22 17.65 18.54
+B1 decode cycle: mean fused gpu 21.709 ms
+
+B1 decode cycle: median fused gpu 17.57 ms, wall 18.74 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 24.70 wall ms per token
+table per_layer_token_embd.weight prefill: 2 stages, 65536 ids, 976 distinct, 488 hit, 488 read; stage mean 3.441 p50 0.256 p95 0.256 p99 0.256 max 6.712 ms; 0 of 1 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight decode: 49 stages, 784 ids, 784 distinct, 736 hit, 48 read; stage mean 0.067 p50 0.008 p95 0.064 p99 1.024 max 1.602 ms; 0 of 3 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight reads: 114048 bytes, 760 prefetched rows; a row's read p50 0.256 p95 1.024 p99 4.096 ms

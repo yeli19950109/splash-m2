@@ -1,0 +1,27 @@
+# Splash M2 Max 实验归档
+
+2026-12-23 整理。此分支的源码来自 Splash 1.8.2-m1 的 `9fbac1ee`。第一个归档提交 `eb321d55` 原样保存了 splash-182-columns 工作树的四个暂存文件。后续提交只存放实验资料。日常开发和发布请使用 m2max。
+
+## 查找记录
+
+| 实验 | 报告和原始材料 |
+|---|---|
+| 1.8.2 有序列投影 | [原始补丁](patches/ordered-182.patch) · [复测](bench/pr166-182/report.md) · [对照](bench/ordered/README.md) |
+| 1.8.1 MoE 原地读取 | [16 行复测](worktrees/splash-181-moe16/retest/report.md) · [脚本与原始结果](worktrees/splash-181-moe16/retest/) · [空闲复测](bench/moe16-idle/report.md) |
+| Shadow 查找 | [上游工作树的测试日志](worktrees/splash-upstream-shadow/) · [m2max 结果](bench/shadow-m2max/) |
+| 早期解码与投影 | [PR 149](bench/pr149/report.md) · [PR 166](bench/m2max-166/report.md) · [PR 166 修复](bench/pr166-fix/) |
+| SC117 内核测量 | [报告](bench/census-sc117-20261217/report.html) · [计时数据](bench/census-sc117-20261217/runs.csv) |
+| 1.9.1 合并验证 | [GPU 测试](checks/gpu-tests/2026-12-22-m1-port191/SUMMARY.md) · [PR 192 补丁](checks/pr192/2026-12-22/README.md) · [上游合并日志](bench/merge-8f16763d-logs/) |
+| SC117 服务对照 | [交互报告](reports/sc117-2df0440d/index.html) · [样本](reports/sc117-2df0440d/samples.csv) · [运行记录](bench/sc117-abba-2df0440d/) |
+| 1.9.1 解码拆分 | [报告](reports/sc117-decode-8f16763d/README.md) · [六份独立补丁](bench/picks-191/patches/) |
+| SC117 与 OpenUncensored 的单行配对 | [最终报告](reports/moe-q4k-191/README.md) · [104 次测量](reports/moe-q4k-191/samples.csv) · [日志与脚本](bench/pair191/) |
+
+## 恢复补丁
+
+在 `9fbac1ee` 的干净工作树中执行 `git cherry-pick eb321d55` 即可还原原暂存区的改动。也可以对上表中的原始补丁执行 `git apply --check` 和 `git apply`。两种方法选一种。其他实验的补丁基线见对应报告。
+
+## 资料范围
+
+- bench 保存已完成的项目实验。worktrees 保存移除旧工作树前提取的实验文件。checks 保存合并验证，reports 保存汇总。文件摘要见 [SHA256SUMS](SHA256SUMS)。
+- 脚本记录当时的运行方式，部分依赖原目录结构、本地模型、特定提交和 Python 环境。个人主目录和临时路径已替换，历史补丁中的作者邮箱做了脱敏。原始 ordered-182.patch 保持不变。
+- 未收录模型、密钥、虚拟环境、外部语料、安装包或编译缓存。独立运行中的 open-auto-check 未纳入本次快照。

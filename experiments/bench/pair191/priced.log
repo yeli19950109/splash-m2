@@ -1,0 +1,32 @@
+10:53:54 start SC117-plain-01-base
+10:54:05 SC117-plain-01-base 02f22d2d7b9faaab 17.075 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:54:05 start SC117-plain-02-candidate
+10:54:17 SC117-plain-02-candidate 02f22d2d7b9faaab 16.585 1.0 nominal nominal ['moe_expert_gguf_mma_m8_paired_gate_up', 'moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:54:17 start SC117-plain-03-candidate
+10:54:28 SC117-plain-03-candidate 02f22d2d7b9faaab 16.52 1.0 nominal nominal ['moe_expert_gguf_mma_m8_paired_gate_up', 'moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:54:28 start SC117-plain-04-base
+10:54:39 SC117-plain-04-base 02f22d2d7b9faaab 17.02 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:54:39 start Open-plain-01-base
+10:54:51 Open-plain-01-base 6fba4acfc468b9c5 16.095 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:54:51 start Open-plain-02-candidate
+10:55:02 Open-plain-02-candidate 6fba4acfc468b9c5 15.805 1.0 nominal nominal ['moe_expert_gguf_mma_m8_paired_gate_up']
+10:55:02 start Open-plain-03-candidate
+10:55:13 Open-plain-03-candidate 6fba4acfc468b9c5 15.4 1.0 nominal nominal ['moe_expert_gguf_mma_m8_paired_gate_up']
+10:55:13 start Open-plain-04-base
+10:55:24 Open-plain-04-base 6fba4acfc468b9c5 16.075 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:55:24 start Open-auto-01-base
+10:55:40 Open-auto-01-base ef9ba1c9a4d7397b 27.74 2.71 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:55:40 start Open-auto-02-candidate
+10:55:55 Open-auto-02-candidate d7eeabc158ac96b6 27.4 2.7 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:55:55 start Open-auto-03-candidate
+10:56:11 Open-auto-03-candidate 48eef2dfbe91c5b9 27.06 2.39 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:56:11 start Open-auto-04-base
+10:56:27 Open-auto-04-base d7eeabc158ac96b6 27.435 2.7 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:56:27 start SC117-auto-01-base
+10:56:43 SC117-auto-01-base 15c57faa497820c0 27.845 2.61 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:56:43 start SC117-auto-02-candidate
+10:56:59 SC117-auto-02-candidate c328f6e0f487cae6 28.64 2.61 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:56:59 start SC117-auto-03-candidate
+10:57:15 SC117-auto-03-candidate 4f0b656c0b1cb072 28.12 2.56 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:57:15 start SC117-auto-04-base
+10:57:31 SC117-auto-04-base d806485e26b83be7 28.135 2.6 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']

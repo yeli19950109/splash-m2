@@ -1,0 +1,11 @@
+Tue Dec 22 10:36:16 CST 2026
+2026-12-22 10:36:16.324 target-sampling[70245:254441] Metal GPU Validation Enabled
+sampling search top_k 20 temperature 1 top_p 0.95: 2.05413 ms, ordinary 4.66863 ms
+sampling search top_k 20 temperature 0.7 top_p 0.8: 2.05375 ms, ordinary 4.66863 ms
+extreme search top_k 1000 at temperature 1e-6: 5.99813 ms, ordinary 4.66863 ms
+extreme search top_k in a tail saturated by repetition 1e38: 21.3215 ms, ordinary 4.66863 ms
+extreme search top_k in a tail spread by repetition 1e6: 7.4955 ms, ordinary 4.66863 ms
+extreme search top_k in a saturated tail at temperature 1e-5: 21.4488 ms, ordinary 4.66863 ms
+target_sampling_metal_test: PASS
+Tue Dec 22 10:42:36 CST 2026
+exit=0

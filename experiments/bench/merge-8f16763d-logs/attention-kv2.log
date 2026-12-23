@@ -1,0 +1,116 @@
+2026-12-23 09:20:43.631 attention-variants-kv2[13064:80873] Metal GPU Validation Enabled
+variant plans PASS
+RoPE tables of 64 pairs to position 1048575: largest error 8.32001e-08 PASS
+Q4 KV store and rounding edges PASS
+prefill q4_gs32_zpf16 whole history 31 rows 517 and in chunks: 0 table entries of NaNs below the window, largest error 0.42447 of its bound PASS
+prefill q4_gs32_zpf16 whole history 8191 rows 35 and in chunks: 0 table entries of NaNs below the window, largest error 0.0686227 of its bound PASS
+verify q4_gs32_zpf16 whole history 0 31 1000 4097: 0 table entries of NaNs below the windows, largest error 0.543465 of its bound PASS
+tree verify q4_gs32_zpf16 whole history 0 31 1000 2047: largest error 0.543465 of its bound PASS
+ragged tree verify q4_gs32_zpf16 whole history 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0: lanes of 16, 5, 9, 12, 11, 1, 3 and 7 tree rows in turn, packed, largest error 0.681047 of its bound PASS
+gated rows: q4_gs32_zpf16 lanes PASS
+gated rows: q4_gs32_zpf16 of a chunk in 10 splits PASS
+gated rows: q4_gs32_zpf16 of a chunk in 10 splits PASS
+attention prepare: int8 RoPE 64 chunk f32 norms PASS
+attention prepare: bf16 RoPE 64 chunk f32 norms PASS
+attention prepare: int8 RoPE 64 lanes f32 norms PASS
+attention prepare: bf16 RoPE 64 lanes f32 norms PASS
+attention prepare: int8 NoPE chunk f32 norms PASS
+attention prepare: bf16 NoPE chunk f32 norms PASS
+attention prepare: int8 NoPE lanes f32 norms PASS
+attention prepare: bf16 NoPE lanes f32 norms PASS
+output rows: every row and last rows of chunks, and lanes' with Table16 PASS
+prefill int8 window 2047 history 0 rows 2048: 0 table entries of NaNs below the window, largest error 0.937814 of its bound PASS
+prefill int8 window 2047 history 1023 rows 2048: 0 table entries of NaNs below the window, largest error 0.319598 of its bound PASS
+prefill int8 window 2047 history 31 rows 1: 0 table entries of NaNs below the window, largest error 0.440234 of its bound PASS
+prefill int8 window 2047 history 31 rows 8: 0 table entries of NaNs below the window, largest error 0.503228 of its bound PASS
+prefill int8 window 2047 history 31 rows 33: 0 table entries of NaNs below the window, largest error 0.530955 of its bound PASS
+prefill int8 window 2047 history 32 rows 1: 0 table entries of NaNs below the window, largest error 0.439569 of its bound PASS
+prefill int8 window 2047 history 32 rows 8: 0 table entries of NaNs below the window, largest error 0.527782 of its bound PASS
+prefill int8 window 2047 history 32 rows 33: 0 table entries of NaNs below the window, largest error 0.527782 of its bound PASS
+prefill int8 window 2047 history 2046 rows 1: 0 table entries of NaNs below the window, largest error 0.190935 of its bound PASS
+prefill int8 window 2047 history 2046 rows 8: 0 table entries of NaNs below the window, largest error 0.217129 of its bound PASS
+prefill int8 window 2047 history 2046 rows 33: 0 table entries of NaNs below the window, largest error 0.240929 of its bound PASS
+prefill int8 window 2047 history 2047 rows 1: 0 table entries of NaNs below the window, largest error 0.182238 of its bound PASS
+prefill int8 window 2047 history 2047 rows 8: 0 table entries of NaNs below the window, largest error 0.205869 of its bound PASS
+prefill int8 window 2047 history 2047 rows 33: 0 table entries of NaNs below the window, largest error 0.242671 of its bound PASS
+prefill int8 window 2047 history 2048 rows 1: 0 table entries of NaNs below the window, largest error 0.192509 of its bound PASS
+prefill int8 window 2047 history 2048 rows 8: 0 table entries of NaNs below the window, largest error 0.216065 of its bound PASS
+prefill int8 window 2047 history 2048 rows 33: 0 table entries of NaNs below the window, largest error 0.229388 of its bound PASS
+prefill int8 window 2047 history 2079 rows 1: 1 table entries of NaNs below the window, largest error 0.198337 of its bound PASS
+prefill int8 window 2047 history 2079 rows 8: 1 table entries of NaNs below the window, largest error 0.208942 of its bound PASS
+prefill int8 window 2047 history 2079 rows 33: 1 table entries of NaNs below the window, largest error 0.242552 of its bound PASS
+prefill int8 window 2047 history 4130 rows 35 and in chunks: 65 table entries of NaNs below the window, largest error 0.309457 of its bound PASS
+prefill int8 window 2047 history 4103 rows 2048 and in chunks: 64 table entries of NaNs below the window, largest error 0.371795 of its bound PASS
+prefill int8 window 2047 history 2235 rows 1057 and in chunks: 5 table entries of NaNs below the window, largest error 0.452496 of its bound PASS
+prefill int8 window 2047 history 2040 rows 13 and in chunks: 0 table entries of NaNs below the window, largest error 0.231468 of its bound PASS
+prefill int8 whole history 0 rows 300: 0 table entries of NaNs below the window, largest error 0.937814 of its bound PASS
+prefill int8 whole history 300 rows 517 and in chunks: 0 table entries of NaNs below the window, largest error 0.44706 of its bound PASS
+verify int8 window 2047 history 0: 0 table entries of NaNs below the windows, largest error 0.937814 of its bound PASS
+verify int8 window 2047 history 2046 2047: 0 table entries of NaNs below the windows, largest error 0.217129 of its bound PASS
+verify int8 window 2047 history 2048 2079 4093: 64 table entries of NaNs below the windows, largest error 0.235878 of its bound PASS
+verify int8 window 2047 history 0 2040 4097 10000: 312 table entries of NaNs below the windows, largest error 0.937814 of its bound PASS
+verify int8 window 2047 history 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1: 2248 table entries of NaNs below the windows, largest error 0.870613 of its bound PASS
+verify int8 whole history 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300: 0 table entries of NaNs below the windows, largest error 0.937814 of its bound PASS
+tree verify int8 window 2047 history 0 2040 4097 10000: largest error 0.937814 of its bound PASS
+tree verify int8 window 2047 history 2046 2047 2048 2079: largest error 0.278016 of its bound PASS
+tree verify int8 whole history 0 31 1000 2047: largest error 0.937814 of its bound PASS
+ragged tree verify int8 window 2047 history 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2: lanes of 16, 5, 9, 12, 11, 1, 3 and 7 tree rows in turn, packed, largest error 0.952526 of its bound PASS
+ragged tree verify int8 whole history 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0: lanes of 16, 5, 9, 12, 11, 1, 3 and 7 tree rows in turn, packed, largest error 0.927435 of its bound PASS
+prefill with keys at its windows' edges int8 window 2047 history 2100: largest error 0.641517 of its bound PASS
+verify with keys at its windows' edges int8 window 2047 history 2107: largest error 0.632803 of its bound PASS
+split counts: int8 three lanes of 1-85 splits and one lane of 1-128 PASS
+windows within the history: int8 bit for bit the whole history's PASS
+gated rows: int8 lanes PASS
+gated rows: int8 of a chunk in 10 splits PASS
+gated rows: int8 of a chunk in 10 splits PASS
+prefill bf16 window 2047 history 0 rows 2048: 0 table entries of NaNs below the window, largest error 0.577185 of its bound PASS
+prefill bf16 window 2047 history 1023 rows 2048: 0 table entries of NaNs below the window, largest error 0.144983 of its bound PASS
+prefill bf16 window 2047 history 31 rows 1: 0 table entries of NaNs below the window, largest error 0.336869 of its bound PASS
+prefill bf16 window 2047 history 31 rows 8: 0 table entries of NaNs below the window, largest error 0.358544 of its bound PASS
+prefill bf16 window 2047 history 31 rows 33: 0 table entries of NaNs below the window, largest error 0.380772 of its bound PASS
+prefill bf16 window 2047 history 32 rows 1: 0 table entries of NaNs below the window, largest error 0.33178 of its bound PASS
+prefill bf16 window 2047 history 32 rows 8: 0 table entries of NaNs below the window, largest error 0.365312 of its bound PASS
+prefill bf16 window 2047 history 32 rows 33: 0 table entries of NaNs below the window, largest error 0.365312 of its bound PASS
+prefill bf16 window 2047 history 2046 rows 1: 0 table entries of NaNs below the window, largest error 0.0940182 of its bound PASS
+prefill bf16 window 2047 history 2046 rows 8: 0 table entries of NaNs below the window, largest error 0.111758 of its bound PASS
+prefill bf16 window 2047 history 2046 rows 33: 0 table entries of NaNs below the window, largest error 0.137791 of its bound PASS
+prefill bf16 window 2047 history 2047 rows 1: 0 table entries of NaNs below the window, largest error 0.0932742 of its bound PASS
+prefill bf16 window 2047 history 2047 rows 8: 0 table entries of NaNs below the window, largest error 0.110985 of its bound PASS
+prefill bf16 window 2047 history 2047 rows 33: 0 table entries of NaNs below the window, largest error 0.121919 of its bound PASS
+prefill bf16 window 2047 history 2048 rows 1: 0 table entries of NaNs below the window, largest error 0.099584 of its bound PASS
+prefill bf16 window 2047 history 2048 rows 8: 0 table entries of NaNs below the window, largest error 0.119846 of its bound PASS
+prefill bf16 window 2047 history 2048 rows 33: 0 table entries of NaNs below the window, largest error 0.127452 of its bound PASS
+prefill bf16 window 2047 history 2079 rows 1: 1 table entries of NaNs below the window, largest error 0.093942 of its bound PASS
+prefill bf16 window 2047 history 2079 rows 8: 1 table entries of NaNs below the window, largest error 0.111914 of its bound PASS
+prefill bf16 window 2047 history 2079 rows 33: 1 table entries of NaNs below the window, largest error 0.113473 of its bound PASS
+prefill bf16 window 2047 history 4130 rows 35 and in chunks: 65 table entries of NaNs below the window, largest error 0.121086 of its bound PASS
+prefill bf16 window 2047 history 4130 rows 35 and in chunks: 65 table entries of NaNs below the window, largest error 0.121086 of its bound PASS
+prefill bf16 window 2047 history 4130 rows 35 and in chunks: 65 table entries of NaNs below the window, largest error 0.121086 of its bound PASS
+prefill bf16 window 2047 history 4130 rows 35 and in chunks: 65 table entries of NaNs below the window, largest error 0.121086 of its bound PASS
+prefill bf16 window 2047 history 4103 rows 2048 and in chunks: 64 table entries of NaNs below the window, largest error 0.145272 of its bound PASS
+prefill bf16 window 2047 history 2235 rows 1057 and in chunks: 5 table entries of NaNs below the window, largest error 0.136278 of its bound PASS
+prefill bf16 window 2047 history 2040 rows 13 and in chunks: 0 table entries of NaNs below the window, largest error 0.118524 of its bound PASS
+prefill bf16 whole history 0 rows 300: 0 table entries of NaNs below the window, largest error 0.577185 of its bound PASS
+prefill bf16 whole history 300 rows 517 and in chunks: 0 table entries of NaNs below the window, largest error 0.228979 of its bound PASS
+verify bf16 window 2047 history 0: 0 table entries of NaNs below the windows, largest error 0.577185 of its bound PASS
+verify bf16 window 2047 history 2046 2047: 0 table entries of NaNs below the windows, largest error 0.109572 of its bound PASS
+verify bf16 window 2047 history 2048 2079 4093: 64 table entries of NaNs below the windows, largest error 0.120172 of its bound PASS
+verify bf16 window 2047 history 0 2040 4097 10000: 312 table entries of NaNs below the windows, largest error 0.577185 of its bound PASS
+verify bf16 window 2047 history 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1 31 32 4096 7 2055 2047 9000 1: 2248 table entries of NaNs below the windows, largest error 0.649287 of its bound PASS
+verify bf16 whole history 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300 0 31 1000 2047 5 4096 513 300: 0 table entries of NaNs below the windows, largest error 0.69938 of its bound PASS
+tree verify bf16 window 2047 history 0 2040 4097 10000: largest error 0.577185 of its bound PASS
+tree verify bf16 window 2047 history 2046 2047 2048 2079: largest error 0.120262 of its bound PASS
+tree verify bf16 whole history 0 31 1000 2047: largest error 0.577185 of its bound PASS
+ragged tree verify bf16 window 2047 history 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2 4097 2047 7 0 5 4600 9 2: lanes of 16, 5, 9, 12, 11, 1, 3 and 7 tree rows in turn, packed, largest error 0.750049 of its bound PASS
+ragged tree verify bf16 whole history 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0 1000 31 40 2 3 2047 11 0: lanes of 16, 5, 9, 12, 11, 1, 3 and 7 tree rows in turn, packed, largest error 0.741018 of its bound PASS
+prefill with keys at its windows' edges bf16 window 2047 history 2100: largest error 0.330701 of its bound PASS
+verify with keys at its windows' edges bf16 window 2047 history 2107: largest error 0.3128 of its bound PASS
+split counts: bf16 three lanes of 1-85 splits and one lane of 1-128 PASS
+windows within the history: bf16 bit for bit the whole history's PASS
+gated rows: bf16 lanes PASS
+gated rows: bf16 of a chunk in 10 splits PASS
+gated rows: bf16 of a chunk in 10 splits PASS
+non-finite queries: int8 write their rows alone as zeros PASS
+non-finite queries: int8 of a chunk in 16 splits write their rows alone as zeros PASS
+non-finite queries: int8 of a chunk in 16 splits write their rows alone as zeros PASS
+attention variants: PASS

@@ -1,0 +1,49 @@
+09:49:12 Loading · SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+09:49:14 Chat template · renders later system messages in place, declares later tools with the top-level tools, generation prompt 4-5 tokens
+09:49:18 Weights loaded in 5.44 s.
+09:49:18 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:49:18 Table per_layer_token_embd.weight streams from its file: 10986 MiB stay on the SSD; row cache of 2097152 rows in 199 MiB, the most --ple-memory auto takes: the rows of every id a 128K-token prompt stages; 32 readers.
+09:49:18 Routed experts load with their layers: memory holds their 20449 MiB (--expert-memory auto).
+09:49:18 Long requests keep their KV in memory, the SSD cache is off: 32768 tokens of context.
+09:49:18 Decode step costs of 1 lane as an earlier start measured them: 1:8:20.341083 2:8:23.1465 3:8:24.288083 8:8:28.069333 9:16:32.778625 16:16:36.037375
+09:49:18 Warming up · 0 of 14 steps
+09:49:19 Warming up · 1 of 14 steps
+09:49:19 Warming up · 2 of 14 steps
+09:49:19 Warming up · 3 of 14 steps
+09:49:19 Warming up · 4 of 14 steps
+09:49:19 Warming up · 5 of 14 steps
+09:49:19 Warming up · 6 of 14 steps
+09:49:20 Warming up · 7 of 14 steps
+09:49:20 Warming up · 8 of 14 steps
+09:49:20 Warming up · 9 of 14 steps
+09:49:20 Warming up · 10 of 14 steps
+09:49:20 Warming up · 11 of 14 steps
+09:49:20 Warming up · 12 of 14 steps
+09:49:20 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 38.21 34.80 35.12 ms, the table's 36.04 ms
+09:49:20 Warming up · 13 of 14 steps
+09:49:20 Warming up · 14 of 14 steps
+09:49:20 Runtime precision on GPU family 8 with 38 cores: weights auto, 16-bit projections as Q8_0 (--weights), KV cache int8 (--kv-format), cached states int8 (--cached-states), activations bf16 (--activations).
+09:49:20 Ready · SC117/Qwen4-35B-A3B-abliterated-UD-GGUF · context 32K · text only · http://127.0.0.1:55119
+09:49:21 Started · request 1 · input 1,025 · cached 0 · reuse ended: nothing matched · effort absent · enable_thinking false · thinking off
+09:49:22 TTFT of request 1: 761.791 ms: own prefill 760.541, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 1.24963
+09:49:22 Done · request 1 · input 1,025 · cached 0 · output 64 · TTFT 0.8s · 238.2 tok/s · 7.1 tok/cycle
+09:49:23 Started · request 2 · input 509 · cached 0 · reuse ended: nothing matched · effort absent · enable_thinking false · thinking off
+09:49:23 TTFT of request 2: 421.568 ms: own prefill 421.176, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.391667
+09:49:24 Done · request 2 · input 509 · cached 0 · output 256 · TTFT 0.4s · 266.6 tok/s · 7.8 tok/cycle
+09:49:24 Started · request 3 · input 4,113 · cached 0 · reuse ended: nothing matched · effort absent · enable_thinking false · thinking off
+09:49:27 TTFT of request 3: 3026.92 ms: own prefill 3026.36, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.562667
+09:49:29 Done · request 3 · input 4,113 · cached 0 · output 256 · TTFT 3.0s · 125.7 tok/s · 4.1 tok/cycle
+09:49:30 Started · request 4 · input 16,372 · cached 0 · reuse ended: nothing matched · effort absent · enable_thinking false · thinking off
+09:49:42 TTFT of request 4: 12335 ms: own prefill 12333.3, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 1.74875
+09:49:43 Done · request 4 · input 16,372 · cached 0 · output 256 · TTFT 12.3s · 253.6 tok/s · 7.8 tok/cycle
+09:49:44 Started · request 5 · input 526 · cached 0 · reuse ended: nothing matched · effort absent · enable_thinking false · thinking off
+09:49:44 TTFT of request 5: 446.681 ms: own prefill 444.873, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 1.8075
+09:49:46 Done · request 5 · input 526 · cached 0 · output 256 · TTFT 0.4s · 133.8 tok/s · 3.9 tok/cycle
+09:49:47 Started · request 6 · input 4,104 · cached 0 · reuse ended: nothing matched · effort absent · enable_thinking false · thinking off
+09:49:49 TTFT of request 6: 2935.91 ms: own prefill 2935.18, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 0.738708
+09:49:50 Done · request 6 · input 4,104 · cached 0 · output 256 · TTFT 2.9s · 260.6 tok/s · 7.8 tok/cycle
+09:49:51 Started · request 7 · input 16,402 · cached 0 · reuse ended: nothing matched · effort absent · enable_thinking false · thinking off
+09:50:03 TTFT of request 7: 12330.4 ms: own prefill 12328.4, claim wait 0, decode 0, other prefill 0, unit wait 0, rest 1.99233
+09:50:05 Done · request 7 · input 16,402 · cached 0 · output 256 · TTFT 12.3s · 132.3 tok/s · 4.1 tok/cycle
+09:50:05 Stopping · running requests get up to 5 s to finish; a second stop signal ends them now
+09:50:05 Stopping · releasing engine resources

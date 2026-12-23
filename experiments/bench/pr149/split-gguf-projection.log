@@ -1,0 +1,10 @@
+2026-12-14 09:45:39.744 gguf-projection[48035:160766] Metal GPU Validation Enabled
+column decode: 55 formats and fused triples, K 2048, 2304, one and two live rows at every K split, plain/residual/gate-up/hyper-low and fp32 plain within fp64, fused segments equal to each one's projection at its splits, rows past the live ones unread and unwritten ok
+  register 1 lanes, 5120x6144 then 5120x17408: splits 4/4 4/8
+  register 1 lanes, 12288x5120 then 17408x5120: splits 2/1 2/2 4/2 4/4
+  register 1 lanes, 320x10240 then 10240x320: splits 8/1 16/1
+  register 4 lanes, 5120x6144 then 5120x17408: splits 4/4 4/8
+  register 4 lanes, 12288x5120 then 17408x5120: splits 2/1 2/2 4/2 4/4
+  register 4 lanes, 320x10240 then 10240x320: splits 8/1 16/1
+split visibility: the register and matrix tiles, 1 and 4 lanes, every split pair the policy picks for 8-80 cores, independent of poisoned partials and within fp64 ok
+gguf-projection: PASS

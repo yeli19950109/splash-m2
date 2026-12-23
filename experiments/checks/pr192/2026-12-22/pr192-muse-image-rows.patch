@@ -1,0 +1,27 @@
+From 5cfefe01b4dd32708f51e2b84fa75c4381b27cce Mon Sep 17 00:00:00 2001
+From: Splash contributor <author@example.invalid>
+Date: Tue, 22 Dec 2026 09:28:43 +0800
+Subject: [PATCH] test(metal): exercise Muse Glimmer image rows without shader
+ validation too
+
+On Apple7/8 shader validation can fail to compile the Q4_1 dense prefill kernel. That skips the only image-row case. Keep the validated run and also check the row values and positions on the ordinary Metal pipeline, including a prompt split inside the image.
+---
+ dev/native.mk | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/dev/native.mk b/dev/native.mk
+index 83f242da..d79cc649 100644
+--- a/dev/native.mk
++++ b/dev/native.mk
+@@ -968,6 +968,8 @@ test-engine-metal: $(TEST_METAL_TARGETS)
+ 	$(METAL_TEST_ENV) $(TEST_INKLING_VISION_METAL_TEST) $(LIB)
+ 	$(METAL_TEST_ENV) $(TEST_MUSE_GLIMMER_VISION_METAL_TEST) $(LIB)
+ 	$(METAL_TEST_ENV) $(TEST_MUSE_GLIMMER_IMAGE_ROWS) $(LIB)
++	# Validation can skip the entire quantized tower on Apple7/8.
++	MTL_SHADER_VALIDATION=0 $(TEST_MUSE_GLIMMER_IMAGE_ROWS) $(LIB)
+ 	$(METAL_TEST_ENV) $(TEST_METAL_BACKEND_TEST) $(TEST_METAL_BACKEND_LIB)
+ 	$(METAL_TEST_ENV) $(TEST_HANDOFF_TEST) $(TEST_METAL_BACKEND_LIB)
+ 	$(TEST_PRESSURE_SERVING) $(LIB)
+-- 
+2.98.0
+

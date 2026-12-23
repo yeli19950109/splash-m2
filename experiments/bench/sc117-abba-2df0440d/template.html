@@ -1,0 +1,70 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Splash · M2 Max 基准测试</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f7f4;color:#142d35;margin:0;font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:0 auto;padding:48px 30px}header{border-top:4px solid #163740;padding-top:17px}h1{font-size:clamp(27px,4vw,46px);letter-spacing:-1px;margin:14px 0 4px;line-height:1.2}h2{font-size:22px;margin:32px 0 10px}p{margin:5px 0 14px}small,.note{font-size:13px;color:#496368}b{font-weight:650}a{color:#006d61}summary,select{cursor:pointer}select{padding:6px;background:white;border:1px solid #bfcdca;border-radius:5px;font:inherit;color:inherit}section{background:white;border:1px solid #dce4e1;border-radius:10px;padding:20px;margin-top:16px}
+.filters{display:flex;gap:15px;flex-wrap:wrap;align-items:center;margin-top:25px}label{font-size:14px}label select{margin-left:6px}
+.row{display:grid;grid-template-columns:118px 1fr 85px;align-items:center;gap:10px;margin-top:10px;font-size:14px}.row b{text-align:right}
+.bar{display:flex;height:20px;background:#edf1f0;border-radius:3px;overflow:hidden}.first{background:#147a73}.rest{background:#e0ab58}.key{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 5px 0 12px}
+.scroller{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}th,td{padding:10px 12px;border-bottom:1px solid #dce4e1;text-align:right}th{color:#496368;font-size:13px;font-weight:500}th:first-child,td:first-child{text-align:left;padding-left:0}td:last-child,th:last-child{padding-right:0}tr.candidate{background:#ecf5f1;font-weight:650}.good{color:#086e59}.bad{color:#a54921}.lead{font-size:18px;max-width:935px;margin-top:20px}#delta{font-size:21px;font-weight:620}.top{font-size:13px;letter-spacing:1.4px;font-weight:600;color:#31645d}.muted{color:#597176}footer{margin:20px 0}details{margin:18px 0}
+@media(max-width:640px){main{padding:20px 14px}section{padding:12px}.row{grid-template-columns:83px 1fr 60px;font-size:12px;gap:6px}.filters{gap:8px}label select{margin:0}.lead{font-size:16px}#delta{font-size:18px}td,th{padding:8px}}
+</style>
+<main><header><div class="top">SPLASH　/　APPLE M2 MAX　·　2026-12-23</div>
+<h1>合并上游后，m2max 还能快多少？</h1>
+<p class="muted">SC117/Qwen4-35B-A3B-abliterated-UD-GGUF　·　UD-Q4_K_XL　·　DFlash2</p>
+<p class="lead">__FINDING__</p>
+</header>
+<div class="filters">
+<label>对照<select id="baseline"><option value="m1">已安装的 m1 发布版</option><option value="up">合并基线 8f16763d</option></select></label>
+<label>输入<select id="size"><option value="0">全部长度</option><option value="512">约 512</option><option value="4096">约 4K</option><option value="16384">约 16K</option></select></label>
+<label>任务<select id="task"><option value="">全部任务</option><option value="series">数字序列</option><option value="code">代码生成</option></select></label></div>
+<section><div id="delta"></div><p class="note" id="count"></p>
+<small>平均每请求耗时，单位为秒 <i class="first key"></i>首个输出前 <i class="rest key"></i>首个输出至完成</small>
+<div id="bars"></div>
+<div class="scroller" id="summary"></div>
+<p class="note">首个输出和端到端耗时由本机流式客户端计时。预填充和解码为合计 token 数除以合计时间。单步为解码 GPU 总时间除以解码批次数。绿色表示变化方向有利，橙色表示不利，颜色不代表统计显著性。</p>
+</section>
+<h2>分别看每个请求</h2>
+<p class="note">每项取两次启动的平均值。输出一致要求两版四次响应的文本摘要完全相同。若输出或步数不同，解码速度也会受生成内容和草稿接受率影响。</p>
+<div class="scroller" id="tasks"></div>
+<h2>重复测量</h2>
+<p class="note">六轮串行交叉运行。下表按当前筛选汇总每轮实测耗时，校准和预热均未计入。</p>
+<div class="scroller" id="rounds"></div>
+<h2>测试条件与局限</h2>
+<p>基线为已安装的 splash-m1 1.9.1-m1（4d7c15be）。额外对照为本次合并使用的上游 apple7-m1-1.9.1（8f16763d），它包含发布后的 PR #198 和 ANE 修复，在本机独立编译，复用 m1 的 Python 运行环境。候选为已安装的 splash-m2 1.9.1-m2max（2df0440d）。</p>
+<p>Apple M2 Max，38 核 GPU，64 GiB 统一内存，macOS 27.4。两片 GGUF 来自 4506910f，DFlash2 来自 c5a91526。文本单并发，32K 上限，INT8 KV，BF16 激活，FP32 状态，权重和验证行数均为 auto。关闭磁盘提示缓存。各轮先完成引擎预热，再发一条 1K 输入的预热请求。</p>
+<p>全部 36 个请求的前后采样均显示温度状态 nominal、内存压力 normal。三版都将 20,449 MiB 专家权重保留在内存中，PLE 行缓存为 199 MiB。m2max 的 40 层 FP16 ANE 门控卸载已启用，服务日志显示额外占用 664 MiB Metal 内存。</p><p>采用项目 serve1 的合成日志生成器。同一任务在三版的输入完全一致，不同任务使用不同前缀。数字序列按序输出整数，代码任务实现 Python LRU 缓存。温度为 0，种子为 42，关闭思考，每条输出 256 个 token。解码速率使用首个输出至流结束的时间和余下 255 个 token。草稿接受率为接受数除以提出数。</p>
+<p>相对变化按 m2max 除以对照再减 1 计算。每版运行两轮，长输入占总耗时的大部分。该结果用于评估这组工作负载，无法单独归因某个内核，也不衡量答案质量、多并发、视觉或热缓存表现。</p>
+<footer><a href="samples.csv">下载 36 条测量数据</a>　<a href="records.zip">测试脚本与日志</a></footer></main>
+<script>
+const data=__DATA__, $=id=>document.getElementById(id), names={m1:'m1 发布版',up:'上游 8f16763d',m2:'m2max'}, tasks={series:'数字序列',code:'代码生成'}, order=['m1','up','m2']
+const f=(v,p=2)=>v.toFixed(p), pct=v=>(v>0?'+':'')+f(v,1)+'%', val=(v,lower)=>'<span class="'+(Math.abs(v)<.05?'muted':(v<0)===lower?'good':'bad')+'">'+pct(v)+'</span>'
+function agg(a){
+ const n=a.length, sum=k=>a.reduce((z,r)=>z+r[k],0), total=sum('wall'), first=sum('ttft')
+ return {n, wall:total/n/1000, ttft:first/n/1000, total:total/1000, prefill:1000*sum('prefill_tokens')/sum('prefill_ms'), decode:255000*n/(total-first), step:sum('decode_gpu')/sum('steps'), acc:100*sum('accepted')/sum('drafted'),steps:sum('steps')/n}
+}
+function table(id,headers,rows){
+ $(id).innerHTML='<table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr class="'+(row[0]==='m2max'?'candidate':'')+'">'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+}
+function show(){
+ const base=$('baseline').value, size=+$('size').value, task=$('task').value
+ const a=data.filter(r=>(!size||r.size===size)&&(!task||task===r.task)), get=(v,t=a)=>agg(t.filter(r=>r.version===v)), ref=get(base), c=get('m2'), delta=(k,r=ref,m=c)=>100*(m[k]/r[k]-1)
+ $('delta').innerHTML='相对'+names[base]+'，m2max 平均耗时'+(c.wall<ref.wall?'缩短 ':'增加 ')+f(Math.abs(delta('wall')),1)+'%　'+f(Math.abs(c.wall-ref.wall),3)+' 秒 / 请求'
+ $('count').innerHTML='每版 '+c.n+' 个请求，零提示缓存命中。平均首个输出耗时变化 '+val(delta('ttft'),true)
+ const max=Math.max(...order.map(v=>get(v).wall))
+ $('bars').innerHTML=order.map(v=>{let x=get(v);return '<div class="row"><span>'+names[v]+'</span><div class="bar"><i class="first" style="width:'+100*x.ttft/max+'%"></i><i class="rest" style="width:'+100*(x.wall-x.ttft)/max+'%"></i></div><b>'+f(x.wall,3)+'</b></div>'}).join('')
+ const metrics=['wall','ttft','prefill','decode','step','acc']
+ table('summary',['版本','端到端 s','首个输出 s','预填充 tok/s','解码 tok/s','GPU ms/步','草稿接受率'],order.map(v=>{let x=get(v);return [names[v],f(x.wall,3),f(x.ttft,3),f(x.prefill,1),f(x.decode,1),f(x.step),f(x.acc,1)+'%']}).concat([['相对对照',...metrics.slice(0,5).map(k=>val(delta(k),['wall','ttft','step'].includes(k))),f(c.acc-ref.acc,1)+' 个百分点']]))
+ let rows=[]
+ for(const s of [512,4096,16384])for(const t of ['series','code']){
+    let subset=a.filter(r=>r.size===s&&r.task===t&&r.version!== (base==='up'?'m1':'up'))
+    if(!subset.length) continue
+    let r=get(base,subset), m=get('m2',subset)
+    rows.push([tasks[t]+' · '+subset[0].prompt, f(r.wall,3),f(m.wall,3),val(delta('wall',r,m),true),val(delta('prefill',r,m),false),val(delta('decode',r,m),false),f(r.steps,1)+' → '+f(m.steps,1),new Set(subset.map(x=>x.sha)).size===1?'一致':'有差异'])
+ }
+ table('tasks',['任务 · 输入 token','对照 s','m2max s','耗时变化','预填充变化','解码变化','平均步数','输出'],rows)
+ table('rounds',['轮次 / 版本','总耗时 s','首个输出 s','预填充 tok/s','解码 tok/s','GPU ms/步','草稿接受率'],Array.from(new Set(a.map(r=>r.label))).map(l=>{let x=agg(a.filter(r=>r.label===l));return [l[0]+'　'+names[l.split('-')[1]],f(x.total,3),f(x.ttft,3),f(x.prefill,1),f(x.decode,1),f(x.step),f(x.acc,1)+'%']}))
+}
+for(const id of ['baseline','size','task'])$(id).onchange=show
+show()
+</script></html>

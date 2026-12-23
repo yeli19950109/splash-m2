@@ -1,0 +1,48 @@
+13:32:30 trace-build-A
+13:32:34 trace-build-B
+13:32:37 trace-chat-A
+A chat 48 757939e8e98e3185
+13:32:49 trace-chat-B
+B chat 48 757939e8e98e3185
+13:33:01 trace-counting-A
+A counting 128 26cd60288ac89c10
+13:33:09 trace-counting-B
+B counting 128 26cd60288ac89c10
+13:33:17 trace-two-A
+A two 48 44fc80090e85b611
+13:33:27 trace-two-B
+B two 48 44fc80090e85b611
+13:33:37 trace-draft-A
+A draft 34 dbedd3de6dee3543
+13:33:47 trace-draft-B
+B draft 34 dbedd3de6dee3543
+13:33:56 run-1-A
+{'run': 1, 'arm': 'A', 'digest': '757939e8e98e3185', 'cycle_ms': 18.39, 'projection_ms': 2.96}
+13:34:07 run-2-B
+{'run': 2, 'arm': 'B', 'digest': '757939e8e98e3185', 'cycle_ms': 17.12, 'projection_ms': 1.456}
+13:34:18 run-3-B
+{'run': 3, 'arm': 'B', 'digest': '757939e8e98e3185', 'cycle_ms': 17.33, 'projection_ms': 1.411}
+13:34:29 run-4-A
+{'run': 4, 'arm': 'A', 'digest': '757939e8e98e3185', 'cycle_ms': 18.47, 'projection_ms': 2.952}
+13:34:40 run-5-B
+{'run': 5, 'arm': 'B', 'digest': '757939e8e98e3185', 'cycle_ms': 17.16, 'projection_ms': 1.467}
+13:34:50 run-6-A
+{'run': 6, 'arm': 'A', 'digest': '757939e8e98e3185', 'cycle_ms': 18.48, 'projection_ms': 2.931}
+13:35:01 run-7-A
+{'run': 7, 'arm': 'A', 'digest': '757939e8e98e3185', 'cycle_ms': 18.48, 'projection_ms': 2.957}
+13:35:12 run-8-B
+{'run': 8, 'arm': 'B', 'digest': '757939e8e98e3185', 'cycle_ms': 17.27, 'projection_ms': 1.446}
+cycle_ms 18.455 17.22 time delta % -6.691953400162554 speedup % 7.171893147502906 inverse 54.1858574911948 58.07200929152149
+projection_ms 2.95 1.445 time delta % -51.01694915254238 speedup % 104.15224913494812 inverse 338.9830508474576 692.0415224913495
+13:35:23 ordered
+gguf-projection: PASS
+13:35:28 column-valid
+gguf-projection: PASS
+13:36:17 qwen4-exact
+Qwen4 kernel tests PASS
+13:36:19 qwen4-valid
+Qwen4 kernel tests PASS
+13:36:24 selection
+PASS kernel selection: a rotated PQ2_0 unit's decode plans of 16 to 128 rows run int8 activations on Apple10 and Apple11 alone, within the decode arena's bound, on 23 devices
+13:37:41 linear
+Linear CPU plans: PASS

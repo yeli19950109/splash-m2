@@ -1,0 +1,14 @@
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+.....................................................................09:35:47 Error · invalid_request_error · POST /v1/chat/completions
+09:35:47 Error · invalid_request_error · POST /v1/responses
+09:35:47 Error · invalid_request_error · POST /v1/messages
+09:35:47 Error · invalid_request_error · POST /v1/chat/completions/count_tokens
+09:35:47 Error · invalid_request_error · POST /v1/messages/count_tokens
+09:35:47 Error · invalid_request_error · POST /apply-template
+.....
+----------------------------------------------------------------------
+Ran 74 tests in 3.505s
+
+OK
+All checks passed!
+239 files already formatted

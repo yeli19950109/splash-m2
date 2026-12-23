@@ -1,0 +1,28 @@
+2026-12-16 13:52:41.594 sparse[30733:645679] Metal GPU Validation Enabled
+pipeline=attention_q8_sparse_sgf_kv2_g12_vt threadgroup_bytes=29568 (instrumented by shader validation)
+attention_q8_sparse_sgf_kv2_g12_vt lanes=1 active_rows=8 committed=127 splits=32 q8_cosine=0.999996 bf16_cosine=0.999973 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g12_vt_repeat lanes=1 active_rows=8 committed=127 splits=32 q8_cosine=0.999996 bf16_cosine=0.999973 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g12_vt_qsa lanes=1 active_rows=6 committed=158 splits=32 q8_cosine=0.999996 bf16_cosine=0.999977 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g12_vt_qsa_repeat lanes=1 active_rows=6 committed=158 splits=32 q8_cosine=0.999996 bf16_cosine=0.999977 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g12_vt_qsa_tree lanes=2 active_rows=8 committed=160 splits=32 q8_cosine=0.999995 bf16_cosine=0.999978 bf16_max_absolute=0.00195312 bf16_top1=0.994792
+attention_q8_sparse_sgf_kv2_g12_vt_qsa_tree_repeat lanes=2 active_rows=8 committed=160 splits=32 q8_cosine=0.999995 bf16_cosine=0.999978 bf16_max_absolute=0.00195312 bf16_top1=0.994792
+attention_q8_sparse_sgf_kv2_g12_vt_qsa lanes=1 active_rows=5 committed=4093 splits=65 q8_cosine=0.999997 bf16_cosine=0.999983 bf16_max_absolute=0.000976562 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g12_vt_qsa_repeat lanes=1 active_rows=5 committed=4093 splits=65 q8_cosine=0.999997 bf16_cosine=0.999983 bf16_max_absolute=0.000976562 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g12_vt_ragged_trees_lane0 lanes=1 active_rows=16 committed=127 splits=32 q8_cosine=0.999996 bf16_cosine=0.999973 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g12_vt_ragged_trees_lane1 lanes=1 active_rows=5 committed=127 splits=32 q8_cosine=0.999996 bf16_cosine=0.999973 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g12_vt_ragged_trees_lane2 lanes=1 active_rows=9 committed=127 splits=32 q8_cosine=0.999995 bf16_cosine=0.999973 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g12_vt_ragged_trees_lane3 lanes=1 active_rows=12 committed=127 splits=32 q8_cosine=0.999995 bf16_cosine=0.999973 bf16_max_absolute=0.00195312 bf16_top1=1
+pipeline=attention_q8_sparse_sgf_kv2_g8_vt threadgroup_bytes=25472 (instrumented by shader validation)
+attention_q8_sparse_sgf_kv2_g8_vt lanes=1 active_rows=8 committed=127 splits=32 q8_cosine=0.999995 bf16_cosine=0.999972 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g8_vt_repeat lanes=1 active_rows=8 committed=127 splits=32 q8_cosine=0.999995 bf16_cosine=0.999972 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g8_vt_qsa lanes=1 active_rows=6 committed=158 splits=32 q8_cosine=0.999996 bf16_cosine=0.999976 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g8_vt_qsa_repeat lanes=1 active_rows=6 committed=158 splits=32 q8_cosine=0.999996 bf16_cosine=0.999976 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g8_vt_qsa_tree lanes=2 active_rows=8 committed=160 splits=32 q8_cosine=0.999995 bf16_cosine=0.999978 bf16_max_absolute=0.00195312 bf16_top1=0.992188
+attention_q8_sparse_sgf_kv2_g8_vt_qsa_tree_repeat lanes=2 active_rows=8 committed=160 splits=32 q8_cosine=0.999995 bf16_cosine=0.999978 bf16_max_absolute=0.00195312 bf16_top1=0.992188
+attention_q8_sparse_sgf_kv2_g8_vt_qsa lanes=1 active_rows=5 committed=4093 splits=65 q8_cosine=0.999997 bf16_cosine=0.999983 bf16_max_absolute=0.000976562 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g8_vt_qsa_repeat lanes=1 active_rows=5 committed=4093 splits=65 q8_cosine=0.999997 bf16_cosine=0.999983 bf16_max_absolute=0.000976562 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g8_vt_ragged_trees_lane0 lanes=1 active_rows=16 committed=127 splits=32 q8_cosine=0.999996 bf16_cosine=0.999973 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g8_vt_ragged_trees_lane1 lanes=1 active_rows=5 committed=127 splits=32 q8_cosine=0.999996 bf16_cosine=0.999973 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g8_vt_ragged_trees_lane2 lanes=1 active_rows=9 committed=127 splits=32 q8_cosine=0.999995 bf16_cosine=0.999973 bf16_max_absolute=0.00195312 bf16_top1=1
+attention_q8_sparse_sgf_kv2_g8_vt_ragged_trees_lane3 lanes=1 active_rows=12 committed=127 splits=32 q8_cosine=0.999996 bf16_cosine=0.999973 bf16_max_absolute=0.00195312 bf16_top1=1
+q8_flash_attention_metal_test: ok

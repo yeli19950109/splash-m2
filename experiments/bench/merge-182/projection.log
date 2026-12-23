@@ -1,0 +1,4 @@
+2026-12-16 13:44:54.319 gguf-projection[96591:516582] Metal GPU Validation Enabled
+column decode: 55 formats and fused triples, K 2048, 2304, one and two live rows at every K split, plain/residual/gate-up/hyper-low and fp32 plain within fp64, fused segments equal to each one's projection at its splits, rows past the live ones unread and unwritten ok
+ordered columns: 220 BF16 output buffers match the original bitwise ok
+gguf-projection: PASS

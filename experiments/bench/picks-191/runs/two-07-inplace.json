@@ -1,0 +1,298 @@
+{
+  "tag": "two-07-inplace",
+  "variant": "inplace",
+  "mode": "two",
+  "position": 7,
+  "sha": "d0dc9e5d4646ada3",
+  "rows": [
+    "2",
+    "2"
+  ],
+  "tokens": 1.0,
+  "med": 20.825,
+  "p90": 23.32,
+  "mean": 21.180227272727272,
+  "gpu": [
+    20.15,
+    35.64,
+    20.78,
+    23.4,
+    20.64,
+    20.43,
+    20.88,
+    20.92,
+    21.54,
+    20.59,
+    21.74,
+    20.62,
+    20.22,
+    20.87,
+    20.89,
+    24.34,
+    20.47,
+    23.68,
+    20.78,
+    23.32,
+    20.79,
+    22.03,
+    21.05,
+    20.78,
+    20.12,
+    20.44,
+    22.29,
+    20.51,
+    20.23,
+    20.54,
+    20.26,
+    20.14,
+    21.46,
+    21.61,
+    20.37,
+    20.92,
+    20.45,
+    19.95,
+    20.24,
+    20.78,
+    22.37,
+    20.83,
+    20.54,
+    20.82,
+    20.61,
+    20.65,
+    20.62,
+    21.56,
+    20.46,
+    19.53,
+    21.08,
+    21.18,
+    20.84,
+    20.94,
+    23.64,
+    20.38,
+    21.48,
+    20.29,
+    20.37,
+    20.37,
+    20.49,
+    22.93,
+    21.12,
+    22.85,
+    19.68,
+    20.93,
+    21.12,
+    21.57,
+    20.8,
+    20.77,
+    23.51,
+    20.3,
+    23.6,
+    20.72,
+    20.56,
+    20.56,
+    20.18,
+    23.27,
+    20.4,
+    21.13,
+    20.46,
+    20.25,
+    20.93,
+    20.87,
+    24.46,
+    20.84,
+    23.56,
+    20.88,
+    20.93,
+    20.9,
+    21.07,
+    19.99,
+    20.93,
+    24.78,
+    20.69,
+    23.25
+  ],
+  "thermal": [
+    "nominal",
+    "nominal"
+  ],
+  "pipelines": {
+    "moe_expert_gguf_mma_m8_gate_up": [
+      40,
+      4.283
+    ],
+    "gguf_column_fused": [
+      40,
+      3.347
+    ],
+    "gguf_column_l_ordered": [
+      81,
+      1.619
+    ],
+    "moe_expert_gguf_mma_m8_down": [
+      40,
+      1.552
+    ],
+    "gguf_column_a": [
+      42,
+      1.447
+    ],
+    "gguf_column_u": [
+      81,
+      1.316
+    ],
+    "gguf_column_a_f32": [
+      1,
+      1.198
+    ],
+    "verify_gdn_fused_vh32_f32": [
+      30,
+      0.9
+    ],
+    "attention_q8_sparse_sgf_kv2_g8_vt": [
+      10,
+      0.606
+    ],
+    "gguf_float_bf16_f32": [
+      50,
+      0.558
+    ],
+    "hyper_connection_combine_norm_streams1_2048": [
+      79,
+      0.501
+    ],
+    "moe_route_select_f32": [
+      40,
+      0.335
+    ],
+    "moe_combine": [
+      40,
+      0.196
+    ],
+    "moe_group_routes_verified": [
+      40,
+      0.183
+    ],
+    "attention_sparse_reduce_kv2_g8_vt": [
+      10,
+      0.105
+    ],
+    "block_indexer_select_tree": [
+      10,
+      0.097
+    ],
+    "block_indexer_score_tree_sgf": [
+      10,
+      0.095
+    ],
+    "attention_block_lists": [
+      10,
+      0.08
+    ],
+    "block_indexer_project_pool_tree_precise": [
+      10,
+      0.063
+    ],
+    "attention_q8_qkv_kv2_g8_vt_f32": [
+      10,
+      0.059
+    ],
+    "ngram_embedding_hash": [
+      1,
+      0.05
+    ],
+    "ngram_embedding_gate": [
+      1,
+      0.047
+    ],
+    "decode_sample_argmax_sharded": [
+      1,
+      0.019
+    ],
+    "copy_rows_bf16": [
+      5,
+      0.016
+    ],
+    "hyper_connection_norm_streams1_2048": [
+      2,
+      0.013
+    ],
+    "decode_accept_tree": [
+      1,
+      0.007
+    ],
+    "ngram_embedding_conv": [
+      1,
+      0.007
+    ],
+    "block_indexer_commit": [
+      1,
+      0.007
+    ],
+    "gguf_embed_iq4nl": [
+      2,
+      0.007
+    ],
+    "rope_build_tree_tables_precise": [
+      1,
+      0.006
+    ],
+    "ngram_embedding_commit": [
+      1,
+      0.006
+    ],
+    "hyper_connection_combine": [
+      1,
+      0.005
+    ],
+    "decode_sample_argmax_reduce": [
+      1,
+      0.005
+    ],
+    "attention_q8_commit_kv2_vt": [
+      1,
+      0.005
+    ],
+    "hyper_connection_init": [
+      1,
+      0.005
+    ]
+  },
+  "cmd": [
+    "/Users/USER/mac/splash-m2/build/picks-191/inplace/build/engine-tests/decode-profile",
+    "/Users/USER/mac/splash-m2/build/picks-191/inplace/build/splash.metallib",
+    "/Users/USER/mac/splash-m2/build/sc117-abba-2df0440d/data/models/.resolved/78847668b14ef1ddc1db8dbd859b71b63a991b550d9cdb7e398376b295f0aa17",
+    "--prompt",
+    "chat",
+    "--prompt-tokens",
+    "2048",
+    "--cycles",
+    "96",
+    "--answer-tokens",
+    "2048",
+    "--widths",
+    "1",
+    "--kv-format",
+    "int8",
+    "--weights",
+    "auto",
+    "--activations",
+    "bf16",
+    "--state-format",
+    "fp32",
+    "--expert-memory",
+    "auto",
+    "--ple-memory",
+    "auto",
+    "--verify-rows",
+    "all",
+    "--step-log",
+    "on",
+    "--attribute",
+    "off",
+    "--census",
+    "on",
+    "--census-cycles",
+    "8",
+    "--plain",
+    "2"
+  ]
+}

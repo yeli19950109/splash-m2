@@ -1,0 +1,1294 @@
+diff --git a/dev/tests/engine/execution_plans_test.cc b/dev/tests/engine/execution_plans_test.cc
+index 29a3c2bc..1b0d755e 100644
+--- a/dev/tests/engine/execution_plans_test.cc
++++ b/dev/tests/engine/execution_plans_test.cc
+@@ -344,6 +344,15 @@ void decodeStepsRoundNoActivations() {
+ // 32-row tiles past that.
+ void ggufMoePlans() {
+   const MoeShape shape = routedShape;
++  // Warm the new pipeline at one row without removing the first cost sample from automatic verification.
++  DeviceCapabilities max = device(8);
++  max.gpuCoreCount = 38;
++  const ExecutionPlans wide(max, Int8Activations::On);
++  const auto block = std::pair{shape, kRouterFormat};
++  const auto warm = wide.decodeRowClasses(16, block);
++  const auto priced = wide.decodeRowClasses(16, block, {.pricing = true});
++  require(warm.size() > 1 && warm[1] == 2 && priced.size() > 1 && priced[1] == 3,
++          "one-row pairing must change warmup alone");
+   // A GPU family, the cores its device reports (none: kAssumedGpuCores) and
+   // its GGUF expert tile: Apple7/8's MMA passes, the staged tiles elsewhere.
+   struct Device final {
+@@ -363,7 +372,8 @@ void ggufMoePlans() {
+     const auto tile = [&](uint32_t rows) { return family <= 9 && rows <= 32 ? 8U : 32U; };
+     for (uint32_t lanes = 1; lanes <= 4; ++lanes) {
+       const MoePlan plan = plans.moe(shape, kRouterFormat, lanes * 8, StepKind::Decode);
+-      require(plan.tileRows() == tile(lanes * 8) && plan.readsInPlace() == (family >= 10 || lanes == 1) &&
++      // Apple7/8's MMA passes read no step in place (MoePlan::narrow).
++      require(plan.tileRows() == tile(lanes * 8) && plan.readsInPlace() == (family >= 10 || (family == 9 && lanes == 1)) &&
+                   plan.configuration().router.tile == FloatTile::Simdgroup,
+               "GGUF MoE decode plan left its tiles");
+       covers(plans.moeWorkspace(shape, kRouterFormat, kStepRows, StepKind::Decode), plan.workspace(), 1, kMoeWorkspaceFields);
+diff --git a/dev/tests/engine/gguf_moe_test.mm b/dev/tests/engine/gguf_moe_test.mm
+index fda90c58..b885dda3 100644
+--- a/dev/tests/engine/gguf_moe_test.mm
++++ b/dev/tests/engine/gguf_moe_test.mm
+@@ -247,10 +247,7 @@ bool inside(float got, double exact, double bound) {
+ bool mmaTiles(const MetalBackend &backend) { return backend.capabilities().appleGpuFamily < 9; }
+ MoeGgufTile moeTile(const MetalBackend &backend) { return mmaTiles(backend) ? MoeGgufTile::Mma : MoeGgufTile::Staged; }
+ MoeConfig moeConfig(const MetalBackend &backend, MoeExpertTile tile) {
+-  const auto calibration = splash::ops::KernelCalibration::of(backend.capabilities()).moe;
+-  return MoeConfig{.expertTile = tile,
+-                   .ggufTile = moeTile(backend),
+-                   .pairColumnLanes = calibration.pairColumnLanes};
++  return MoeConfig{.expertTile = tile, .ggufTile = moeTile(backend)};
+ }
+ std::vector<FloatTile> floatTiles(const MetalBackend &backend) {
+   return mmaTiles(backend) ? std::vector<FloatTile>{FloatTile::Simdgroup}
+@@ -1050,14 +1047,6 @@ MoeRun runPlan(MetalBackend &backend, const Model &m, Buffers &b, const MoePlan
+   std::memset(b.moe.scratch.tileCount.contents(), 0xff, b.moe.scratch.tileCount.sizeBytes());
+   CommandGraph graph;
+   splash::test::addMoeStep(graph, b.moe, m.weights, plan);
+-  if (plan.configuration().pairSingleRow) {
+-    bool paired = false;
+-    for (const ComputeDispatch &dispatch : graph.dispatches()) {
+-      require(dispatch.pipelineName != "moe_gather_rows", label + ": single-row pass gathered its input");
+-      paired |= dispatch.pipelineName.ends_with("_paired_gate_up");
+-    }
+-    require(paired, label + ": missing paired gate/up");
+-  }
+   for (const ComputeDispatch &dispatch : graph.dispatches()) {
+     const std::string_view pass = withoutSlices(dispatch.pipelineName);
+     const bool gateUp = pass.ends_with("_gate_up") || pass.ends_with("_gate_up_mixed");
+@@ -1068,7 +1057,7 @@ MoeRun runPlan(MetalBackend &backend, const Model &m, Buffers &b, const MoePlan
+                      : specializedTo(dispatch.constants, {m.formats[2], shared(2)}),
+               label + ": " + dispatch.pipelineName + " bound other formats than the block's as its constants");
+     if (!gateUp) continue;
+-    const uint32_t params = pass.ends_with("_paired_gate_up") ? 12 : 13;
++    const uint32_t params = pass.starts_with("moe_expert_gguf_mma_m") ? 12 : 13;
+     require(dispatch.buffers.size() == params && dispatch.bytes.size() == 1 &&
+                 dispatch.bytes[0].index == params && dispatch.addresses.index == params + 1,
+             label + ": " + dispatch.pipelineName + " binds parameters or expert addresses at the wrong index");
+@@ -1829,38 +1818,43 @@ int moe(MetalBackend &backend) {
+       prefill32(m, products, formats);
+     });
+   }
+-  // Compare the dedicated single-row pass with the general
+-  // in-place pass, including a shared expert in a different format.
+-  if (mmaTiles(backend) && kSharedSlices == 1 && kHidden >= 512 && kHidden % 256 == 0) {
+-    for (const auto [routed, shared] : {std::pair{Q4K, Q4K}, {Q6K, Q4K}, {IQ4XS, IQ4XS}, {Q4K, IQ4XS}}) {
+-      const Model m = makeModel(backend, shape, {routed, routed, Q40, shared, shared, Q40}, rng);
++  // Force the single-row option even on a two-row step to check that the dispatch guard keeps its gather.
++  if (mmaTiles(backend) && kSharedSlices == 1 && kHidden % 256 == 0) {
++    const auto check = [&](Fmt gate, Fmt up, Fmt shared, uint32_t rows, bool expectPair) {
++      const Model m = makeModel(backend, shape, {gate, up, Q40, shared, shared, Q40}, rng);
++      const std::string label = formatNames(m) + " paired rows=" + std::to_string(rows);
+       std::map<std::pair<uint32_t, uint32_t>, GateUp> products;
+       Stats stats;
+       MoeConfig config = moeConfig(backend, MoeExpertTile::M8);
+-      const auto run = [&](bool paired) {
+-        config.pairSingleRow = paired;
+-        return runPlan(backend, m, b, MoE::plan(shape, 1, config), products, stats, formatNames(m));
+-      };
+-      const MoeRun previous = run(false);
+-      failures += compareRepeat(previous, run(true), formatNames(m) + " dedicated and general gate/up");
+-    }
++      const MoeRun reference = runPlan(backend, m, b, MoE::plan(shape, rows, config), products, stats, label);
++      config.pairSingleRow = true;
++      const MoePlan plan = MoE::plan(shape, rows, config);
++      const MoeRun result = runPlan(backend, m, b, plan, products, stats, label);
++      failures += compareRepeat(reference, result, label);
++      CommandGraph graph;
++      splash::test::addMoeStep(graph, b.moe, m.weights, plan);
++      bool paired = false, gathered = false;
++      for (const ComputeDispatch &dispatch : graph.dispatches()) {
++        paired |= dispatch.pipelineName.ends_with("_paired_gate_up");
++        gathered |= dispatch.pipelineName == "moe_gather_rows";
++      }
++      require(paired == expectPair && gathered != expectPair, label + ": wrong gate/up or gather");
++    };
++    check(Q4K, Q4K, Q4K, 1, true);
++    check(Q4K, Q4K, Q80, 1, true);
++    check(Q4K, Q4K, Q80, 2, false);
++    check(Q4K, Q4K, Q4K, 8, false);
++    check(Q5K, Q5K, Q80, 1, false);
++    check(Q4K, IQ4XS, Q80, 1, false);
++    check(Q6K, Q6K, Q4K, 1, false);
++    check(IQ4XS, IQ4XS, IQ4XS, 1, false);
++    printf("single-row gate/up and upstream fallbacks checked against gathered rows\n");
+   }
+   const auto checkColumns = [&](Fmt gateUp, Fmt down) {
+     const Model m = makeModel(backend, shape, {gateUp, gateUp, down, gateUp, gateUp, down}, rng);
+     std::map<std::pair<uint32_t, uint32_t>, GateUp> products;
+     Stats stats;
+     failures += columnRuns(backend, b, m, formatNames(m), products, stats);
+-    // A batch can put one row on routed experts and two on the shared expert.
+-    // Pairing lanes on the one-row tiles must preserve every row of the batch.
+-    MoeConfig config = moeConfig(backend, MoeExpertTile::M8);
+-    if (config.pairColumnLanes) {
+-      const auto run = [&] {
+-        return runPlan(backend, m, b, MoE::plan(shape, 2, config), products, stats, formatNames(m));
+-      };
+-      const MoeRun paired = run();
+-      config.pairColumnLanes = false;
+-      failures += compareRepeat(paired, run(), formatNames(m) + " paired and unpaired columns");
+-    }
+   };
+   // With Q4_0 gate/up on Apple7/8 only the down pass reaches the column tile.
+   // Its 256-input superblocks need a whole number of blocks in each row.
+diff --git a/dev/tests/engine/kernel_selection_golden.txt b/dev/tests/engine/kernel_selection_golden.txt
+index f4f92cf9..62833bbf 100644
+--- a/dev/tests/engine/kernel_selection_golden.txt
++++ b/dev/tests/engine/kernel_selection_golden.txt
+@@ -4039,18 +4039,18 @@
+ 7,0 gdn-prefill kh16-vh48-p16640 5d84158a967d0d6a
+ 7,0 gdn-prefill kh16-vh64-p20736 5d84158a967d0d6a
+ 7,0 hyper-norm group-rows 6cc9aca3a5104b43
+-7,0 moe-decode Flint 4e704064fc2c6ae4
+-7,0 moe-decode Flint-iq3xxs 32ffaa787727b550
+-7,0 moe-decode Inkling-2-Mini 31a848b3037bad33
+-7,0 moe-decode Inkling-2-Mini-iq3xxs 80947b4e6194ed87
+-7,0 moe-decode Qwen3.5-122B-A10B b37d577c57ae4c92
+-7,0 moe-decode Qwen3.5-122B-A10B-iq3xxs 500410064c47c0c6
+-7,0 moe-decode Qwen3.6-35B-A3B b17455903c3d28cc
+-7,0 moe-decode Qwen3.6-35B-A3B-iq3xxs e7de6e879b993400
+-7,0 moe-decode Qwen3.8-Flash-Next 15b7da4b3167b209
+-7,0 moe-decode Qwen3.8-Flash-Next-iq3xxs ae6268fe4349f1d5
+-7,0 moe-decode Qwen4-35B-A3B b17455903c3d28cc
+-7,0 moe-decode Qwen4-35B-A3B-iq3xxs e7de6e879b993400
++7,0 moe-decode Flint 75fdc9f4414e69d5
++7,0 moe-decode Flint-iq3xxs 9d543361146d250d
++7,0 moe-decode Inkling-2-Mini 18c3a640c7d1601d
++7,0 moe-decode Inkling-2-Mini-iq3xxs 67cbd78fbf4df245
++7,0 moe-decode Qwen3.5-122B-A10B 379a192c5c483d90
++7,0 moe-decode Qwen3.5-122B-A10B-iq3xxs e4832ebd4a1266fc
++7,0 moe-decode Qwen3.6-35B-A3B 717319123ddbdcfa
++7,0 moe-decode Qwen3.6-35B-A3B-iq3xxs d2d3e9ce978ffde6
++7,0 moe-decode Qwen3.8-Flash-Next 3e5c663576faf014
++7,0 moe-decode Qwen3.8-Flash-Next-iq3xxs 100a0032f53b75a8
++7,0 moe-decode Qwen4-35B-A3B 717319123ddbdcfa
++7,0 moe-decode Qwen4-35B-A3B-iq3xxs d2d3e9ce978ffde6
+ 7,0 moe-decode-step Flint 82e8d6501f045c51
+ 7,0 moe-decode-step Flint-iq3xxs e2ab6591c4e89a15
+ 7,0 moe-decode-step Inkling-2-Mini 29bb5586042bf315
+@@ -4063,18 +4063,18 @@
+ 7,0 moe-decode-step Qwen3.8-Flash-Next-iq3xxs 3c80b69a8d3c7cd6
+ 7,0 moe-decode-step Qwen4-35B-A3B 77c3c26581aa4fcf
+ 7,0 moe-decode-step Qwen4-35B-A3B-iq3xxs e5a685b61808e67f
+-7,0 moe-prefill Flint 13baa5d0813bbc9a
+-7,0 moe-prefill Flint-iq3xxs e07e83aecdb7de1a
+-7,0 moe-prefill Inkling-2-Mini 4a9849ad43d632ed
+-7,0 moe-prefill Inkling-2-Mini-iq3xxs 3851a0b527883b09
+-7,0 moe-prefill Qwen3.5-122B-A10B b274ad71f0d151e0
+-7,0 moe-prefill Qwen3.5-122B-A10B-iq3xxs 10504bd364fc5a40
+-7,0 moe-prefill Qwen3.6-35B-A3B 3697acf0eaf0acaf
+-7,0 moe-prefill Qwen3.6-35B-A3B-iq3xxs 211c950248aa9b3b
+-7,0 moe-prefill Qwen3.8-Flash-Next 62b6fa5d49d4f38c
+-7,0 moe-prefill Qwen3.8-Flash-Next-iq3xxs 16bf0ed538a2b3d0
+-7,0 moe-prefill Qwen4-35B-A3B 3697acf0eaf0acaf
+-7,0 moe-prefill Qwen4-35B-A3B-iq3xxs 211c950248aa9b3b
++7,0 moe-prefill Flint bc3592c14d2a0366
++7,0 moe-prefill Flint-iq3xxs 845f3f8f96758eba
++7,0 moe-prefill Inkling-2-Mini d5772e35eb85cd91
++7,0 moe-prefill Inkling-2-Mini-iq3xxs 699f3bc97c1570d1
++7,0 moe-prefill Qwen3.5-122B-A10B b72111698f5f046b
++7,0 moe-prefill Qwen3.5-122B-A10B-iq3xxs 09551d09738f75b7
++7,0 moe-prefill Qwen3.6-35B-A3B 4df30604935dcdab
++7,0 moe-prefill Qwen3.6-35B-A3B-iq3xxs c793ffdd2bbfcfcf
++7,0 moe-prefill Qwen3.8-Flash-Next ea5f38199ca61560
++7,0 moe-prefill Qwen3.8-Flash-Next-iq3xxs 49d16d6d08553bd4
++7,0 moe-prefill Qwen4-35B-A3B 4df30604935dcdab
++7,0 moe-prefill Qwen4-35B-A3B-iq3xxs c793ffdd2bbfcfcf
+ 7,0 moe-workspace Flint 62538af9f5b76e6d
+ 7,0 moe-workspace Flint-iq3xxs ed74aeaf0203038d
+ 7,0 moe-workspace Inkling-2-Mini 2627b6b5f6d4936d
+@@ -4482,18 +4482,18 @@
+ 7,16 gdn-prefill kh16-vh48-p16640 2d0a72723d32e8c5
+ 7,16 gdn-prefill kh16-vh64-p20736 2d0a72723d32e8c5
+ 7,16 hyper-norm group-rows 4e2d44fd436588f3
+-7,16 moe-decode Flint 4e704064fc2c6ae4
+-7,16 moe-decode Flint-iq3xxs 32ffaa787727b550
+-7,16 moe-decode Inkling-2-Mini 31a848b3037bad33
+-7,16 moe-decode Inkling-2-Mini-iq3xxs 80947b4e6194ed87
+-7,16 moe-decode Qwen3.5-122B-A10B b37d577c57ae4c92
+-7,16 moe-decode Qwen3.5-122B-A10B-iq3xxs 500410064c47c0c6
+-7,16 moe-decode Qwen3.6-35B-A3B b17455903c3d28cc
+-7,16 moe-decode Qwen3.6-35B-A3B-iq3xxs e7de6e879b993400
+-7,16 moe-decode Qwen3.8-Flash-Next 15b7da4b3167b209
+-7,16 moe-decode Qwen3.8-Flash-Next-iq3xxs ae6268fe4349f1d5
+-7,16 moe-decode Qwen4-35B-A3B b17455903c3d28cc
+-7,16 moe-decode Qwen4-35B-A3B-iq3xxs e7de6e879b993400
++7,16 moe-decode Flint 75fdc9f4414e69d5
++7,16 moe-decode Flint-iq3xxs 9d543361146d250d
++7,16 moe-decode Inkling-2-Mini 18c3a640c7d1601d
++7,16 moe-decode Inkling-2-Mini-iq3xxs 67cbd78fbf4df245
++7,16 moe-decode Qwen3.5-122B-A10B 379a192c5c483d90
++7,16 moe-decode Qwen3.5-122B-A10B-iq3xxs e4832ebd4a1266fc
++7,16 moe-decode Qwen3.6-35B-A3B 717319123ddbdcfa
++7,16 moe-decode Qwen3.6-35B-A3B-iq3xxs d2d3e9ce978ffde6
++7,16 moe-decode Qwen3.8-Flash-Next 3e5c663576faf014
++7,16 moe-decode Qwen3.8-Flash-Next-iq3xxs 100a0032f53b75a8
++7,16 moe-decode Qwen4-35B-A3B 717319123ddbdcfa
++7,16 moe-decode Qwen4-35B-A3B-iq3xxs d2d3e9ce978ffde6
+ 7,16 moe-decode-step Flint 82e8d6501f045c51
+ 7,16 moe-decode-step Flint-iq3xxs e2ab6591c4e89a15
+ 7,16 moe-decode-step Inkling-2-Mini 29bb5586042bf315
+@@ -4506,18 +4506,18 @@
+ 7,16 moe-decode-step Qwen3.8-Flash-Next-iq3xxs 3c80b69a8d3c7cd6
+ 7,16 moe-decode-step Qwen4-35B-A3B 77c3c26581aa4fcf
+ 7,16 moe-decode-step Qwen4-35B-A3B-iq3xxs e5a685b61808e67f
+-7,16 moe-prefill Flint 13baa5d0813bbc9a
+-7,16 moe-prefill Flint-iq3xxs e07e83aecdb7de1a
+-7,16 moe-prefill Inkling-2-Mini 4a9849ad43d632ed
+-7,16 moe-prefill Inkling-2-Mini-iq3xxs 3851a0b527883b09
+-7,16 moe-prefill Qwen3.5-122B-A10B b274ad71f0d151e0
+-7,16 moe-prefill Qwen3.5-122B-A10B-iq3xxs 10504bd364fc5a40
+-7,16 moe-prefill Qwen3.6-35B-A3B 3697acf0eaf0acaf
+-7,16 moe-prefill Qwen3.6-35B-A3B-iq3xxs 211c950248aa9b3b
+-7,16 moe-prefill Qwen3.8-Flash-Next 62b6fa5d49d4f38c
+-7,16 moe-prefill Qwen3.8-Flash-Next-iq3xxs 16bf0ed538a2b3d0
+-7,16 moe-prefill Qwen4-35B-A3B 3697acf0eaf0acaf
+-7,16 moe-prefill Qwen4-35B-A3B-iq3xxs 211c950248aa9b3b
++7,16 moe-prefill Flint bc3592c14d2a0366
++7,16 moe-prefill Flint-iq3xxs 845f3f8f96758eba
++7,16 moe-prefill Inkling-2-Mini d5772e35eb85cd91
++7,16 moe-prefill Inkling-2-Mini-iq3xxs 699f3bc97c1570d1
++7,16 moe-prefill Qwen3.5-122B-A10B b72111698f5f046b
++7,16 moe-prefill Qwen3.5-122B-A10B-iq3xxs 09551d09738f75b7
++7,16 moe-prefill Qwen3.6-35B-A3B 4df30604935dcdab
++7,16 moe-prefill Qwen3.6-35B-A3B-iq3xxs c793ffdd2bbfcfcf
++7,16 moe-prefill Qwen3.8-Flash-Next ea5f38199ca61560
++7,16 moe-prefill Qwen3.8-Flash-Next-iq3xxs 49d16d6d08553bd4
++7,16 moe-prefill Qwen4-35B-A3B 4df30604935dcdab
++7,16 moe-prefill Qwen4-35B-A3B-iq3xxs c793ffdd2bbfcfcf
+ 7,16 moe-workspace Flint 62538af9f5b76e6d
+ 7,16 moe-workspace Flint-iq3xxs ed74aeaf0203038d
+ 7,16 moe-workspace Inkling-2-Mini 2627b6b5f6d4936d
+@@ -4925,18 +4925,18 @@
+ 7,24 gdn-prefill kh16-vh48-p16640 ece18ad16720abc4
+ 7,24 gdn-prefill kh16-vh64-p20736 ece18ad16720abc4
+ 7,24 hyper-norm group-rows a577dd029efc8c6b
+-7,24 moe-decode Flint 4e704064fc2c6ae4
+-7,24 moe-decode Flint-iq3xxs 32ffaa787727b550
+-7,24 moe-decode Inkling-2-Mini 31a848b3037bad33
+-7,24 moe-decode Inkling-2-Mini-iq3xxs 80947b4e6194ed87
+-7,24 moe-decode Qwen3.5-122B-A10B b37d577c57ae4c92
+-7,24 moe-decode Qwen3.5-122B-A10B-iq3xxs 500410064c47c0c6
+-7,24 moe-decode Qwen3.6-35B-A3B b17455903c3d28cc
+-7,24 moe-decode Qwen3.6-35B-A3B-iq3xxs e7de6e879b993400
+-7,24 moe-decode Qwen3.8-Flash-Next 15b7da4b3167b209
+-7,24 moe-decode Qwen3.8-Flash-Next-iq3xxs ae6268fe4349f1d5
+-7,24 moe-decode Qwen4-35B-A3B b17455903c3d28cc
+-7,24 moe-decode Qwen4-35B-A3B-iq3xxs e7de6e879b993400
++7,24 moe-decode Flint 75fdc9f4414e69d5
++7,24 moe-decode Flint-iq3xxs 9d543361146d250d
++7,24 moe-decode Inkling-2-Mini 18c3a640c7d1601d
++7,24 moe-decode Inkling-2-Mini-iq3xxs 67cbd78fbf4df245
++7,24 moe-decode Qwen3.5-122B-A10B 379a192c5c483d90
++7,24 moe-decode Qwen3.5-122B-A10B-iq3xxs e4832ebd4a1266fc
++7,24 moe-decode Qwen3.6-35B-A3B 717319123ddbdcfa
++7,24 moe-decode Qwen3.6-35B-A3B-iq3xxs d2d3e9ce978ffde6
++7,24 moe-decode Qwen3.8-Flash-Next 3e5c663576faf014
++7,24 moe-decode Qwen3.8-Flash-Next-iq3xxs 100a0032f53b75a8
++7,24 moe-decode Qwen4-35B-A3B 717319123ddbdcfa
++7,24 moe-decode Qwen4-35B-A3B-iq3xxs d2d3e9ce978ffde6
+ 7,24 moe-decode-step Flint 82e8d6501f045c51
+ 7,24 moe-decode-step Flint-iq3xxs e2ab6591c4e89a15
+ 7,24 moe-decode-step Inkling-2-Mini 29bb5586042bf315
+@@ -4949,18 +4949,18 @@
+ 7,24 moe-decode-step Qwen3.8-Flash-Next-iq3xxs 3c80b69a8d3c7cd6
+ 7,24 moe-decode-step Qwen4-35B-A3B 77c3c26581aa4fcf
+ 7,24 moe-decode-step Qwen4-35B-A3B-iq3xxs e5a685b61808e67f
+-7,24 moe-prefill Flint 13baa5d0813bbc9a
+-7,24 moe-prefill Flint-iq3xxs e07e83aecdb7de1a
+-7,24 moe-prefill Inkling-2-Mini 4a9849ad43d632ed
+-7,24 moe-prefill Inkling-2-Mini-iq3xxs 3851a0b527883b09
+-7,24 moe-prefill Qwen3.5-122B-A10B b274ad71f0d151e0
+-7,24 moe-prefill Qwen3.5-122B-A10B-iq3xxs 10504bd364fc5a40
+-7,24 moe-prefill Qwen3.6-35B-A3B 3697acf0eaf0acaf
+-7,24 moe-prefill Qwen3.6-35B-A3B-iq3xxs 211c950248aa9b3b
+-7,24 moe-prefill Qwen3.8-Flash-Next 62b6fa5d49d4f38c
+-7,24 moe-prefill Qwen3.8-Flash-Next-iq3xxs 16bf0ed538a2b3d0
+-7,24 moe-prefill Qwen4-35B-A3B 3697acf0eaf0acaf
+-7,24 moe-prefill Qwen4-35B-A3B-iq3xxs 211c950248aa9b3b
++7,24 moe-prefill Flint bc3592c14d2a0366
++7,24 moe-prefill Flint-iq3xxs 845f3f8f96758eba
++7,24 moe-prefill Inkling-2-Mini d5772e35eb85cd91
++7,24 moe-prefill Inkling-2-Mini-iq3xxs 699f3bc97c1570d1
++7,24 moe-prefill Qwen3.5-122B-A10B b72111698f5f046b
++7,24 moe-prefill Qwen3.5-122B-A10B-iq3xxs 09551d09738f75b7
++7,24 moe-prefill Qwen3.6-35B-A3B 4df30604935dcdab
++7,24 moe-prefill Qwen3.6-35B-A3B-iq3xxs c793ffdd2bbfcfcf
++7,24 moe-prefill Qwen3.8-Flash-Next ea5f38199ca61560
++7,24 moe-prefill Qwen3.8-Flash-Next-iq3xxs 49d16d6d08553bd4
++7,24 moe-prefill Qwen4-35B-A3B 4df30604935dcdab
++7,24 moe-prefill Qwen4-35B-A3B-iq3xxs c793ffdd2bbfcfcf
+ 7,24 moe-workspace Flint 62538af9f5b76e6d
+ 7,24 moe-workspace Flint-iq3xxs ed74aeaf0203038d
+ 7,24 moe-workspace Inkling-2-Mini 2627b6b5f6d4936d
+@@ -5368,18 +5368,18 @@
+ 7,32 gdn-prefill kh16-vh48-p16640 5d84158a967d0d6a
+ 7,32 gdn-prefill kh16-vh64-p20736 5d84158a967d0d6a
+ 7,32 hyper-norm group-rows 6cc9aca3a5104b43
+-7,32 moe-decode Flint 4e704064fc2c6ae4
+-7,32 moe-decode Flint-iq3xxs 32ffaa787727b550
+-7,32 moe-decode Inkling-2-Mini 31a848b3037bad33
+-7,32 moe-decode Inkling-2-Mini-iq3xxs 80947b4e6194ed87
+-7,32 moe-decode Qwen3.5-122B-A10B b37d577c57ae4c92
+-7,32 moe-decode Qwen3.5-122B-A10B-iq3xxs 500410064c47c0c6
+-7,32 moe-decode Qwen3.6-35B-A3B b17455903c3d28cc
+-7,32 moe-decode Qwen3.6-35B-A3B-iq3xxs e7de6e879b993400
+-7,32 moe-decode Qwen3.8-Flash-Next 15b7da4b3167b209
+-7,32 moe-decode Qwen3.8-Flash-Next-iq3xxs ae6268fe4349f1d5
+-7,32 moe-decode Qwen4-35B-A3B b17455903c3d28cc
+-7,32 moe-decode Qwen4-35B-A3B-iq3xxs e7de6e879b993400
++7,32 moe-decode Flint 75fdc9f4414e69d5
++7,32 moe-decode Flint-iq3xxs 9d543361146d250d
++7,32 moe-decode Inkling-2-Mini 18c3a640c7d1601d
++7,32 moe-decode Inkling-2-Mini-iq3xxs 67cbd78fbf4df245
++7,32 moe-decode Qwen3.5-122B-A10B 379a192c5c483d90
++7,32 moe-decode Qwen3.5-122B-A10B-iq3xxs e4832ebd4a1266fc
++7,32 moe-decode Qwen3.6-35B-A3B 717319123ddbdcfa
++7,32 moe-decode Qwen3.6-35B-A3B-iq3xxs d2d3e9ce978ffde6
++7,32 moe-decode Qwen3.8-Flash-Next 3e5c663576faf014
++7,32 moe-decode Qwen3.8-Flash-Next-iq3xxs 100a0032f53b75a8
++7,32 moe-decode Qwen4-35B-A3B 717319123ddbdcfa
++7,32 moe-decode Qwen4-35B-A3B-iq3xxs d2d3e9ce978ffde6
+ 7,32 moe-decode-step Flint 82e8d6501f045c51
+ 7,32 moe-decode-step Flint-iq3xxs e2ab6591c4e89a15
+ 7,32 moe-decode-step Inkling-2-Mini 29bb5586042bf315
+@@ -5392,18 +5392,18 @@
+ 7,32 moe-decode-step Qwen3.8-Flash-Next-iq3xxs 3c80b69a8d3c7cd6
+ 7,32 moe-decode-step Qwen4-35B-A3B 77c3c26581aa4fcf
+ 7,32 moe-decode-step Qwen4-35B-A3B-iq3xxs e5a685b61808e67f
+-7,32 moe-prefill Flint 13baa5d0813bbc9a
+-7,32 moe-prefill Flint-iq3xxs e07e83aecdb7de1a
+-7,32 moe-prefill Inkling-2-Mini 4a9849ad43d632ed
+-7,32 moe-prefill Inkling-2-Mini-iq3xxs 3851a0b527883b09
+-7,32 moe-prefill Qwen3.5-122B-A10B b274ad71f0d151e0
+-7,32 moe-prefill Qwen3.5-122B-A10B-iq3xxs 10504bd364fc5a40
+-7,32 moe-prefill Qwen3.6-35B-A3B 3697acf0eaf0acaf
+-7,32 moe-prefill Qwen3.6-35B-A3B-iq3xxs 211c950248aa9b3b
+-7,32 moe-prefill Qwen3.8-Flash-Next 62b6fa5d49d4f38c
+-7,32 moe-prefill Qwen3.8-Flash-Next-iq3xxs 16bf0ed538a2b3d0
+-7,32 moe-prefill Qwen4-35B-A3B 3697acf0eaf0acaf
+-7,32 moe-prefill Qwen4-35B-A3B-iq3xxs 211c950248aa9b3b
++7,32 moe-prefill Flint bc3592c14d2a0366
++7,32 moe-prefill Flint-iq3xxs 845f3f8f96758eba
++7,32 moe-prefill Inkling-2-Mini d5772e35eb85cd91
++7,32 moe-prefill Inkling-2-Mini-iq3xxs 699f3bc97c1570d1
++7,32 moe-prefill Qwen3.5-122B-A10B b72111698f5f046b
++7,32 moe-prefill Qwen3.5-122B-A10B-iq3xxs 09551d09738f75b7
++7,32 moe-prefill Qwen3.6-35B-A3B 4df30604935dcdab
++7,32 moe-prefill Qwen3.6-35B-A3B-iq3xxs c793ffdd2bbfcfcf
++7,32 moe-prefill Qwen3.8-Flash-Next ea5f38199ca61560
++7,32 moe-prefill Qwen3.8-Flash-Next-iq3xxs 49d16d6d08553bd4
++7,32 moe-prefill Qwen4-35B-A3B 4df30604935dcdab
++7,32 moe-prefill Qwen4-35B-A3B-iq3xxs c793ffdd2bbfcfcf
+ 7,32 moe-workspace Flint 62538af9f5b76e6d
+ 7,32 moe-workspace Flint-iq3xxs ed74aeaf0203038d
+ 7,32 moe-workspace Inkling-2-Mini 2627b6b5f6d4936d
+@@ -5811,18 +5811,18 @@
+ 7,8 gdn-prefill kh16-vh48-p16640 2d0a72723d32e8c5
+ 7,8 gdn-prefill kh16-vh64-p20736 2d0a72723d32e8c5
+ 7,8 hyper-norm group-rows 6e742e4ba5f5e61b
+-7,8 moe-decode Flint 4e704064fc2c6ae4
+-7,8 moe-decode Flint-iq3xxs 32ffaa787727b550
+-7,8 moe-decode Inkling-2-Mini 31a848b3037bad33
+-7,8 moe-decode Inkling-2-Mini-iq3xxs 80947b4e6194ed87
+-7,8 moe-decode Qwen3.5-122B-A10B b37d577c57ae4c92
+-7,8 moe-decode Qwen3.5-122B-A10B-iq3xxs 500410064c47c0c6
+-7,8 moe-decode Qwen3.6-35B-A3B b17455903c3d28cc
+-7,8 moe-decode Qwen3.6-35B-A3B-iq3xxs e7de6e879b993400
+-7,8 moe-decode Qwen3.8-Flash-Next 15b7da4b3167b209
+-7,8 moe-decode Qwen3.8-Flash-Next-iq3xxs ae6268fe4349f1d5
+-7,8 moe-decode Qwen4-35B-A3B b17455903c3d28cc
+-7,8 moe-decode Qwen4-35B-A3B-iq3xxs e7de6e879b993400
++7,8 moe-decode Flint 75fdc9f4414e69d5
++7,8 moe-decode Flint-iq3xxs 9d543361146d250d
++7,8 moe-decode Inkling-2-Mini 18c3a640c7d1601d
++7,8 moe-decode Inkling-2-Mini-iq3xxs 67cbd78fbf4df245
++7,8 moe-decode Qwen3.5-122B-A10B 379a192c5c483d90
++7,8 moe-decode Qwen3.5-122B-A10B-iq3xxs e4832ebd4a1266fc
++7,8 moe-decode Qwen3.6-35B-A3B 717319123ddbdcfa
++7,8 moe-decode Qwen3.6-35B-A3B-iq3xxs d2d3e9ce978ffde6
++7,8 moe-decode Qwen3.8-Flash-Next 3e5c663576faf014
++7,8 moe-decode Qwen3.8-Flash-Next-iq3xxs 100a0032f53b75a8
++7,8 moe-decode Qwen4-35B-A3B 717319123ddbdcfa
++7,8 moe-decode Qwen4-35B-A3B-iq3xxs d2d3e9ce978ffde6
+ 7,8 moe-decode-step Flint 82e8d6501f045c51
+ 7,8 moe-decode-step Flint-iq3xxs e2ab6591c4e89a15
+ 7,8 moe-decode-step Inkling-2-Mini 29bb5586042bf315
+@@ -5835,18 +5835,18 @@
+ 7,8 moe-decode-step Qwen3.8-Flash-Next-iq3xxs 3c80b69a8d3c7cd6
+ 7,8 moe-decode-step Qwen4-35B-A3B 77c3c26581aa4fcf
+ 7,8 moe-decode-step Qwen4-35B-A3B-iq3xxs e5a685b61808e67f
+-7,8 moe-prefill Flint 13baa5d0813bbc9a
+-7,8 moe-prefill Flint-iq3xxs e07e83aecdb7de1a
+-7,8 moe-prefill Inkling-2-Mini 4a9849ad43d632ed
+-7,8 moe-prefill Inkling-2-Mini-iq3xxs 3851a0b527883b09
+-7,8 moe-prefill Qwen3.5-122B-A10B b274ad71f0d151e0
+-7,8 moe-prefill Qwen3.5-122B-A10B-iq3xxs 10504bd364fc5a40
+-7,8 moe-prefill Qwen3.6-35B-A3B 3697acf0eaf0acaf
+-7,8 moe-prefill Qwen3.6-35B-A3B-iq3xxs 211c950248aa9b3b
+-7,8 moe-prefill Qwen3.8-Flash-Next 62b6fa5d49d4f38c
+-7,8 moe-prefill Qwen3.8-Flash-Next-iq3xxs 16bf0ed538a2b3d0
+-7,8 moe-prefill Qwen4-35B-A3B 3697acf0eaf0acaf
+-7,8 moe-prefill Qwen4-35B-A3B-iq3xxs 211c950248aa9b3b
++7,8 moe-prefill Flint bc3592c14d2a0366
++7,8 moe-prefill Flint-iq3xxs 845f3f8f96758eba
++7,8 moe-prefill Inkling-2-Mini d5772e35eb85cd91
++7,8 moe-prefill Inkling-2-Mini-iq3xxs 699f3bc97c1570d1
++7,8 moe-prefill Qwen3.5-122B-A10B b72111698f5f046b
++7,8 moe-prefill Qwen3.5-122B-A10B-iq3xxs 09551d09738f75b7
++7,8 moe-prefill Qwen3.6-35B-A3B 4df30604935dcdab
++7,8 moe-prefill Qwen3.6-35B-A3B-iq3xxs c793ffdd2bbfcfcf
++7,8 moe-prefill Qwen3.8-Flash-Next ea5f38199ca61560
++7,8 moe-prefill Qwen3.8-Flash-Next-iq3xxs 49d16d6d08553bd4
++7,8 moe-prefill Qwen4-35B-A3B 4df30604935dcdab
++7,8 moe-prefill Qwen4-35B-A3B-iq3xxs c793ffdd2bbfcfcf
+ 7,8 moe-workspace Flint 62538af9f5b76e6d
+ 7,8 moe-workspace Flint-iq3xxs ed74aeaf0203038d
+ 7,8 moe-workspace Inkling-2-Mini 2627b6b5f6d4936d
+@@ -6254,18 +6254,18 @@
+ 8,10 gdn-prefill kh16-vh48-p16640 2d0a72723d32e8c5
+ 8,10 gdn-prefill kh16-vh64-p20736 2d0a72723d32e8c5
+ 8,10 hyper-norm group-rows 5554850a1d24f279
+-8,10 moe-decode Flint 4e704064fc2c6ae4
+-8,10 moe-decode Flint-iq3xxs 32ffaa787727b550
+-8,10 moe-decode Inkling-2-Mini 31a848b3037bad33
+-8,10 moe-decode Inkling-2-Mini-iq3xxs 80947b4e6194ed87
+-8,10 moe-decode Qwen3.5-122B-A10B b37d577c57ae4c92
+-8,10 moe-decode Qwen3.5-122B-A10B-iq3xxs 500410064c47c0c6
+-8,10 moe-decode Qwen3.6-35B-A3B b17455903c3d28cc
+-8,10 moe-decode Qwen3.6-35B-A3B-iq3xxs e7de6e879b993400
+-8,10 moe-decode Qwen3.8-Flash-Next 15b7da4b3167b209
+-8,10 moe-decode Qwen3.8-Flash-Next-iq3xxs ae6268fe4349f1d5
+-8,10 moe-decode Qwen4-35B-A3B b17455903c3d28cc
+-8,10 moe-decode Qwen4-35B-A3B-iq3xxs e7de6e879b993400
++8,10 moe-decode Flint 75fdc9f4414e69d5
++8,10 moe-decode Flint-iq3xxs 9d543361146d250d
++8,10 moe-decode Inkling-2-Mini 18c3a640c7d1601d
++8,10 moe-decode Inkling-2-Mini-iq3xxs 67cbd78fbf4df245
++8,10 moe-decode Qwen3.5-122B-A10B 379a192c5c483d90
++8,10 moe-decode Qwen3.5-122B-A10B-iq3xxs e4832ebd4a1266fc
++8,10 moe-decode Qwen3.6-35B-A3B 717319123ddbdcfa
++8,10 moe-decode Qwen3.6-35B-A3B-iq3xxs d2d3e9ce978ffde6
++8,10 moe-decode Qwen3.8-Flash-Next 3e5c663576faf014
++8,10 moe-decode Qwen3.8-Flash-Next-iq3xxs 100a0032f53b75a8
++8,10 moe-decode Qwen4-35B-A3B 717319123ddbdcfa
++8,10 moe-decode Qwen4-35B-A3B-iq3xxs d2d3e9ce978ffde6
+ 8,10 moe-decode-step Flint 82e8d6501f045c51
+ 8,10 moe-decode-step Flint-iq3xxs e2ab6591c4e89a15
+ 8,10 moe-decode-step Inkling-2-Mini 29bb5586042bf315
+@@ -6278,18 +6278,18 @@
+ 8,10 moe-decode-step Qwen3.8-Flash-Next-iq3xxs 3c80b69a8d3c7cd6
+ 8,10 moe-decode-step Qwen4-35B-A3B 77c3c26581aa4fcf
+ 8,10 moe-decode-step Qwen4-35B-A3B-iq3xxs e5a685b61808e67f
+-8,10 moe-prefill Flint 13baa5d0813bbc9a
+-8,10 moe-prefill Flint-iq3xxs e07e83aecdb7de1a
+-8,10 moe-prefill Inkling-2-Mini d875a6fd47475e1a
+-8,10 moe-prefill Inkling-2-Mini-iq3xxs c5829111a5544c52
+-8,10 moe-prefill Qwen3.5-122B-A10B b274ad71f0d151e0
+-8,10 moe-prefill Qwen3.5-122B-A10B-iq3xxs 10504bd364fc5a40
+-8,10 moe-prefill Qwen3.6-35B-A3B 3697acf0eaf0acaf
+-8,10 moe-prefill Qwen3.6-35B-A3B-iq3xxs 211c950248aa9b3b
+-8,10 moe-prefill Qwen3.8-Flash-Next 62b6fa5d49d4f38c
+-8,10 moe-prefill Qwen3.8-Flash-Next-iq3xxs 16bf0ed538a2b3d0
+-8,10 moe-prefill Qwen4-35B-A3B 3697acf0eaf0acaf
+-8,10 moe-prefill Qwen4-35B-A3B-iq3xxs 211c950248aa9b3b
++8,10 moe-prefill Flint bc3592c14d2a0366
++8,10 moe-prefill Flint-iq3xxs 845f3f8f96758eba
++8,10 moe-prefill Inkling-2-Mini 4188cd1ef38aec76
++8,10 moe-prefill Inkling-2-Mini-iq3xxs de643963e839c47a
++8,10 moe-prefill Qwen3.5-122B-A10B b72111698f5f046b
++8,10 moe-prefill Qwen3.5-122B-A10B-iq3xxs 09551d09738f75b7
++8,10 moe-prefill Qwen3.6-35B-A3B 4df30604935dcdab
++8,10 moe-prefill Qwen3.6-35B-A3B-iq3xxs c793ffdd2bbfcfcf
++8,10 moe-prefill Qwen3.8-Flash-Next ea5f38199ca61560
++8,10 moe-prefill Qwen3.8-Flash-Next-iq3xxs 49d16d6d08553bd4
++8,10 moe-prefill Qwen4-35B-A3B 4df30604935dcdab
++8,10 moe-prefill Qwen4-35B-A3B-iq3xxs c793ffdd2bbfcfcf
+ 8,10 moe-workspace Flint 62538af9f5b76e6d
+ 8,10 moe-workspace Flint-iq3xxs ed74aeaf0203038d
+ 8,10 moe-workspace Inkling-2-Mini a7db17497b3fc721
+@@ -6697,18 +6697,18 @@
+ 8,19 gdn-prefill kh16-vh48-p16640 49c6ff7fe51a3f63
+ 8,19 gdn-prefill kh16-vh64-p20736 49c6ff7fe51a3f63
+ 8,19 hyper-norm group-rows 77ebe91b7a652e8a
+-8,19 moe-decode Flint 4e704064fc2c6ae4
+-8,19 moe-decode Flint-iq3xxs 32ffaa787727b550
+-8,19 moe-decode Inkling-2-Mini 31a848b3037bad33
+-8,19 moe-decode Inkling-2-Mini-iq3xxs 80947b4e6194ed87
+-8,19 moe-decode Qwen3.5-122B-A10B b37d577c57ae4c92
+-8,19 moe-decode Qwen3.5-122B-A10B-iq3xxs 500410064c47c0c6
+-8,19 moe-decode Qwen3.6-35B-A3B b17455903c3d28cc
+-8,19 moe-decode Qwen3.6-35B-A3B-iq3xxs e7de6e879b993400
+-8,19 moe-decode Qwen3.8-Flash-Next 15b7da4b3167b209
+-8,19 moe-decode Qwen3.8-Flash-Next-iq3xxs ae6268fe4349f1d5
+-8,19 moe-decode Qwen4-35B-A3B b17455903c3d28cc
+-8,19 moe-decode Qwen4-35B-A3B-iq3xxs e7de6e879b993400
++8,19 moe-decode Flint 75fdc9f4414e69d5
++8,19 moe-decode Flint-iq3xxs 9d543361146d250d
++8,19 moe-decode Inkling-2-Mini 18c3a640c7d1601d
++8,19 moe-decode Inkling-2-Mini-iq3xxs 67cbd78fbf4df245
++8,19 moe-decode Qwen3.5-122B-A10B 379a192c5c483d90
++8,19 moe-decode Qwen3.5-122B-A10B-iq3xxs e4832ebd4a1266fc
++8,19 moe-decode Qwen3.6-35B-A3B 717319123ddbdcfa
++8,19 moe-decode Qwen3.6-35B-A3B-iq3xxs d2d3e9ce978ffde6
++8,19 moe-decode Qwen3.8-Flash-Next 3e5c663576faf014
++8,19 moe-decode Qwen3.8-Flash-Next-iq3xxs 100a0032f53b75a8
++8,19 moe-decode Qwen4-35B-A3B 717319123ddbdcfa
++8,19 moe-decode Qwen4-35B-A3B-iq3xxs d2d3e9ce978ffde6
+ 8,19 moe-decode-step Flint 82e8d6501f045c51
+ 8,19 moe-decode-step Flint-iq3xxs e2ab6591c4e89a15
+ 8,19 moe-decode-step Inkling-2-Mini 29bb5586042bf315
+@@ -6721,18 +6721,18 @@
+ 8,19 moe-decode-step Qwen3.8-Flash-Next-iq3xxs 3c80b69a8d3c7cd6
+ 8,19 moe-decode-step Qwen4-35B-A3B 77c3c26581aa4fcf
+ 8,19 moe-decode-step Qwen4-35B-A3B-iq3xxs e5a685b61808e67f
+-8,19 moe-prefill Flint 13baa5d0813bbc9a
+-8,19 moe-prefill Flint-iq3xxs e07e83aecdb7de1a
+-8,19 moe-prefill Inkling-2-Mini d875a6fd47475e1a
+-8,19 moe-prefill Inkling-2-Mini-iq3xxs c5829111a5544c52
+-8,19 moe-prefill Qwen3.5-122B-A10B b274ad71f0d151e0
+-8,19 moe-prefill Qwen3.5-122B-A10B-iq3xxs 10504bd364fc5a40
+-8,19 moe-prefill Qwen3.6-35B-A3B 3697acf0eaf0acaf
+-8,19 moe-prefill Qwen3.6-35B-A3B-iq3xxs 211c950248aa9b3b
+-8,19 moe-prefill Qwen3.8-Flash-Next 62b6fa5d49d4f38c
+-8,19 moe-prefill Qwen3.8-Flash-Next-iq3xxs 16bf0ed538a2b3d0
+-8,19 moe-prefill Qwen4-35B-A3B 3697acf0eaf0acaf
+-8,19 moe-prefill Qwen4-35B-A3B-iq3xxs 211c950248aa9b3b
++8,19 moe-prefill Flint bc3592c14d2a0366
++8,19 moe-prefill Flint-iq3xxs 845f3f8f96758eba
++8,19 moe-prefill Inkling-2-Mini 4188cd1ef38aec76
++8,19 moe-prefill Inkling-2-Mini-iq3xxs de643963e839c47a
++8,19 moe-prefill Qwen3.5-122B-A10B b72111698f5f046b
++8,19 moe-prefill Qwen3.5-122B-A10B-iq3xxs 09551d09738f75b7
++8,19 moe-prefill Qwen3.6-35B-A3B 4df30604935dcdab
++8,19 moe-prefill Qwen3.6-35B-A3B-iq3xxs c793ffdd2bbfcfcf
++8,19 moe-prefill Qwen3.8-Flash-Next ea5f38199ca61560
++8,19 moe-prefill Qwen3.8-Flash-Next-iq3xxs 49d16d6d08553bd4
++8,19 moe-prefill Qwen4-35B-A3B 4df30604935dcdab
++8,19 moe-prefill Qwen4-35B-A3B-iq3xxs c793ffdd2bbfcfcf
+ 8,19 moe-workspace Flint 62538af9f5b76e6d
+ 8,19 moe-workspace Flint-iq3xxs ed74aeaf0203038d
+ 8,19 moe-workspace Inkling-2-Mini a7db17497b3fc721
+@@ -7140,18 +7140,18 @@
+ 8,38 gdn-prefill kh16-vh48-p16640 8f999e898c385315
+ 8,38 gdn-prefill kh16-vh64-p20736 8f999e898c385315
+ 8,38 hyper-norm group-rows 92eee8ed199e4245
+-8,38 moe-decode Flint 4e704064fc2c6ae4
+-8,38 moe-decode Flint-iq3xxs 32ffaa787727b550
+-8,38 moe-decode Inkling-2-Mini 31a848b3037bad33
+-8,38 moe-decode Inkling-2-Mini-iq3xxs 80947b4e6194ed87
+-8,38 moe-decode Qwen3.5-122B-A10B b37d577c57ae4c92
+-8,38 moe-decode Qwen3.5-122B-A10B-iq3xxs 500410064c47c0c6
+-8,38 moe-decode Qwen3.6-35B-A3B b17455903c3d28cc
+-8,38 moe-decode Qwen3.6-35B-A3B-iq3xxs e7de6e879b993400
+-8,38 moe-decode Qwen3.8-Flash-Next 15b7da4b3167b209
+-8,38 moe-decode Qwen3.8-Flash-Next-iq3xxs ae6268fe4349f1d5
+-8,38 moe-decode Qwen4-35B-A3B b17455903c3d28cc
+-8,38 moe-decode Qwen4-35B-A3B-iq3xxs e7de6e879b993400
++8,38 moe-decode Flint 75fdc9f4414e69d5
++8,38 moe-decode Flint-iq3xxs 9d543361146d250d
++8,38 moe-decode Inkling-2-Mini 18c3a640c7d1601d
++8,38 moe-decode Inkling-2-Mini-iq3xxs 67cbd78fbf4df245
++8,38 moe-decode Qwen3.5-122B-A10B 379a192c5c483d90
++8,38 moe-decode Qwen3.5-122B-A10B-iq3xxs e4832ebd4a1266fc
++8,38 moe-decode Qwen3.6-35B-A3B 717319123ddbdcfa
++8,38 moe-decode Qwen3.6-35B-A3B-iq3xxs d2d3e9ce978ffde6
++8,38 moe-decode Qwen3.8-Flash-Next 3e5c663576faf014
++8,38 moe-decode Qwen3.8-Flash-Next-iq3xxs 100a0032f53b75a8
++8,38 moe-decode Qwen4-35B-A3B 717319123ddbdcfa
++8,38 moe-decode Qwen4-35B-A3B-iq3xxs d2d3e9ce978ffde6
+ 8,38 moe-decode-step Flint 82e8d6501f045c51
+ 8,38 moe-decode-step Flint-iq3xxs e2ab6591c4e89a15
+ 8,38 moe-decode-step Inkling-2-Mini 29bb5586042bf315
+@@ -7164,18 +7164,18 @@
+ 8,38 moe-decode-step Qwen3.8-Flash-Next-iq3xxs 3c80b69a8d3c7cd6
+ 8,38 moe-decode-step Qwen4-35B-A3B 77c3c26581aa4fcf
+ 8,38 moe-decode-step Qwen4-35B-A3B-iq3xxs e5a685b61808e67f
+-8,38 moe-prefill Flint 13baa5d0813bbc9a
+-8,38 moe-prefill Flint-iq3xxs e07e83aecdb7de1a
+-8,38 moe-prefill Inkling-2-Mini d875a6fd47475e1a
+-8,38 moe-prefill Inkling-2-Mini-iq3xxs c5829111a5544c52
+-8,38 moe-prefill Qwen3.5-122B-A10B b274ad71f0d151e0
+-8,38 moe-prefill Qwen3.5-122B-A10B-iq3xxs 10504bd364fc5a40
+-8,38 moe-prefill Qwen3.6-35B-A3B 3697acf0eaf0acaf
+-8,38 moe-prefill Qwen3.6-35B-A3B-iq3xxs 211c950248aa9b3b
+-8,38 moe-prefill Qwen3.8-Flash-Next 62b6fa5d49d4f38c
+-8,38 moe-prefill Qwen3.8-Flash-Next-iq3xxs 16bf0ed538a2b3d0
+-8,38 moe-prefill Qwen4-35B-A3B 3697acf0eaf0acaf
+-8,38 moe-prefill Qwen4-35B-A3B-iq3xxs 211c950248aa9b3b
++8,38 moe-prefill Flint bc3592c14d2a0366
++8,38 moe-prefill Flint-iq3xxs 845f3f8f96758eba
++8,38 moe-prefill Inkling-2-Mini 4188cd1ef38aec76
++8,38 moe-prefill Inkling-2-Mini-iq3xxs de643963e839c47a
++8,38 moe-prefill Qwen3.5-122B-A10B b72111698f5f046b
++8,38 moe-prefill Qwen3.5-122B-A10B-iq3xxs 09551d09738f75b7
++8,38 moe-prefill Qwen3.6-35B-A3B 4df30604935dcdab
++8,38 moe-prefill Qwen3.6-35B-A3B-iq3xxs c793ffdd2bbfcfcf
++8,38 moe-prefill Qwen3.8-Flash-Next ea5f38199ca61560
++8,38 moe-prefill Qwen3.8-Flash-Next-iq3xxs 49d16d6d08553bd4
++8,38 moe-prefill Qwen4-35B-A3B 4df30604935dcdab
++8,38 moe-prefill Qwen4-35B-A3B-iq3xxs c793ffdd2bbfcfcf
+ 8,38 moe-workspace Flint 62538af9f5b76e6d
+ 8,38 moe-workspace Flint-iq3xxs ed74aeaf0203038d
+ 8,38 moe-workspace Inkling-2-Mini a7db17497b3fc721
+diff --git a/dev/tests/engine/kernel_selection_test.cc b/dev/tests/engine/kernel_selection_test.cc
+index efefa44c..f117d877 100644
+--- a/dev/tests/engine/kernel_selection_test.cc
++++ b/dev/tests/engine/kernel_selection_test.cc
+@@ -835,7 +835,7 @@ void int8ExpertRoutings() {
+   });
+ }
+ 
+-// On Apple7 through Apple9 a MoE step of at most MOE_NARROW_ROWS (8) rows reads them in place
++// On Apple9 a MoE step of at most MOE_NARROW_ROWS (8) rows reads them in place
+ // (MoePlan::narrow), and one of 9 to 16 rows, a verify block or a short prefill
+ // chunk, gathers them onto 8-row tiles, as its rows route at most once per
+ // expert.
+@@ -850,10 +850,11 @@ void narrowMoeSteps() {
+         for (const StepKind step : {StepKind::Decode, StepKind::Prefill}) {
+           const MoePlan plan = plans.moe(shape, QuantizedSegment::kFloat32, rows, step);
+           const bool paired = family == 8 && cores == 38 && rows == 1 && step == StepKind::Decode &&
+-                              shape.sharedSlices == 1 && !shape.gateSoftcap && shape.hiddenSize % 64 == 0;
++                              shape.sharedSlices == 1 && !shape.gateSoftcap && !shape.trellisExperts &&
++                              shape.hiddenSize % 64 == 0;
+           test::require(plan.configuration().pairSingleRow == paired,
+                         "paired gate/up must stay on single-row steps of the 38-core Apple8");
+-          test::require(plan.narrow() == (rows <= MOE_NARROW_ROWS) && plan.tileRows() == 8,
++          test::require(plan.narrow() == (family == 9 && rows <= MOE_NARROW_ROWS) && plan.tileRows() == 8,
+                         std::to_string(family) + "," + std::to_string(cores) + " " + std::string(f.family) + ": a " +
+                             (step == StepKind::Decode ? "decode step" : "prefill chunk") + " of " +
+                             std::to_string(rows) + " rows runs " + std::to_string(plan.tileRows()) + "-row tiles, " +
+diff --git a/docs/m2-max-benchmark-results.md b/docs/m2-max-benchmark-results.md
+index 9ec33ddc..1e25016e 100644
+--- a/docs/m2-max-benchmark-results.md
++++ b/docs/m2-max-benchmark-results.md
+@@ -1,8 +1,8 @@
+ # Apple M2 Max 真实模型基准测试与第 0–4 项移植对比
+ 
+-初测 2026-12-11 · 复测 2026-12-14 · Apple M2 Max (38-core Apple8 GPU, 12-core CPU, 64 GiB 统一内存) · Qwen4-35B-A3B · Splash `m2max`
++初测 2026-12-11 · 复测 2026-12-14、2026-12-23 · Apple M2 Max (38-core Apple8 GPU, 12-core CPU, 64 GiB 统一内存) · Qwen4-35B-A3B · Splash `m2max`
+ 
+-**当前 `m2max` 保留 Apple7/8 的 1–8 行 MoE 直读，9–16 行恢复 gather。** [第 7 节](#7-单独复测-moe-原地读取上限)列出固定 16 行的交叉复测，[第 8 节](#8-列投影修复与单行解码)记录 #166 的输出修复与 #167 的单行测试。
++**1.9.1 的 MoE 仅在特定单行解码中配对，多行沿用上游，详见[第 9 节](#9-moe-单行配对复测)。** [第 7 节](#7-单独复测-moe-原地读取上限)列出固定 16 行的交叉复测，[第 8 节](#8-列投影修复与单行解码)记录 #166 的输出修复与 #167 的单行测试。
+ 
+ 第 1–6 节保留 12 月 11 日的[移植实验](./m2-max-porting-analysis.md)。下文 `m2max_new` 特指 `67d58c5a`。当时的服务级测试采用 A–B–C–C–B–A 六轮对称交叉顺序，串行执行以减小热态与频率漂移。
+ 
+@@ -118,7 +118,7 @@
+ 
+ ## 7. 单独复测 MoE 原地读取上限
+ 
+-2026-12-14，`daff3adc` 将 Apple7/8 的 [MoE 直读上限](../runtime/ops/KernelCalibration.hpp) 恢复为 **8 行**。在当前分支上，16 行版比 8 行版少 40 次 gather，融合 GPU 耗时平均增加 0.35%，墙钟耗时每 token 减少 0.21%。两项差异的配对区间均包含零，尚无稳定加速证据。
++2026-12-14，`daff3adc` 将 Apple7/8 的 [MoE 直读上限](../runtime/ops/KernelCalibration.hpp) 恢复为 **8 行**。在当时的分支上，16 行版比 8 行版少 40 次 gather，融合 GPU 耗时平均增加 0.35%，墙钟耗时每 token 减少 0.21%。两项差异的配对区间均包含零，尚无稳定加速证据。
+ 
+ ### 方法与版本
+ 
+@@ -169,3 +169,35 @@ build/engine-tests/decode-profile build/splash.metallib "$MODEL_ROOT" \
+ - **输出核对**。第 7 个计时 token 从 `60552` 恢复为上游的 `10776`。单行聊天、计数、双行聊天和 DFlash2 分别核对 48、128、48、34 个 token ID，共 258 个，全部与 `26030393` 相同。合入 [#167](https://github.com/paperniuk/splash/pull/167) 后的 `2b851e15` 也通过了这四组对照。该验证仅覆盖固定测试轨迹，`auto` 仍可能选择不同的验证行数。
+ - **独立 #166**。38 核 M2 Max 上按 ABBA 复测，单行 GPU 吞吐从 52.83 提升至 56.71 tok/s（+7.3%），四次输出摘要均为 `757939e8e98e3185`。
+ - **分支组合**。单行按 A–B–C–C–B–A 测量，每次 48 个周期。A 为 `fde4e64a`（57.01 tok/s），B 加入 #166（59.10 tok/s），C 再加入 #167（60.51 tok/s）。A 与 B 的输出摘要不同，B 和 C 均与上游一致。该组与独立 #166 的基线不同，不能叠加百分比或将单行吞吐变化直接用于预测 DFlash2 服务性能。
++
++## 9. MoE 单行配对复测
++
++2026-12-23，38 核 Apple M2 Max，64 GiB，macOS 27.4。比较上游 apple7-m1-1.9.1（`8f16763d`）、仅加入精简单行改动的上游版（`5f62c76d`），以及 `m2max` 调整前（`2df0440d`）和调整后的版本。两组对照分开测量。
++
++只在 38 核 Apple8 上为单行解码配对。路由专家的 Gate 和 Up 均须为 Q4_K，共享专家的两个格式须相同且为 Q4_K 或 Q8_0。按每层实际权重判断。SC117 的 UD-Q4_K_XL 在 40 个目标层中命中 24 层，另 16 层的 Q5_K 与 Q8_0 组合沿用上游分割归约。OpenUncensored 的 Q4_K_M 命中 40 层。多行和预填充沿用上游的 MoE 调度与着色器。
++
++### 与上游的单行对照
++
++| 模型 | 上游 ms/步 | 加入单行配对 ms/步 | 耗时变化 |
++|---|---:|---:|---:|
++| SC117 | 17.070 | 16.638 | -2.53% |
++| OpenUncensored | 16.204 | 15.669 | -3.30% |
++
++### 与原 m2max 的固定行数对照
++
++| 模型 | 模式 | 改动前 ms/步 | 改动后 ms/步 | 耗时变化 |
++|---|---|---:|---:|---:|
++| SC117 | 单行 | 16.873 | 16.605 | -1.59% |
++| SC117 | 两行复制 | 21.495 | 19.900 | -7.42% |
++| SC117 | 固定 8 行 | 29.295 | 28.810 | -1.66% |
++| OpenUncensored | 单行 | 15.212 | 15.175 | -0.25% |
++| OpenUncensored | 两行复制 | 20.845 | 19.062 | -8.55% |
++| OpenUncensored | 固定 8 行 | 28.720 | 28.043 | -2.36% |
++
++每组按 ABBA 顺序串行运行，每次 96 个解码周期，取后 88 步 GPU 时间中位数，再对每版各轮取均值。上游单行及 m2max 的 SC117 单行加跑 BAAB。固定行数时同一模型、模式的输出摘要均一致。两行复制用于触发内核，不能据此推算正常的生成吞吐。
++
++自动调度单独预热单行管线，并按上游分组采集验证成本，避免跳过单行采样点。自动模式会按实测成本改变验证行数，出现不同输出，不能将每个 token 的耗时差直接归因于单行优化。
++
++复测使用 `build/engine-tests/decode-profile build/splash.metallib MODEL_ROOT`，两个模型共用 Qwen4-35B-A3B-DFlash2 草稿。固定参数为 `--prompt chat --prompt-tokens 2048 --cycles 96 --answer-tokens 2048 --widths 1 --kv-format int8 --weights auto --activations bf16 --state-format fp32 --expert-memory auto --ple-memory auto --attribute off --census on --census-cycles 8 --step-log on`。固定模式加 `--verify-rows all`，分别配 `--plain 1`、`--plain 2` 或 `--step-rows 8`。自动模式加 `--verify-rows auto --warmups on --warmup-widths 1`。
++
++自动模式下，精简上游版与纯上游相比，OpenUncensored 的 GPU 单步耗时增加 0.15%，墙钟每 token 从 10.31 增至 10.65 ms（+3.2%）。八次中出现六种输出摘要，计时步骤均为多行，未直接调用单行配对。与原 m2max 相比，集成后的 OpenUncensored 墙钟每 token 从 12.90 降至 12.32 ms，SC117 从 11.50 降至 11.14 ms。自动模式的结果属于观察值，无法说明稳定提速或排除退化。
+diff --git a/docs/m2-max-porting-analysis.md b/docs/m2-max-porting-analysis.md
+index 666ff9be..17081013 100644
+--- a/docs/m2-max-porting-analysis.md
++++ b/docs/m2-max-porting-analysis.md
+@@ -1,15 +1,17 @@
+ # Apple M2 Max 推理优化移植与演进分析
+ 
+-2026-12-16 · Apple M2 Max (38-core Apple8) · Qwen4-35B-A3B · Splash `m2max`
++2026-12-23 · Apple M2 Max (38-core Apple8) · Qwen4-35B-A3B · Splash `m2max`
++
++**12 月 23 日更新。** 已合入 1.9.1 的 Apple7/8 上游分支（`8f16763d`）。MoE 多行解码和预填充沿用上游。38 核 M2 Max 的专用单行条件和测量结果见[解码对照](./m2-max-benchmark-results.md#9-moe-单行配对复测)。
+ 
+ **12 月 14 日更新。** `m2max` 已合入 [Shadow SAM（#168）](https://github.com/paperniuk/splash/pull/168) 的 `97e1ad57`，在自适应验证时为代码回写提供 JSON 转义和 diff 行前缀候选。升级时需同时更新 Python 服务端和原生引擎。详见[第 5.1 节的适用条件和实测限制](#51-strata-复查与-m2-max-实测2026-12-14)。
+ 
+-**当前分支基于 1.8.2。** 合入 [apple7-m1-1.8.2 的 `9fbac1ee`](https://github.com/paperniuk/splash/commit/9fbac1eeda90a5836629f0e8c01a4c333bb0d211)，稀疏注意力沿用新版的 KV 布局与 NVFP4 加载方式，保留本地 INT8 查询分块暂存。oQh 的 trellis 专家使用上游专用路径。下文历史测量仍对应各自的版本。
++**1.8.2 历史记录。** 合入 [apple7-m1-1.8.2 的 `9fbac1ee`](https://github.com/paperniuk/splash/commit/9fbac1eeda90a5836629f0e8c01a4c333bb0d211)，稀疏注意力沿用新版的 KV 布局与 NVFP4 加载方式，保留本地 INT8 查询分块暂存。oQh 的 trellis 专家使用上游专用路径。下文历史测量仍对应各自的版本。
+ 
+ 在 1.8.1 上，`3ffb048b` 修复 HyperLow 输出差异，`2b851e15` 加入单行 MoE 专用内核。`67d58c5a` 的第 1–3 项保留，第 4 项在 12 月 14 日独立复测后撤回。详见[分支复测](./m2-max-benchmark-results.md#7-单独复测-moe-原地读取上限)。
+ 
+ - **长上下文与预填充轨**：已完成 **Sparse Attention INT8 KV + Query 暂存**（Item 1，该内核解码 `-18.5%` ~ `-19.9%`、4K 预填充 `-11.4%`）、**Block Indexer XOR Swizzle + 零分 SIMD 归约**（Item 2，16K `score_tree` `-19.5%`）与 **MMA Prefill 128 线程 Split-K Staging**（Item 3，保留 `SplitStage = true`，经硬件归因剔除两项 38 核负收益改动）；后续面向超长上下文（`>= 64K`）推进 **QSA 历史分段 Top-K**（Item 7）及 **GDN Prefill v8 对照实测**（Item 8）。
+-- **DFlash2 服务**。Apple7/8 保留 1–8 行原地读取。9–16 行恢复 gather。3–4 行专家独立寄存器列路径（第 6 项）在 8–16 行 `pooled` 测试中慢约 10.5%，已归档至 `exp/m2max-moe-column-3-4-rows`（`85e21579`）。代码回写使用第 5.1 节的变换查找，仍由目标模型验证。
++- **DFlash2 服务**。Apple7/8 的多行 MoE 采用上游输入收集和内核。3–4 行专家独立寄存器列路径（第 6 项）在 8–16 行 `pooled` 测试中慢约 10.5%，已归档至 `exp/m2max-moe-column-3-4-rows`（`85e21579`）。代码回写使用第 5.1 节的变换查找，仍由目标模型验证。
+ - **单 token 解码**。已合入 [#166](https://github.com/paperniuk/splash/pull/166) 的有序下投影和 [#167](https://github.com/paperniuk/splash/pull/167) 的单行 Gate/Up。第 10 项的无分组静态网格仍是独立候选。
+ 
+ 本文基于源码对比与 38 核 M2 Max 硬件实测持续演进；所有新增内核与校准参数严格门控在 Apple7/8，保持 Apple9+ 执行计划零变更。
+@@ -18,7 +20,7 @@
+ 
+ | 来源 | 分支 / 固定提交 | 代码入口 / 链接 |
+ |---|---|---|
+-| Splash (`m2max`) | 1.8.2 / `9fbac1ee` + 本地 `b64b21f0`，历史基准 `67d58c5a` | [MoE 调度](../runtime/ops/MoE.cpp) · [内核校准](../runtime/ops/KernelCalibration.hpp) · [基准报告](./m2-max-benchmark-results.md) |
++| Splash (`m2max`) | 1.9.1 / `8f16763d`，本次调整前为 `2df0440d` | [MoE 调度](../runtime/ops/MoE.cpp) · [内核校准](../runtime/ops/KernelCalibration.hpp) · [基准报告](./m2-max-benchmark-results.md) |
+ | Splash PR #144 | `perf/apple7-m1-qwen4-kernels` / `159d7a1a`（底座 `1.7.8-m1`） | [paperniuk/splash#144](https://github.com/paperniuk/splash/pull/144) |
+ | Strata | `main` / [7db50583](https://github.com/Niko1221/Strata/tree/7db50583baa0cb355bcb156cd51651260c771546) → [68d642db](https://github.com/Niko1221/Strata/tree/68d642db54d4e41054f74ff09d9d173dbcaa446d) | `reference-only/Strata/engine/metal/` |
+ | llama.cpp | `master` / [d521ac52](https://github.com/ggml-org/llama.cpp/tree/d521ac526c4ab4e6669b1ef66a8903282e026e21) | `reference-only/llama.cpp/ggml/src/ggml-metal/` |
+@@ -29,7 +31,7 @@ Splash 源码链接指向本分支，历史测量按各节标注的提交复现
+ ### `m2max` 当前实现与来源
+ 
+ 1. **列投影与 Hyper-connection**。保留 `ec0a7e02` 的 `column_dot_live` 单行特化和每流一个 SIMD 组的融合上投影。`fde4e64a` 采用 1.8.1 的逐流归一化与小批量浮点投影。`3ffb048b` 恢复上游列分区策略，在符合条件的 1–2 行 HyperLow 下投影中使用[有序归约](../runtime/metal/kernels/decode/linear_gguf_ordered.metal)，修复旧 Split-K 改变 FP32 累加顺序导致的[输出分歧](./m2-max-benchmark-results.md#8-列投影修复与单行解码)。
+-2. **MoE**。`4dc37fdc`、`46589146` 和 `ec0a7e02` 引入按有效行数选择的 lane pairing 与 8 行直读。`2b851e15` 为 38 核 Apple8 上符合条件的 Q4_K、Q6_K 和 IQ4_XS 单行解码加入专用 Gate/Up 内核。`daff3adc` 撤回 `67d58c5a` 的 9–16 行扩展，保留单行路径。[执行计划](../runtime/ops/MoE.hpp) · [内核选择](../runtime/ops/KernelSelection.cpp) · [MMA 内核](../runtime/metal/kernels/shared/moe_gguf_mma.metal)
++2. **MoE**。单行解码使用专用 Gate/Up 的条件是 38 核 Apple8、一个共享专家、路由 Gate 和 Up 均为 Q4_K、共享 Gate 和 Up 同为 Q4_K 或同为 Q8_0。其他格式与多行步骤沿用上游。单行管线单独预热，自动验证仍采用上游的成本分组。[执行计划](../runtime/ops/MoE.hpp) · [内核选择](../runtime/ops/KernelSelection.cpp) · [MMA 内核](../runtime/metal/kernels/shared/moe_gguf_mma.metal)
+ 3. **Prefill ANE Offload**（`609cd077`、`1a0a4528`）：合入 `ops::AneMixer`，默认在 `m2max` 开启 gates-only 模式将 GDN / Attention 门控投影卸载至 FP16 ANE。[ANE Mixer](../runtime/ops/AneMixer.cpp#L115)
+ 4. **Sparse Attention INT8 KV 暂存、Block Indexer 优化与 Split-K 128 线程暂存**（`67d58c5a`）：为 INT8 KV 稀疏注意力启用 Query 分块暂存与 32-token `K/V/scale` 协作暂存（省 1 次屏障与 8× 重复读 K）；为 Apple7/8 Block Indexer 加入 16-byte XOR Swizzle 与首轮零桶 `simd_sum` 归约；为 Split-K 预填充启用 128 线程 `stage_half_group` 减半寄存器负载。[Sparse Attention](../runtime/metal/kernels/common/sparse_attention_sgf.h) · [Block Indexer](../runtime/metal/kernels/shared/block_indexer.metal) · [MMA Tile](../runtime/metal/kernels/common/gguf_mma_tile.h)
+ 
+@@ -46,7 +48,7 @@ Splash 源码链接指向本分支，历史测量按各节标注的提交复现
+ | **1** | ✅ 已完成 (`67d58c5a`) | 长上下文 / Prefill | Sparse Attention INT8 KV + Query 暂存 | PR #144 | **解码该内核 `-18.5%` ~ `-19.9%`**（16K: `2.162→1.738 ms`），**4K 预填充 `-11.4%`** | 已兼容 `SplashKvNvfp4` 并修复 `kValStride=36` 4 字节对齐读取 |
+ | **2** | ✅ 已完成 (`67d58c5a`) | 长上下文 / Prefill | Block Indexer XOR Swizzle + 零分 SIMD 归约 | PR #144 | **16K `score_tree_sgf` `-19.5%`**（`0.174→0.140 ms`）；保留 `kSelectBits=11` | 已剔除 1024 线程下触发动态下标栈溢出的 `vals[8]` 局部缓存 |
+ | **3** | ✅ 部分采用 (`67d58c5a`) | 长上下文 / Prefill | MMA Prefill 128 线程 Split-K Staging | PR #144 | **保留 `SplitStage=true`**（`split_bf16/bf16` 比值改善）；剔除两项退化子改动 | `kStride=kStep+4`（2-way bank conflict）与窄 N 分档（38 核尾波）实测退化已回退 |
+-| **4** | 已撤回（`daff3adc`） | DFlash2 服务 | Apple7/8 MMA 直读上限 8 → 16 行 | `67d58c5a` | 强制 16 行时，扩展版每步少 40 次 gather，平均 GPU 耗时增加 0.35% | 保留 8 行上限，16 行版归档于 `codex/apple78-moe16-retest` |
++| **4** | 已撤回（`daff3adc`） | DFlash2 服务 | Apple7/8 MMA 直读上限 8 → 16 行 | `67d58c5a` | 强制 16 行时，扩展版每步少 40 次 gather，平均 GPU 耗时增加 0.35% | 1.9.1 多行沿用上游，16 行版归档于 `codex/apple78-moe16-retest` |
+ | **5** | ⏳ 待推进 | DFlash2 服务 | 查找候选续写集中度信号（CPU 观测先行） | llama.cpp | 抑制发散前缀的无效复制链，把验证预算留给 DFlash2 | 纯 CPU、可并行实施；用有效 tok/s 而非接受率判优 |
+ | **5.1** | 已合入（`97e1ad57`） | 代码回写 | JSON 转义与 diff 行前缀查找 | Strata | `auto` 下缩短了两组代码回写的请求时间 | `all` 不启用，普通写作尚无稳定收益证据 |
+ | **6** | ❌ 实测归档 (`85e21579`) | DFlash2 服务 | 3–4 行专家独立寄存器列路径 | Strata、llama.cpp | 三种寄存器设计均通过验证但 8–16 行 `pooled` 慢于 8-row MMA **+10.5%** | Apple8 同 PSO 静态寄存器悬崖 + `8×8×8` 矩阵单元快于 96–128 条标量 FMA；已归档 `exp/m2max-moe-column-3-4-rows` |
+diff --git a/runtime/metal/abi/MoE.h b/runtime/metal/abi/MoE.h
+index b0177769..a95d904c 100644
+--- a/runtime/metal/abi/MoE.h
++++ b/runtime/metal/abi/MoE.h
+@@ -116,11 +116,6 @@ constexpr inline bool moe_mma_column_format(uint32_t format, uint32_t tile_rows)
+                              format == GGUF_FMT_Q6K || format == GGUF_FMT_Q3K));
+ }
+ 
+-// The MMA grid's column path. Q2_0 uses a separate paired gate/up kernel.
+-constexpr inline bool moe_mma_grid_column_format(uint32_t format, uint32_t tile_rows) {
+-  return format != GGUF_FMT_Q20 && moe_mma_column_format(format, tile_rows);
+-}
+-
+ // Whether an Apple7/8 MMA gate/up pass of `tile_rows`-row tiles whose formats are all `format` runs its grid at
+ // MOE_MMA_SPLIT times its column tiles (MoeGroupParams): the first of a tile's threadgroups runs its MMAs as before and
+ // the others return, while a column tile's threadgroups take a part of its columns each, a lane's column over a part
+diff --git a/runtime/metal/kernels/common/gguf_column_tile.h b/runtime/metal/kernels/common/gguf_column_tile.h
+index 2da4906a..a9a8d66d 100644
+--- a/runtime/metal/kernels/common/gguf_column_tile.h
++++ b/runtime/metal/kernels/common/gguf_column_tile.h
+@@ -32,10 +32,7 @@ constant constexpr bool kFp4Raw = Fp4Raw && (F::Id == GGUF_FMT_NVFP4 || F::Id ==
+ // rows of K, a multiple of 64, start 16-byte aligned in page-aligned buffers).
+ // Row r of the rows lies at row_at(r), each row's K inputs in order: a matrix's rows (column_dot), or rows a
+ // table names (the MoE gate/up pass's rows read in place, kernels/shared/moe_gguf.metal).
+-// PairedLanes assigns even groups to lanes 0-15 and odd groups to their partners.
+-// Only the lower lanes store the result. Adding each odd sum immediately after
+-// its even neighbour preserves the original order. K is a multiple of 64.
+-template <class F, ushort Rows, bool Fp4Raw = false, bool PairedLanes = false, class RowAt>
++template <class F, ushort Rows, bool Fp4Raw = false, class RowAt>
+ inline void column_dot_rows(RowAt row_at, uint rows, uint input_size, device uchar *w0, device uchar *w1,
+                             device uchar *meta, uint column, uint g_begin, uint g_end, threadgroup half2 *tl,
+                             thread float (&sums)[Rows]) {
+@@ -49,8 +46,7 @@ inline void column_dot_rows(RowAt row_at, uint rows, uint input_size, device uch
+   typename F::Payload w =
+       F::load(tw0 + ulong(g_begin) * QUANT_TILE_ROWS * F::P0, tw1 + ulong(g_begin) * QUANT_TILE_ROWS * F::P1);
+   typename F::Meta m = F::loadMeta(tmeta + ulong(g_begin / F::MetaGroups) * QUANT_TILE_ROWS * F::MetaBytes);
+-  constexpr uint stride = PairedLanes ? 2 : 1;
+-  for (uint g = g_begin; g < g_end; g += stride) {
++  for (uint g = g_begin; g < g_end; ++g) {
+     half4 v[8];   // v[i]: elements 4i..4i+3 of the group
+     float2 scale = float2(0.0f);
+     if constexpr (kFp4Raw<F, Fp4Raw>) {
+@@ -68,11 +64,10 @@ inline void column_dot_rows(RowAt row_at, uint rows, uint input_size, device uch
+                             v[4 + c] = hi;
+                           });
+     }
+-    const uint next = g + stride;
+-    if (next < g_end) {
+-      w = F::load(tw0 + ulong(next) * QUANT_TILE_ROWS * F::P0, tw1 + ulong(next) * QUANT_TILE_ROWS * F::P1);
+-      if (next / F::MetaGroups != g / F::MetaGroups)
+-        m = F::loadMeta(tmeta + ulong(next / F::MetaGroups) * QUANT_TILE_ROWS * F::MetaBytes);
++    if (g + 1 < g_end) {
++      w = F::load(tw0 + ulong(g + 1) * QUANT_TILE_ROWS * F::P0, tw1 + ulong(g + 1) * QUANT_TILE_ROWS * F::P1);
++      if ((g + 1) / F::MetaGroups != g / F::MetaGroups)
++        m = F::loadMeta(tmeta + ulong((g + 1) / F::MetaGroups) * QUANT_TILE_ROWS * F::MetaBytes);
+     }
+ #pragma unroll
+     for (ushort r = 0; r < Rows; ++r) {
+@@ -94,7 +89,6 @@ inline void column_dot_rows(RowAt row_at, uint rows, uint input_size, device uch
+       }
+       if constexpr (kFp4Raw<F, Fp4Raw>) sum = half_sums[0] * scale.x + half_sums[1] * scale.y;
+       sums[r] += sum;
+-      if constexpr (PairedLanes) sums[r] += simd_shuffle_down(sum, 16);
+     }
+   }
+ }
+@@ -129,11 +123,10 @@ inline void column_dot_rows_independent(RowInput row_input, uint rows, uint inpu
+ // column_dot of two weight sets over the same activations, as a gate/up pass needs them (moe_gguf_mma.metal): each
+ // set's chain runs in column_dot's order, so `first` and `second` are bitwise column_dot's sums, but the two chains
+ // run interleaved, so their FMAs overlap, and each activation load serves both.
+-template <class F, ushort Rows, class RowAt>
+-inline void column_dot_pair_rows(RowAt row_at, uint rows, uint input_size, device uchar *a0, device uchar *a1,
+-                                 device uchar *ameta, device uchar *b0, device uchar *b1, device uchar *bmeta,
+-                                 uint column, threadgroup half2 *tl, thread float (&first)[Rows],
+-                                 thread float (&second)[Rows]) {
++template <class F, ushort Rows>
++inline void column_dot_pair(device const bfloat *x, uint rows, uint input_size, device uchar *a0, device uchar *a1,
++                            device uchar *ameta, device uchar *b0, device uchar *b1, device uchar *bmeta, uint column,
++                            threadgroup half2 *tl, thread float (&first)[Rows], thread float (&second)[Rows]) {
+   const uint groups = input_size / 32, units = groups / F::MetaGroups;
+   const uint plane_tile = column / QUANT_TILE_ROWS, plane_row = column % QUANT_TILE_ROWS;
+   const ulong at = ulong(plane_tile) * groups * QUANT_TILE_ROWS + plane_row;
+@@ -167,7 +160,7 @@ inline void column_dot_pair_rows(RowAt row_at, uint rows, uint input_size, devic
+ #pragma unroll
+     for (ushort r = 0; r < Rows; ++r) {
+       if (r >= rows) break;
+-      device const uint4 *xr = reinterpret_cast<device const uint4 *>(row_at(r) + g * 32);
++      device const uint4 *xr = reinterpret_cast<device const uint4 *>(x + ulong(r) * input_size + g * 32);
+       float sa = 0.0f, sb = 0.0f;
+ #pragma unroll
+       for (ushort i = 0; i < 8; ++i) {
+diff --git a/runtime/metal/kernels/shared/moe_gguf_mma.metal b/runtime/metal/kernels/shared/moe_gguf_mma.metal
+index f9fa7c82..958b2bb5 100644
+--- a/runtime/metal/kernels/shared/moe_gguf_mma.metal
++++ b/runtime/metal/kernels/shared/moe_gguf_mma.metal
+@@ -26,25 +26,14 @@ inline void load_inputs(RoutedInputPair pair, uint, uint k0, sgmatrix::Lane lane
+ }
+ }
+ 
+-template <ushort Rows, uint Routes>
+-inline auto moe_mma_inputs(device bfloat *input, device const uchar *direct_routes, device const uint *grouped_routes,
+-                           MoeTileDescriptor tile, uint width, uint input_rows, uint routes_per_row,
+-                           sgmatrix::Lane lane) {
++template <uint Routes>
++inline auto moe_mma_inputs(device bfloat *input, device const uchar *routes, MoeTileDescriptor tile,
++                           uint width, sgmatrix::Lane lane) {
+   if constexpr (Routes) {
+-    device const uint *grouped = reinterpret_cast<device const uint *>(direct_routes) + tile.first_row;
++    device const uint *grouped = reinterpret_cast<device const uint *>(routes) + tile.first_row;
+     const uint last = tile.rows - 1;
+     return RoutedInputPair{input + ulong(grouped[min(uint(lane.fn), last)] / Routes) * width,
+                            input + ulong(grouped[min(uint(lane.fn) + 1, last)] / Routes) * width};
+-  } else if constexpr (Rows == 8) {
+-    const uint last = tile.rows - 1;
+-    if (input_rows) {
+-      device const uint *grouped = grouped_routes + tile.first_row;
+-      return RoutedInputPair{input + ulong(grouped[min(uint(lane.fn), last)] / routes_per_row) * width,
+-                             input + ulong(grouped[min(uint(lane.fn) + 1, last)] / routes_per_row) * width};
+-    }
+-    device const bfloat *x = input + ulong(tile.first_row) * width;
+-    return RoutedInputPair{x + ulong(min(uint(lane.fn), last)) * width,
+-                           x + ulong(min(uint(lane.fn) + 1, last)) * width};
+   } else {
+     return input + ulong(tile.first_row) * width;
+   }
+@@ -105,7 +94,7 @@ inline void moe_mma_store(thread float2 (&acc)[FN][FM], sgmatrix::Lane l, uint l
+ // run on their own paths). Their path is in the 8-row passes alone: in the 32-row pass it gained 6-12% on Flash-Next's
+ // 64- and 128-row prefill chunks but cost its 2048-row chunk 0.6% with IQ2_XXS experts (M2 Max).
+ template <ushort Rows> constexpr bool moe_mma_grid_column_format(uint format) {
+-  return moe_mma_grid_column_format(format, Rows);
++  return format != FmtQ20::Id && moe_mma_column_format(format, Rows);
+ }
+ // Whether one of a pass's formats (function constants 0 to Count - 1) is such a grid format: a constant of the
+ // pipeline, so a pass of none holds none of their column path, and Q2_0's pipelines stay as they were.
+@@ -356,9 +345,8 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+                                         device uchar *usmeta [[buffer(8)]], device bfloat *output [[buffer(9)]],
+                                         device const uint *slots [[buffer(10)]],
+                                         device const float *expert_scales [[buffer(11)]],
+-                                        device const uint *grouped_routes [[buffer(12)]],
+-                                        constant MoeGgufGateUpParams &p [[buffer(13)]],
+-                                        constant ulong *chunks [[buffer(14)]],
++                                        constant MoeGgufGateUpParams &p [[buffer(12)]],
++                                        constant ulong *chunks [[buffer(13)]],
+                                         uint2 group [[threadgroup_position_in_grid]],
+                                         uint simd_lane [[thread_index_in_simdgroup]],
+                                         uint simd_group [[simdgroup_index_in_threadgroup]]) {
+@@ -377,12 +365,9 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+   static_assert(!Routes || (Rows == 8 && Shared == 0), "direct input uses one routed fragment");
+   device bfloat *x = Routes ? input : input + ulong(tile.first_row) * K;
+   const ulong out = ulong(tile.first_row) * N;
+-  // The grouping writes the same column count for all three gate/up grids.
+-  // A full column tile reuses weights across rows. A partial tile can instead
+-  // use the extra threadgroups to split its columns between pairs of lanes.
+-  const bool splitPass = moe_mma_split_pass<Rows, 4>();
+-  const bool split = splitPass || (moe_mma_grid_column_pass<Rows, 4>() &&
+-      reinterpret_cast<device const MoeTileCount *>(tile_count)->gate_up_grid[0] > N / kColumns);
++  // A split pass's MOE_MMA_SPLIT threadgroups (moe_mma_split_format): the first runs an MMA tile, and of a column
++  // tile each takes its part of the 32 columns.
++  const bool split = moe_mma_split_pass<Rows, 4>();
+   const uint tile_x = split ? group.x / MOE_MMA_SPLIT : group.x, part = split ? group.x % MOE_MMA_SPLIT : 0;
+   const uint origin = tile_x * kColumns, thread_index = simd_group * 32 + simd_lane;
+   const bool up = simd_group == 1;
+@@ -392,16 +377,12 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+   const auto row_input = [&](uint r) -> device const bfloat * {
+     if constexpr (Routes)
+       return input + ulong(reinterpret_cast<device const uint *>(gsw0)[tile.first_row + r] / Routes) * K;
+-    else if (p.input_rows)
+-      return input + ulong(grouped_routes[tile.first_row + r] / p.routes_per_row) * K;
+     else
+       return x + ulong(r) * K;
+   };
+   const bool column = kMmaMoeColumnTiles && moe_column_tile(tiles, t) &&
+                       (!Routes || (moe_mma_grid_column_format<Rows>(gs.format) &&
+                                    moe_mma_grid_column_format<Rows>(us.format)));
+-  const bool splitTile = split && column && (splitPass || tile.rows < GGUF_COLUMN_ROWS);
+-  if (part && !splitTile) return;
+   const bool q20 = moe_mma_q20_pass<4>() && column;
+   const bool gate_column = q20 && gs.format == FmtQ20::Id, up_column = q20 && us.format == FmtQ20::Id;
+   const bool grid = moe_mma_grid_column_pass<Rows, 4>() && column;
+@@ -420,8 +401,8 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+     // Q2_0 has no pair table, so tl is left unfilled here on purpose.
+     const uint pair_column = origin + simd_group * kColumns + simd_lane;
+     float g[GGUF_COLUMN_ROWS], u[GGUF_COLUMN_ROWS];
+-    column_dot_pair_rows<FmtQ20, GGUF_COLUMN_ROWS>(row_input, tile.rows, K, gs.w0, gs.w1, gs.meta, us.w0, us.w1,
+-                                                   us.meta, pair_column, tl, g, u);
++    column_dot_pair<FmtQ20, GGUF_COLUMN_ROWS>(x, tile.rows, K, gs.w0, gs.w1, gs.meta, us.w0, us.w1, us.meta,
++                                                  pair_column, tl, g, u);
+     const float gate_scale = moe_expert_scale(expert_scales, tile.expert, p.experts, 0);
+     const float up_scale = moe_expert_scale(expert_scales, tile.expert, p.experts, 1);
+     for (uint row = 0; row < tile.rows; ++row)
+@@ -447,23 +428,11 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+   const auto gated = [&](float v, uint row, uint column) {
+     return product(v * scale, gate[l.fn * kColumns + l.fm + (row * kColumns + column)]);
+   };
+-  if (splitTile) {
++  if (split && column) {
+     // Each simdgroup its projection's columns of the threadgroup's part; the gate parks bf16(gate) for the up.
+-    float sums[GGUF_COLUMN_ROWS] = {};
++    float sums[GGUF_COLUMN_ROWS];
+     const uint first = origin + part * kSplitWidth;
+-    if (splitPass) {
+-      moe_mma_split_column<Rows, 4>(s.format, row_input, tile.rows, K, s, first, simd_lane, table, sums);
+-    } else {
+-      // The partial tile has one live row. Add adjacent groups in order.
+-      static_assert(MOE_MMA_SPLIT == 2 && GGUF_COLUMN_ROWS == 2);
+-      moe_mma_grid_column<Rows, 4>(s.format, [&](auto f) {
+-        float one[1];
+-        column_dot_rows<decltype(f), 1, true, true>(row_input, 1, K, s.w0, s.w1, s.meta,
+-                                                   first + simd_lane % kSplitWidth, simd_lane / kSplitWidth,
+-                                                   K / 32, table, one);
+-        sums[0] = one[0];
+-      });
+-    }
++    moe_mma_split_column<Rows, 4>(s.format, row_input, tile.rows, K, s, first, simd_lane, table, sums);
+     if (!up && simd_lane < kSplitWidth)
+       for (uint row = 0; row < tile.rows; ++row) gate[row * kColumns + simd_lane] = bfloat(sums[row] * scale);
+     threadgroup_barrier(mem_flags::mem_threadgroup);
+@@ -472,6 +441,7 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+         output[out + ulong(row) * N + first + simd_lane] = product(sums[row] * scale, gate[row * kColumns + simd_lane]);
+     return;
+   }
++  if (split && part) return;
+   if (column) {
+     // At most GGUF_COLUMN_ROWS live rows, one fragment. Each simdgroup sums its projection on its own tile, the
+     // gate parks bf16(gate) in its stage, and both meet at the one barrier before the up writes the products: the
+@@ -482,19 +452,17 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+     float2 acc[FN][1];
+     const bool on_grid = up ? up_grid : gate_grid, on_dot = on_column || on_grid;
+     if (on_column) {
+-      column_dot_rows<FmtQ20, GGUF_COLUMN_ROWS>(row_input, tile.rows, K, s.w0, s.w1, s.meta, origin + simd_lane, 0,
+-                                                K / 32, table, sums);
++      column_dot<FmtQ20, GGUF_COLUMN_ROWS>(x, tile.rows, K, s.w0, s.w1, s.meta, origin + simd_lane, 0, K / 32,
++                                               table, sums);
+     } else if (on_grid) {
+       moe_mma_grid_column<Rows, 4>(s.format, [&](auto f) {
+         moe_mma_column<decltype(f), GGUF_COLUMN_ROWS, false>(row_input, tile.rows, K, s.w0, s.w1, s.meta,
+                                                              origin + simd_lane, 0, K / 32, table, sums);
+       });
+     } else {
+-      const auto inputs = moe_mma_inputs<Rows, Routes>(input, gsw0, grouped_routes, tile, K, p.input_rows,
+-                                                       p.routes_per_row, l);
+       zero(acc);
+       moe_mma_formats<4>()(s.format, [&](auto f) {
+-        accumulate<decltype(f), 1, Rows == 8>(inputs, s.w0, s.w1, s.meta, K, origin, my, table, simd_lane, 0, K / kStep,
++        accumulate<decltype(f), 1, Rows == 8>(x, s.w0, s.w1, s.meta, K, origin, my, table, simd_lane, 0, K / kStep,
+                                               acc);
+       });
+     }
+@@ -514,8 +482,7 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+     return;
+   }
+   // Both simdgroups run the MMAs of the tile's live rows, which the tile gives them alike.
+-  const auto inputs = moe_mma_inputs<Rows, Routes>(input, gsw0, grouped_routes, tile, K, p.input_rows,
+-                                                   p.routes_per_row, l);
++  const auto inputs = moe_mma_inputs<Routes>(input, gsw0, tile, K, l);
+   moe_mma_live_rows<Rows>(tile.rows, [&](auto fragments) {
+     constexpr uint FM = decltype(fragments)::value;
+     float2 acc[FN][FM];
+@@ -537,8 +504,7 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+ using MoeExpertGgufMmaGateUpKernel = void(device bfloat *, device const MoeTileDescriptor *, device const uint *,
+                                           device uchar *, device uchar *, device uchar *, device uchar *,
+                                           device uchar *, device uchar *, device bfloat *, device const uint *,
+-                                          device const float *, device const uint *, constant MoeGgufGateUpParams &,
+-                                          constant ulong *, uint2, uint, uint);
++                                          device const float *, constant MoeGgufGateUpParams &, constant ulong *, uint2, uint, uint);
+ #define MOE_MMA_GATE_UP(R)                                                                                      \
+   template [[host_name("moe_expert_gguf_mma_m" #R "_gate_up")]] kernel MoeExpertGgufMmaGateUpKernel            \
+       moe_expert_gguf_mma_gate_up<R, 1, 1>;                                                                     \
+diff --git a/runtime/model/Runtime.cpp b/runtime/model/Runtime.cpp
+index acf03648..b857c888 100644
+--- a/runtime/model/Runtime.cpp
++++ b/runtime/model/Runtime.cpp
+@@ -911,6 +911,7 @@ struct Runtime::Impl {
+     const bool trellis = std::ranges::any_of(geometry.target.decodeProjections, &ops::ProjectionShape::trellis);
+     ops::DecodeRowKernels pricedKernels = rowKernels;
+     pricedKernels.trellis = trellis;
++    pricedKernels.pricing = true;
+     const std::vector<uint32_t> pricedClasses = operators.decodeRowClasses(mostStepRows, moe, pricedKernels);
+     measuredLanes = ExecutionLimits::measuredLanes(geometry.target.lanes);
+     prefillClasses = operators.prefillRowClasses(moe, geometry.target.hyperConnected());
+diff --git a/runtime/ops/ExecutionPlans.cpp b/runtime/ops/ExecutionPlans.cpp
+index e302d0b3..048efa5e 100644
+--- a/runtime/ops/ExecutionPlans.cpp
++++ b/runtime/ops/ExecutionPlans.cpp
+@@ -222,6 +222,9 @@ std::vector<uint32_t> ExecutionPlans::decodeRowClasses(uint32_t mostRows,
+     MoeConfig config{};
+     if (moe)
+       config = selectMoe(calibration(), linear_.int8Activations(), StepKind::Decode, moe->first, moe->second, rows);
++    // A one-row-only class is omitted by StepCosts as anchor-only, losing the first point of a rising class.
++    // Ignore pairing only for pricing. Warmup still needs both the paired and the original gate/up pipelines.
++    if (kernels.pricing) config.pairSingleRow = false;
+     const std::tuple key{tile, tileRows, second,
+                          int8.decodeInt8 ? Linear::plan(rotated, int8, FloatOutput::BFloat16).storageRows() : 0,
+                          floatTileRows(calibration(), rows), config,
+diff --git a/runtime/ops/ExecutionPlans.hpp b/runtime/ops/ExecutionPlans.hpp
+index c040b5c5..fe77e0ae 100644
+--- a/runtime/ops/ExecutionPlans.hpp
++++ b/runtime/ops/ExecutionPlans.hpp
+@@ -35,6 +35,8 @@ struct DecodeRowKernels final {
+   bool hyperNorms = false;
+   bool decodeInt8 = false;
+   bool trellis = false;
++  // Warm the one-row paired pipeline separately, but retain the upstream cost classes for verification.
++  bool pricing = false;
+ };
+ 
+ // The device's plans of every operator a model runs, at the runtime's
+diff --git a/runtime/ops/KernelCalibration.hpp b/runtime/ops/KernelCalibration.hpp
+index 0c5f5b96..56b9b313 100644
+--- a/runtime/ops/KernelCalibration.hpp
++++ b/runtime/ops/KernelCalibration.hpp
+@@ -359,8 +359,6 @@ struct MoeCalibration final {
+   // tiles while its routes average at most this many an expert: Apple7's
+   // (kApple7Moe); one elsewhere.
+   uint32_t softcapPrefillSmallTileRoutes = 1;
+-  bool pairColumnLanes = false;
+-  // Dedicated single-row pass, independent of the general per-tile lane pairing.
+   bool pairSingleRow = false;
+ };
+ 
+@@ -1049,12 +1047,6 @@ inline constexpr AttentionCalibration kApple9SmallAttention = [] {
+ 
+ // ---- MoE experts ------------------------------------------------------------
+ 
+-// Wide Apple7/8 GPUs split one-row MoE gate/up column tiles across lane pairs
+-// to double column threadgroups while keeping multi-row verify steps unsplit:
+-// Qwen4-35B-A3B's one-row expert passes take 0.0778 ms against 0.0897 unsplit
+-// on a 38-core M2 Max.
+-inline constexpr uint32_t kApple7PairColumnFromCores = 24;
+-
+ // The most rows of a step that chains its two passes on the matrix tile
+ // (MoeCalibration::matrixChainedRows, gridChainedRows). A layer of the 35B's
+ // shape, its rows blocks of 8 of different texts as lanes hold them, chained
+@@ -1208,15 +1200,15 @@ inline KernelCalibration KernelCalibration::of(const DeviceCapabilities &device)
+   // Apple9's attention with relative attention's register decode tile, and no
+   // accelerators (MatmulLanes::Pairs).
+   if (gpu == GpuClass::Apple7) {
+-    if (device.appleGpuFamily == 7) moe = kApple7Moe;
+-    moe.pairColumnLanes = cores >= kApple7PairColumnFromCores;
++    // Only the 38-core Apple8 has measurements for the paired single-row pass.
++    // A missing core count must leave the original grid and kernel in place.
+     moe.pairSingleRow = device.appleGpuFamily == 8 && device.gpuCoreCount == 38;
+     attention = kApple9Attention;
+     attention.cores = cores;
+     attention.matmulLanes = lanes;
+     attention.registerRelative = true;
+     return {cores, lanes, kApple7Projection, kApple9FloatTile, kApple9DenseTile, attention,
+-            moe, kApple10Draft, kApple7Gdn, kHyperNorm,
++            device.appleGpuFamily == 7 ? kApple7Moe : moe, kApple10Draft, kApple7Gdn, kHyperNorm,
+             kApple9MessageGate, device.memoryBytesPerSecond, true};
+   }
+   if (gpu != GpuClass::Apple9)
+diff --git a/runtime/ops/KernelSelection.cpp b/runtime/ops/KernelSelection.cpp
+index 3611d158..cc8fa6fe 100644
+--- a/runtime/ops/KernelSelection.cpp
++++ b/runtime/ops/KernelSelection.cpp
+@@ -854,9 +854,9 @@ MoeConfig selectMoe(const KernelCalibration &calibration, Int8Activations int8Ac
+   const uint64_t routes = uint64_t{rows} * shape.expertsPerToken;
+   MoeConfig config;
+   config.ggufTile = calibration.simdgroupMma ? MoeGgufTile::Mma : MoeGgufTile::Staged;
+-  config.pairColumnLanes = calibration.moe.pairColumnLanes;
+   config.pairSingleRow = calibration.moe.pairSingleRow && step == StepKind::Decode && rows == 1 &&
+-                         shape.sharedSlices == 1 && !shape.gateSoftcap && shape.hiddenSize % 64 == 0;
++                         shape.sharedSlices == 1 && !shape.gateSoftcap && !shape.trellisExperts &&
++                         shape.hiddenSize % 64 == 0;
+   config.router = selectFloatPlan(calibration, rows, shape.experts, routerFormat, shape.hiddenSize);
+   config.int8Passes = shape.int8Experts && int8PrefillPaths(calibration, int8Activations, step) &&
+                       rows > kMaximumDecodeTileRows && routes >= uint64_t{kInt8PassRoutesPerExpert} * shape.experts;
+diff --git a/runtime/ops/MoE.cpp b/runtime/ops/MoE.cpp
+index d247158c..deb903d1 100644
+--- a/runtime/ops/MoE.cpp
++++ b/runtime/ops/MoE.cpp
+@@ -145,13 +145,6 @@ std::string routingKernel(std::string name, MoeShape shape, std::string_view Com
+   return name;
+ }
+ 
+-// The formats the gate/up pipeline holds, including the shared slices where present.
+-std::array<uint32_t, 4> gateUpFormats(const MoePlan &plan, const BlockMoeWeights &weights) {
+-  const bool shared = plan.shape().sharedSlices != 0;
+-  return {weights.gate.routed.formatId, shared ? weights.gate.shared.formatId : weights.gate.routed.formatId,
+-          weights.up.routed.formatId, shared ? weights.up.shared.formatId : weights.up.routed.formatId};
+-}
+-
+ // The formats an expert pass decodes, its pipeline's function constants
+ // (metal/abi/MoE.h MOE_CONSTANT_*): each once in ascending order, the last
+ // repeated past them, so passes of one format set share a pipeline
+@@ -164,21 +157,16 @@ std::array<uint32_t, Count> passFormats(std::array<uint32_t, Count> formats) {
+   return formats;
+ }
+ 
+-// With a single input row, every routed expert and the shared expert read
+-// that same row. Pair lanes only for column formats whose normal pass sums
+-// whole groups in order. The split formats use a different reduction.
++// One row supplies every route. Only these gate/up combinations have a measured win on the 38-core M2 Max.
++// Q5_K routed with Q8_0 shared already splits K and must keep its existing reduction order.
+ bool pairedInput(const MoePlan &plan, const BlockMoeWeights &weights) {
+-  const MoeShape shape = plan.shape();
+-  if (!plan.configuration().pairSingleRow || !plan.narrow() || plan.rows() != 1 ||
+-      plan.configuration().ggufTile != MoeGgufTile::Mma || shape.sharedSlices != 1 || shape.gateSoftcap ||
+-      shape.hiddenSize % 64 != 0)
++  if (!plan.configuration().pairSingleRow || plan.rows() != 1 || plan.tileRows() != 8 ||
++      plan.configuration().ggufTile != MoeGgufTile::Mma || plan.shape().sharedSlices != 1 ||
++      plan.shape().gateSoftcap || plan.shape().hiddenSize % 64 != 0)
+     return false;
+-  const auto supported = [](uint32_t f) {
+-    return f == GGUF_FMT_Q4K || f == GGUF_FMT_Q6K || f == GGUF_FMT_IQ4XS;
+-  };
+-  return weights.gate.routed.formatId == weights.up.routed.formatId &&
+-         weights.gate.shared.formatId == weights.up.shared.formatId &&
+-         supported(weights.gate.routed.formatId) && supported(weights.gate.shared.formatId);
++  const uint32_t shared = weights.gate.shared.formatId;
++  return weights.gate.routed.formatId == GGUF_FMT_Q4K && weights.up.routed.formatId == GGUF_FMT_Q4K &&
++         weights.up.shared.formatId == shared && (shared == GGUF_FMT_Q4K || shared == GGUF_FMT_Q80);
+ }
+ 
+ // The expert passes over the grouped tiles `range` names (MOE_TILES_*), each
+@@ -260,16 +248,17 @@ void addExperts(metal::CommandGraph &graph, const MoeBuffers &buffers, const Blo
+     graph.addresses(weights.chunks.planes());
+     return;
+   }
++  // An Apple7/8 direct pass (routed8) reads the step's rows in place through the grouped routes, which it binds in
++  // the shared gate's first plane slot.
+   const bool paired = pairedInput(plan, weights);
+   metal::BufferList gateUpBuffers{
+-      (direct || plan.readsInPlace()) ? buffers.input : scratch.groupedInput, scratch.tileDescriptors, scratch.tileCount,
+-      direct ? scratch.groupedRoutes : gate.shared.plane0, gate.shared.plane1Slot(), gate.shared.meta,
+-      up.shared.plane0, up.shared.plane1Slot(), up.shared.meta, scratch.expertIntermediate, slots,
++      (direct || paired || plan.readsInPlace()) ? buffers.input : scratch.groupedInput, scratch.tileDescriptors,
++      scratch.tileCount, direct ? scratch.groupedRoutes : gate.shared.plane0, gate.shared.plane1Slot(),
++      gate.shared.meta, up.shared.plane0, up.shared.plane1Slot(), up.shared.meta, scratch.expertIntermediate, slots,
+       weights.expertScales};
+-  // The dedicated kernel reads the only input row directly. Other passes
+-  // keep grouped routes in slot 12 for the in-place multi-row path.
+-  if (!paired) gateUpBuffers.push_back(scratch.groupedRoutes);
+-  const std::string pass = paired ? "_paired_gate_up" : mixed ? "_gate_up_mixed" : "_gate_up";
++  // Only staged kernels bind grouped routes in a separate slot.
++  if (!mma) gateUpBuffers.push_back(scratch.groupedRoutes);
++  const char *pass = paired ? "_paired_gate_up" : mixed ? "_gate_up_mixed" : "_gate_up";
+   graph.add(kernel + pass + slices + activation + (direct ? "_routed8" : ""),
+             std::move(gateUpBuffers), gateUpParams, {group.gate_up_columns, tiles, 1}, gateUpGrid,
+             {GGUF_STAGED_THREADS, 1, 1});
+@@ -343,16 +332,16 @@ namespace {
+ MoeGroupParams groupParams(const MoePlan &plan, const BlockMoeWeights &weights, const MoeBuffers &buffers) {
+   const MoeShape shape = plan.shape();
+   const bool trellis = weights.gate.routed.isTrellis();
+-  // Size the grid for the column kernels. Larger expert tiles use the first
+-  // threadgroup of each pair, regardless of how many requests supplied the rows.
+-  const auto formats = gateUpFormats(plan, weights);
+-  const auto supports = [&](auto predicate) {
+-    return std::ranges::all_of(formats, [&](uint32_t f) { return predicate(f, plan.tileRows()); });
+-  };
+-  const bool split = !trellis && plan.configuration().ggufTile == MoeGgufTile::Mma &&
+-                     (pairedInput(plan, weights) || supports(moe_mma_split_format) ||
+-                      (plan.configuration().pairColumnLanes && plan.rows() <= GGUF_COLUMN_ROWS &&
+-                       shape.hiddenSize % 64 == 0 && supports(moe_mma_grid_column_format)));
++  // Apple7/8's gate/up pass of split formats runs twice the column tiles (moe_mma_split_format), by the formats its
++  // kernel is specialized for (addExperts).
++  const bool mma = plan.configuration().ggufTile == MoeGgufTile::Mma;
++  const uint32_t gf = shape.sharedSlices ? weights.gate.shared.formatId : weights.gate.routed.formatId;
++  const uint32_t uf = shape.sharedSlices ? weights.up.shared.formatId : weights.up.routed.formatId;
++  const std::array formats{weights.gate.routed.formatId, gf, weights.up.routed.formatId, uf};
++  const bool split = !trellis && mma &&
++                     (pairedInput(plan, weights) || std::ranges::all_of(formats, [&](uint32_t f) {
++                        return moe_mma_split_format(f, plan.tileRows());
++                      }));
+   // A streamed block's passes run around its load, apart (MoE::addRouted).
+   MoeGroupParams group{plan.rows(), shape.expertsPerToken, plan.tileRows(), shape.experts,
+                        shape.expertIntermediateSize /
+@@ -569,7 +558,7 @@ void MoE::addResident(metal::CommandGraph &graph, const MoeBuffers &buffers,
+                       const BlockMoeWeights &weights, const MoePlan &plan) {
+   if (!weights.stream) throw std::invalid_argument("a resident MoE block's experts run after its routing alone");
+   if (weights.gate.routed.isTrellis()) return;
+-  addGather(graph, buffers, plan);
++  if (!pairedInput(plan, weights)) addGather(graph, buffers, plan);
+   addExperts(graph, buffers, weights, buffers.scratch.expertSlots, plan, groupParams(plan, weights, buffers),
+              MOE_TILES_RESIDENT);
+ }
+@@ -591,7 +580,7 @@ void MoE::addExpertOutputs(metal::CommandGraph &graph, const MoeBuffers &buffers
+     const bool direct = plan.configuration().ggufTile == MoeGgufTile::Mma && plan.tileRows() == 8 &&
+                         shape.gateSoftcap && !shape.sharedSlices && shape.routesPerToken() == 8 &&
+                         weights.gate.routed.formatId == GGUF_FMT_NVFP4 && weights.up.routed.formatId == GGUF_FMT_NVFP4;
+-    if (!direct) addGather(graph, buffers, plan);
++    if (!direct && !pairedInput(plan, weights)) addGather(graph, buffers, plan);
+     addExperts(graph, buffers, weights, weights.slotTable, plan, group, MOE_TILES_ALL, direct);
+   }
+ }
+diff --git a/runtime/ops/MoE.hpp b/runtime/ops/MoE.hpp
+index a421c1c0..654ee1f7 100644
+--- a/runtime/ops/MoE.hpp
++++ b/runtime/ops/MoE.hpp
+@@ -463,9 +463,6 @@ struct MoeConfig final {
+   // or the matrix tile (moe_expert_gguf_matrix_chained) and at most
+   // MOE_CHAINED_MAX_DOWN_COLUMNS down column tiles (selectMoe).
+   bool chainedPasses = false;
+-  // Pair SIMD lanes over adjacent weight groups on the MMA column tile.
+-  bool pairColumnLanes = false;
+-  // Dedicated single-row pass, independent of the general per-tile lane pairing.
+   bool pairSingleRow = false;
+   // A trellis block's passes stage their decoded weights in threadgroup
+   // memory (kernels/shared/trellis_moe.metal's `s` instances, ops::trellisStaged).
+@@ -505,7 +502,7 @@ public:
+   // (MoE::addRouted).
+   [[nodiscard]] bool narrow() const noexcept {
+     return rows_ <= MOE_NARROW_ROWS && !config_.matrixTile && !config_.int8Passes && !shape_.trellisExperts &&
+-           (config_.ggufTile != MoeGgufTile::Mma || tileRows() == 8);
++           config_.ggufTile != MoeGgufTile::Mma;
+   }
+   // Whether the gate/up pass reads the step's rows in place, through the
+   // grouped routes, and the step runs no gather: a narrow step's, and one on
+@@ -516,7 +513,7 @@ public:
+   // step's in-place matmul (moe_matmul_rows), past its rows those of no
+   // route, whose sums it discards.
+   [[nodiscard]] uint32_t inputRows() const noexcept {
+-    return narrow() && config_.ggufTile != MoeGgufTile::Mma ? moe_matmul_rows(rows_, MOE_NARROW_ROWS) : rows_;
++    return narrow() ? moe_matmul_rows(rows_, MOE_NARROW_ROWS) : rows_;
+   }
+   [[nodiscard]] const MoeWorkspace &workspace() const noexcept {
+     return workspace_;

@@ -1,0 +1,28 @@
+old-1 starting 10:48:08
+old-1 ready 10:48:47
+{"label": "old-1", "case": 0, "prompt": 127, "cached": 0, "output": 24, "wall": 0.3384, "ttft": 0.2096, "decode_tps": 178.582, "prefill_ms": 178.219, "decode_ms": 125.653, "steps": 4, "sha": "475afc7a2f500b95"}
+{"label": "old-1", "case": 1, "prompt": 474, "cached": 0, "output": 192, "wall": 2.2745, "ttft": 0.4181, "decode_tps": 102.884, "prefill_ms": 411.686, "decode_ms": 1830.788, "steps": 56, "sha": "5ab9f1c6b7517874"}
+{"label": "old-1", "case": 2, "prompt": 2047, "cached": 0, "output": 192, "wall": 3.4651, "ttft": 1.5068, "decode_tps": 97.534, "prefill_ms": 1480.381, "decode_ms": 1920.213, "steps": 59, "sha": "21aa816b7ac8be00"}
+{"label": "old-1", "case": 3, "prompt": 4108, "cached": 0, "output": 192, "wall": 4.2875, "ttft": 3.2916, "decode_tps": 191.784, "prefill_ms": 3229.353, "decode_ms": 982.274, "steps": 30, "sha": "41a58c6fb95c5a71"}
+old-1 stopped 0
+new-1 starting 10:48:57
+new-1 ready 10:49:35
+{"label": "new-1", "case": 0, "prompt": 127, "cached": 0, "output": 24, "wall": 0.2988, "ttft": 0.1825, "decode_tps": 197.607, "prefill_ms": 163.621, "decode_ms": 115.41, "steps": 4, "sha": "475afc7a2f500b95"}
+{"label": "new-1", "case": 1, "prompt": 474, "cached": 0, "output": 192, "wall": 2.1331, "ttft": 0.4174, "decode_tps": 111.322, "prefill_ms": 411.258, "decode_ms": 1714.416, "steps": 56, "sha": "c62adfbe2d91be1f"}
+{"label": "new-1", "case": 2, "prompt": 2047, "cached": 0, "output": 192, "wall": 3.4011, "ttft": 1.499, "decode_tps": 100.418, "prefill_ms": 1471.438, "decode_ms": 1873.858, "steps": 58, "sha": "429dfc499aad8b3c"}
+{"label": "new-1", "case": 3, "prompt": 4108, "cached": 0, "output": 192, "wall": 4.1571, "ttft": 3.2752, "decode_tps": 216.587, "prefill_ms": 3236.499, "decode_ms": 880.324, "steps": 28, "sha": "8f897f133fe91bb9"}
+new-1 stopped 0
+new-2 starting 10:49:45
+new-2 ready 10:49:52
+{"label": "new-2", "case": 0, "prompt": 127, "cached": 0, "output": 24, "wall": 0.3379, "ttft": 0.1942, "decode_tps": 159.993, "prefill_ms": 171.446, "decode_ms": 142.962, "steps": 4, "sha": "475afc7a2f500b95"}
+{"label": "new-2", "case": 1, "prompt": 474, "cached": 0, "output": 192, "wall": 1.9616, "ttft": 0.414, "decode_tps": 123.415, "prefill_ms": 407.706, "decode_ms": 1546.464, "steps": 52, "sha": "e69535df952412fc"}
+{"label": "new-2", "case": 2, "prompt": 2047, "cached": 0, "output": 192, "wall": 3.4824, "ttft": 1.5003, "decode_tps": 96.364, "prefill_ms": 1467.795, "decode_ms": 1977.546, "steps": 62, "sha": "df6696eb4071530d"}
+{"label": "new-2", "case": 3, "prompt": 4108, "cached": 0, "output": 192, "wall": 4.1238, "ttft": 3.2338, "decode_tps": 214.611, "prefill_ms": 3193.496, "decode_ms": 888.493, "steps": 28, "sha": "8f897f133fe91bb9"}
+new-2 stopped 0
+old-2 starting 10:50:03
+old-2 ready 10:50:10
+{"label": "old-2", "case": 0, "prompt": 127, "cached": 0, "output": 24, "wall": 0.3261, "ttft": 0.2013, "decode_tps": 184.394, "prefill_ms": 181.175, "decode_ms": 122.714, "steps": 4, "sha": "475afc7a2f500b95"}
+{"label": "old-2", "case": 1, "prompt": 474, "cached": 0, "output": 192, "wall": 2.1256, "ttft": 0.42, "decode_tps": 111.988, "prefill_ms": 413.588, "decode_ms": 1683.335, "steps": 56, "sha": "5ab9f1c6b7517874"}
+{"label": "old-2", "case": 2, "prompt": 2047, "cached": 0, "output": 192, "wall": 3.5186, "ttft": 1.5456, "decode_tps": 96.805, "prefill_ms": 1516.134, "decode_ms": 1935.429, "steps": 59, "sha": "21aa816b7ac8be00"}
+{"label": "old-2", "case": 3, "prompt": 4108, "cached": 0, "output": 192, "wall": 4.3048, "ttft": 3.3031, "decode_tps": 190.688, "prefill_ms": 3254.188, "decode_ms": 987.813, "steps": 30, "sha": "41a58c6fb95c5a71"}
+old-2 stopped 0

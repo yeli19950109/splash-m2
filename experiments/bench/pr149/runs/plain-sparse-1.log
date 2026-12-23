@@ -1,0 +1,53 @@
+device Apple M2 Max, 2048 prompt tokens, 16 cycles per width, fp32 state
+== prefill 2048 rows: 1819.13 ms fused ==
+B1 decode cycle output digest 3f8e95a765b89fb9
+
+B1 decode cycle: fused gpu ms in order: 193.28 22.11 23.07 18.97 19.18 20.76 19.40 18.57 19.20 18.85 18.93 18.60 20.55 21.92 21.65 21.26
+B1 decode cycle: mean fused gpu 31.019 ms
+
+B1 decode cycle: median fused gpu 20.55 ms, wall 24.13 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 34.43 wall ms per token
+
+== B1 decode cycle fused census: 4 cycles of 765 dispatches; the cycle 20.55 ms fused, 18.75 ms as a captured cycle (18.64-19.35), 16.35 ms as each pipeline alone ==
+routed experts a visit, cycle by cycle (40 visits of 1 rows, 8 a row), distinct and by their routes 1/2-4/5-8/9-16/17+: 8.00 (8.00/0.00/0.00/0.00/0.00) 8.00 (8.00/0.00/0.00/0.00/0.00) 8.00 (8.00/0.00/0.00/0.00/0.00) 8.00 (8.00/0.00/0.00/0.00/0.00)
+pipeline                                      count   fused_us  fused_ms  least_ms   most_ms replayed_us   ratio
+gguf_column_l                                    81      35.73     2.894     2.832     3.083
+gguf_column_fused                                40      59.63     2.385     2.352     2.475
+moe_expert_gguf_mma_m8_gate_up ~                 40      51.69     2.067     2.058     2.135
+gguf_column_u                                    81      15.77     1.277     1.248     1.283
+attention_q8_sparse_sgf_kv2_g8_vt                10     125.22     1.252     0.946     1.275
+gguf_column_a_f32                                 1    1221.67     1.222     1.210     1.222
+moe_expert_gguf_mma_m8_down ~                    40      27.09     1.083     1.080     1.153
+gguf_column_a                                    42      23.77     0.998     0.989     1.032
+verify_gdn_fused_vh32_f32                        30      24.42     0.732     0.731     0.735
+gguf_float_bf16_f32                              50       9.67     0.484     0.466     0.492
+hyper_connection_combine_norm_streams1_2048      79       5.23     0.413     0.399     0.419
+moe_route_select_f32                             40       6.29     0.252     0.251     0.261
+gguf_float_bf16_bf16                             30       6.47     0.194     0.192     0.198
+moe_combine                                      40       3.77     0.151     0.146     0.162
+moe_group_routes_verified                        40       3.70     0.148     0.147     0.148
+block_indexer_select_tree                        10      10.70     0.107     0.070     0.116
+attention_sparse_reduce_kv2_g8_vt                10       9.17     0.092     0.078     0.111
+moe_gather_rows                                  40       2.02     0.081     0.080     0.083
+attention_block_lists                            10       6.98     0.070     0.066     0.070
+block_indexer_score_tree_sgf                     10       6.80     0.068     0.067     0.081
+ngram_embedding_gate                              1      48.63     0.049     0.047     0.049
+ngram_embedding_hash                              1      48.25     0.048     0.048     0.048
+block_indexer_project_pool_tree_precise          10       4.22     0.042     0.030     0.059
+attention_q8_qkv_kv2_g8_vt_f32                   10       4.05     0.040     0.040     0.041
+decode_sample_argmax_sharded                      1      32.50     0.033     0.024     0.035
+hyper_connection_norm_streams1_2048               2       6.25     0.012     0.012     0.013
+copy_rows_bf16                                    5       2.10     0.010     0.010     0.011
+block_indexer_commit                              1      10.33     0.010     0.007     0.011
+attention_q8_commit_kv2_vt                        1       7.87     0.008     0.005     0.008
+ngram_embedding_conv                              1       7.25     0.007     0.007     0.007
+ngram_embedding_commit                            1       5.88     0.006     0.006     0.007
+decode_accept_tree                                1       5.63     0.006     0.006     0.010
+rope_build_tree_tables_precise                    1       5.29     0.005     0.005     0.005
+hyper_connection_combine                          1       4.71     0.005     0.005     0.005
+gguf_embed_q4k                                    1       4.50     0.005     0.004     0.006
+gguf_embed_q50                                    1       4.38     0.004     0.004     0.004
+hyper_connection_init                             1       4.33     0.004     0.004     0.004
+decode_sample_argmax_reduce                       1       4.13     0.004     0.004     0.007
+table per_layer_token_embd.weight prefill: 2 stages, 65536 ids, 976 distinct, 488 hit, 488 read; stage mean 1.882 p50 0.512 p95 0.512 p99 0.512 max 3.445 ms; 0 of 1 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight decode: 21 stages, 336 ids, 336 distinct, 240 hit, 96 read; stage mean 0.507 p50 0.032 p95 2.048 p99 2.048 max 3.401 ms; 0 of 6 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight reads: 78848 bytes, 312 prefetched rows; a row's read p50 0.256 p95 0.512 p99 1.024 ms

@@ -1,0 +1,30 @@
+2026-12-22 09:37:45 +0800
+ 5852   23:17  22:07.97  99.0 1735984 build/engine-tests/gdn-decode
+ 5853   23:17  22:59.86 100.0 7476896 build/engine-tests/q8-flash-attention
+ 5854   23:17  20:27.18  79.4 1888368 build/engine-tests/target-sampling-16
+ 5855   23:17  20:32.30 100.0 1678624 build/engine-tests/target-sampling
+56902   01:06   0:56.80 100.0  12432 build/port191/engine-tests/kernel-selection
+57194   00:10   0:06.93  93.2 614880 build/port191/engine-tests/gdn-decode
+57195   00:10   0:02.13   5.3 192400 build/port191/engine-tests/target-sampling
+57196   00:10   0:03.15   5.5 204384 build/port191/engine-tests/target-sampling-16
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+2026-12-22 09:41:18 +0800
+ 5852   26:50  25:37.09  99.3 1187920 build/engine-tests/gdn-decode
+ 5853   26:50  26:30.92  99.5 4429072 build/engine-tests/q8-flash-attention
+ 5854   26:50  23:58.40  99.9 1763744 build/engine-tests/target-sampling-16
+57194   03:43   2:58.66 100.0 1277696 build/port191/engine-tests/gdn-decode
+57195   03:43   0:10.32   2.1  65344 build/port191/engine-tests/target-sampling
+57196   03:43   0:11.64   1.8  69968 build/port191/engine-tests/target-sampling-16
+57255   03:18   0:49.04   3.9 1528160 build/port191/engine-tests/runtime-resources
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                     4822.
+Pages active:                                1223568.
+Pages inactive:                              1214713.
+Pages speculative:                               135.
+Pages throttled:                                   0.
+Pages wired down:                             934236.
+Pages purgeable:                                5527.
+"Translation faults":                      115345909.
+Pages copy-on-write:                         2166787.
+Pages zero filled:                         114729497.

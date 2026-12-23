@@ -1,0 +1,54 @@
+```diff
+--- a/original.py
++++ b/original.py
+@@ -1,30 +1,30 @@
+-def render_text(tokenizer, text: str) -> str:
++def render_text(encoder, text: str) -> str:
+     """One user message of text with thinking off, rendered as a chat
+     request's prompt is."""
+     from server.chat_templates import render_chat_template, template_options
+ 
+     return render_chat_template(
+-        tokenizer,
++        encoder,
+         [{"role": "user", "content": text}],
+         {
+             "tokenize": False,
+             **template_options(
+                 reasoning_effort="none",
+                 preserve_thinking=None,
+                 tools=None,
+                 add_generation_prompt=True,
+             ),
+         },
+     )[0]
+ 
+ 
+-def encode(tokenizer, text: str) -> list[int]:
++def encode(encoder, text: str) -> list[int]:
+     """Rendered text's tokens, as a chat request's prompt is encoded."""
+     from server.tokenization import tokenizable
+ 
+-    return tokenizer(tokenizable(text), add_special_tokens=False)["input_ids"]
++    return encoder(tokenizable(text), add_special_tokens=False)["input_ids"]
+ 
+ 
+-def render(tokenizer, text: str) -> list[int]:
++def render(encoder, text: str) -> list[int]:
+     """One user message of text with thinking off, rendered and encoded as a
+     chat request's prompt is."""
+-    return encode(tokenizer, render_text(tokenizer, text))
++    return encode(encoder, render_text(encoder, text))
+ 
+ 
+-def profile_tokens(tokenizer) -> list[list[int]]:
++def profile_tokens(encoder) -> list[list[int]]:
+     """decode-profile's chat tokens in the tokenizer's model, PROFILE_PARTS:
+     the chat request's rendering before the user's text and after it, each
+     encoded, PROFILE_SENTENCE encoded alone, and the counting request."""
+-    rendered = render_text(tokenizer, _USER_TEXT)
++    rendered = render_text(encoder, _USER_TEXT)
+     if rendered.count(_USER_TEXT) != 1:
+         raise ValueError("the chat template does not render the user's text once")
+     header, assistant = rendered.split(_USER_TEXT)
+-    if render_text(tokenizer, TEXTS[0]) != header + TEXTS[

@@ -1,0 +1,3 @@
+2026-12-14 10:14:28.421 gguf-projection[87450:262203] Metal GPU Validation Enabled
+ordered columns: 220 BF16 output buffers match the original bitwise ok
+gguf-projection: PASS

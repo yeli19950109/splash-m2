@@ -1,0 +1,5 @@
+2026-12-23 09:18:52.375 gguf-projection[12426:76656] Metal GPU Validation Enabled
+prefill: 6 of 55 formats, K 1024, plain/residual/gate-up/up-with-gate and fused segments, the prefill tile over 200-, 168- and 136-row chunks and chunks of 8-128 rows (S 1 and 4, and 8 past 32 rows) within fp64, equal to the prefill tile unsplit, whose rows no row group changes; a fused chunk in one dispatch up to one row group, bitwise its segments' own; a chunk's last rows alone bitwise the chunk's ok
+decode passes (Apple7/8): steps of 33-56 rows, residual, one- and two-format gate/up (40-row storage at 33/34), fp32 head (33-56 and 97-120 chunked), q4k+q4k+f32 plain (33/34/40), sideBySide (40), and refused segmented residual / float-only (40), within fp64 and bitwise each pass alone ok
+prefill split-K (Apple7/8): Q8_0 320x10240 at 128/136/168/384 rows and Q8_0/Q4_K/AF4G64 1024x1024 at plain/residual/up-with-gate + 3-segment chunk, S 2-16, last 1/4 rows bitwise, NaN and finite poison, unwritten tail rows, counters reset to 0 ok
+gguf-projection: PASS

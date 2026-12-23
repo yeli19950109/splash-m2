@@ -1,0 +1,72 @@
+10:07:59 start plain-01-base
+10:08:11 plain-01-base 02f22d2d7b9faaab 16.845 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:08:11 start plain-02-single
+10:08:22 plain-02-single 02f22d2d7b9faaab 16.88 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:08:22 start plain-03-inplace
+10:08:35 plain-03-inplace 02f22d2d7b9faaab 16.885 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:08:35 start plain-04-lane
+10:08:48 plain-04-lane 02f22d2d7b9faaab 17.42 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:08:48 start plain-05-moe
+10:09:00 plain-05-moe 02f22d2d7b9faaab 17.125 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:09:00 start plain-06-col
+10:09:12 plain-06-col 02f22d2d7b9faaab 17.0 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:09:12 start plain-07-all
+10:09:23 plain-07-all 02f22d2d7b9faaab 16.875 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:09:23 start plain-08-all
+10:09:35 plain-08-all 02f22d2d7b9faaab 16.8 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:09:35 start plain-09-col
+10:09:46 plain-09-col 02f22d2d7b9faaab 17.025 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:09:46 start plain-10-moe
+10:09:58 plain-10-moe 02f22d2d7b9faaab 17.1 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:09:58 start plain-11-lane
+10:10:09 plain-11-lane 02f22d2d7b9faaab 17.43 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:10:09 start plain-12-inplace
+10:10:20 plain-12-inplace 02f22d2d7b9faaab 17.545 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:10:20 start plain-13-single
+10:10:32 plain-13-single 02f22d2d7b9faaab 17.15 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:10:32 start plain-14-base
+10:10:43 plain-14-base 02f22d2d7b9faaab 17.525 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:10:43 start draft-01-base
+10:10:57 draft-01-base f1a2c51b345d26ee 28.345 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:10:57 start draft-02-inplace
+10:11:10 draft-02-inplace f1a2c51b345d26ee 28.715 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:11:10 start draft-03-lane
+10:11:23 draft-03-lane f1a2c51b345d26ee 29.15 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:11:23 start draft-04-all
+10:11:37 draft-04-all f1a2c51b345d26ee 29.05 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:11:37 start draft-05-col
+10:11:50 draft-05-col f1a2c51b345d26ee 28.455 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:11:50 start draft-06-moe
+10:12:03 draft-06-moe f1a2c51b345d26ee 29.005 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:12:03 start draft-07-single
+10:12:17 draft-07-single f1a2c51b345d26ee 28.255 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:12:17 start draft-08-single
+10:12:30 draft-08-single f1a2c51b345d26ee 28.335 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:12:30 start draft-09-moe
+10:12:43 draft-09-moe f1a2c51b345d26ee 28.93 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:12:43 start draft-10-col
+10:12:57 draft-10-col f1a2c51b345d26ee 28.245 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:12:57 start draft-11-all
+10:13:10 draft-11-all f1a2c51b345d26ee 29.07 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:13:10 start draft-12-lane
+10:13:24 draft-12-lane f1a2c51b345d26ee 29.555 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:13:24 start draft-13-inplace
+10:13:37 draft-13-inplace f1a2c51b345d26ee 28.425 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:13:37 start draft-14-base
+10:13:50 draft-14-base f1a2c51b345d26ee 28.405 2.76 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:13:50 start two-01-base
+10:14:02 two-01-base d0dc9e5d4646ada3 20.005 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']
+10:14:02 start two-02-inplace
+10:14:14 two-02-inplace d0dc9e5d4646ada3 20.755 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:14:14 start two-03-lane
+10:14:26 two-03-lane d0dc9e5d4646ada3 21.445 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:14:26 start two-04-all
+10:14:38 two-04-all d0dc9e5d4646ada3 21.31 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:14:38 start two-05-all
+10:14:50 two-05-all d0dc9e5d4646ada3 21.135 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:14:50 start two-06-lane
+10:15:02 two-06-lane d0dc9e5d4646ada3 21.53 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:15:02 start two-07-inplace
+10:15:14 two-07-inplace d0dc9e5d4646ada3 20.825 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up']
+10:15:14 start two-08-base
+10:15:26 two-08-base d0dc9e5d4646ada3 20.01 1.0 nominal nominal ['moe_expert_gguf_mma_m8_gate_up', 'moe_gather_rows']

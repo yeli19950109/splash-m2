@@ -1,0 +1,61 @@
+trace-token 2
+begin-trace
+trace-token 2
+trace-token 561
+trace-token 12386
+trace-token 19825
+trace-token 25
+trace-token 357
+trace-token 10776
+trace-token 494
+trace-token 11962
+trace-token 286
+trace-token 44942
+trace-token 310
+trace-token 7711
+trace-token 36636
+trace-token 271
+trace-token 550
+trace-token 67139
+trace-token 321
+trace-token 279
+trace-token 9078
+trace-token 95109
+trace-token 271
+trace-token 49
+trace-token 617
+trace-token 5820
+trace-token 11
+trace-token 3956
+trace-token 310
+trace-token 1141
+trace-token 1765
+trace-token 1379
+trace-token 77313
+trace-token 3255
+trace-token 11
+trace-token 430
+trace-token 264
+trace-token 19850
+trace-token 3438
+trace-token 16576
+trace-token 314
+trace-token 21057
+trace-token 321
+trace-token 1542
+trace-token 38278
+trace-token 383
+trace-token 279
+trace-token 7840
+trace-token 33002
+device Apple M2 Max, 2048 prompt tokens, 48 cycles per width, fp32 state
+== prefill 2048 rows: 1601.94 ms fused ==
+B1 decode cycle output digest 44fc80090e85b611
+
+B1 decode cycle: fused gpu ms in order: 103.54 21.49 21.76 22.21 23.05 23.34 21.88 22.28 22.78 22.78 22.60 22.86 22.46 24.91 22.99 24.40 36.74 29.20 23.36 22.82 23.26 23.16 23.27 22.86 23.00 22.72 22.55 22.74 23.25 23.02 22.50 23.18 25.63 22.17 23.07 23.09 23.05 22.38 23.53 23.13 23.19 22.28 22.55 22.87 25.06 21.68 24.90 22.88
+B1 decode cycle: mean fused gpu 25.092 ms
+
+B1 decode cycle: median fused gpu 23.00 ms, wall 24.23 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 26.88 wall ms per token
+table per_layer_token_embd.weight prefill: 2 stages, 65536 ids, 976 distinct, 488 hit, 488 read; stage mean 2.260 p50 0.128 p95 0.128 p99 0.128 max 4.412 ms; 0 of 1 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight decode: 49 stages, 1568 ids, 1568 distinct, 776 hit, 792 read; stage mean 0.692 p50 0.512 p95 4.096 p99 4.096 max 6.146 ms; 0 of 48 reading stages (0.0%) and 0 rows read through the file cache
+table per_layer_token_embd.weight reads: 179520 bytes, 760 prefetched rows; a row's read p50 0.256 p95 2.048 p99 2.048 ms

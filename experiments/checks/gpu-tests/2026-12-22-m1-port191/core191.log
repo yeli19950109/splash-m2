@@ -1,0 +1,958 @@
++zsh:6> D=build/port191/engine-tests 
++zsh:7> build/port191/engine-tests/protocol dev/tests/engine/protocol_golden.txt
+native protocol tests passed
++zsh:8> build/port191/engine-tests/lookup-proposals dev/tests/engine/lookup_replay_fixture.txt
+lookup_proposals_test: PASS
++zsh:9> build/port191/engine-tests/execution-plans
+PASS execution plans: device policies, int8 activations on and off, the draft's bf16 prefill, device MoE tiles, memory rates, B1-B4 and prefill workspace bounds (CPU only)
++zsh:10> build/port191/engine-tests/gguf-planner
+planner plans the dense target                                   ok
+planner keeps F32 values as stored: blk.0.attn_norm.weight       ok
+planner keeps F32 values as stored: blk.0.ssm_norm.weight        ok
+planner keeps F32 values as stored: blk.0.post_attention_norm.weight ok
+planner keeps F32 values as stored: blk.1.attn_norm.weight       ok
+planner keeps F32 values as stored: blk.1.attn_q_norm.weight     ok
+planner keeps F32 values as stored: blk.1.attn_k_norm.weight     ok
+planner keeps F32 values as stored: blk.1.post_attention_norm.weight ok
+planner keeps F32 values as stored: output_norm.weight           ok
+planner narrows the convolution to bf16 and groups its value heads ok
+planner keeps the decay F32 and groups its value heads           ok
+planner narrows the time bias to bf16 and groups its value heads ok
+planner copies a token table as stored: Q4_K                     ok
+planner copies a token table as stored: IQ4_XS                   ok
+planner copies a token table as stored: IQ4_NL                   ok
+planner copies a token table as stored: Q5_K                     ok
+planner copies a token table as stored: Q6_K                     ok
+planner copies a token table as stored: Q3_K                     ok
+planner copies a token table as stored: Q8_0                     ok
+planner copies a token table as stored: IQ3_S                    ok
+planner copies a token table as stored: Q2_K                     ok
+planner copies a token table as stored: IQ3_XXS                  ok
+planner copies a token table as stored: IQ2_XXS                  ok
+planner copies a token table as stored: IQ2_XS                   ok
+planner copies a token table as stored: IQ2_S                    ok
+planner copies a token table as stored: IQ1_S                    ok
+planner copies a token table as stored: IQ1_M                    ok
+planner copies a token table as stored: Q4_0                     ok
+planner copies a token table as stored: Q4_1                     ok
+planner copies a token table as stored: MXFP4                    ok
+planner copies a token table as stored: PQ2_0                    ok
+planner copies a token table as stored: Q5_0                     ok
+planner copies a token table as stored: Q5_1                     ok
+planner copies a token table as stored: BF16                     ok
+planner copies a token table as stored: F16                      ok
+planner copies a token table as stored: Q2_0                     ok
+planner refuses mismatched KV rows by name: blk.1.attn_k.weight rows=256 ok
+planner refuses mismatched KV rows by name: blk.1.attn_k.weight rows=768 ok
+planner refuses mismatched KV rows by name: blk.1.attn_v.weight rows=256 ok
+planner refuses mismatched KV rows by name: blk.1.attn_v.weight rows=768 ok
+planner refuses an F32 projection naming the variant that loads  ok
+planner names F32 where no F32 projection is refused             ok
+planner names a metadata mismatch                                ok
+planner checks the architecture against the model's target       ok
+planner plans the MoE target                                     ok
+planner F32 alpha/beta tensor: beta then alpha rows in grouped order ok
+planner copies the F32 tensor as stored: blk.0.ffn_gate_inp.weight ok
+planner copies the F32 tensor as stored: blk.0.ffn_gate_inp_shexp.weight ok
+planner plans 16-bit float routers, gates and norms              ok
+planner keeps a BF16 router as stored                            ok
+planner widens the BF16 blk.0.ffn_gate_inp_shexp.weight to F32   ok
+planner widens the F16 blk.0.attn_norm.weight to F32             ok
+planner widens the BF16 blk.0.post_attention_norm.weight to F32  ok
+planner decodes a Q8_0 shared-expert scalar gate to F32          ok
+planner refuses an F16 router by name                            ok
+planner keeps a BF16 router of 320 columns as stored             ok
+planner repacks blk.0.attn_qkv.weight as 1024 rows of 512        ok
+planner repacks blk.0.attn_gate.weight as 512 rows of 512        ok
+planner repacks blk.0.ssm_out.weight as 512 rows of 512          ok
+planner repacks blk.0.ffn_gate_exps.weight as 1024 rows of 512   ok
+planner repacks blk.0.ffn_up_exps.weight as 1024 rows of 512     ok
+planner repacks blk.0.ffn_down_exps.weight as 2048 rows of 256   ok
+planner repacks blk.0.ffn_gate_shexp.weight as 256 rows of 512   ok
+planner repacks blk.0.ffn_up_shexp.weight as 256 rows of 512     ok
+planner repacks blk.0.ffn_down_shexp.weight as 512 rows of 256   ok
+planner repacks only the layer's quantized tensors               ok
+planner leaves streamed experts out of the layers' images, as the repacks it would write, and declares the images' bytes with them ok
+planner gives the weights the same manifest whether the experts stream or not ok
+planner gives the same source in the same formats the same manifest ok
+planner gives the same source loaded in another format, of the same bytes, another manifest ok
+planner names a layer's routed experts among its image's formats whether they stream or not ok
+planner splits llama.cpp's fused gate/up experts into each expert's gate and up rows ok
+planner streams fused gate/up experts as each expert's gate and up rows ok
+planner refuses a fused gate/up experts tensor of a type it does not read by name ok
+planner alpha/beta: one plane tile of Q4_K beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of IQ4_XS beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of IQ4_NL beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of Q5_K beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of Q6_K beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of Q3_K beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of Q8_0 beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of IQ3_S beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of Q2_K beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of IQ3_XXS beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of IQ2_XXS beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of IQ2_XS beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of IQ2_S beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of IQ1_S beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of IQ1_M beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of Q4_0 beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of Q4_1 beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of MXFP4 beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of PQ2_0 beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of NVFP4 beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of Q5_0 beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of Q5_1 beta then alpha rows (qwen35) ok
+planner alpha/beta: one plane tile of Q2_0 beta then alpha rows (qwen35) ok
+planner makes alpha/beta one F32 tensor: IQ4_XS beta, Q8_0 alpha ok
+planner makes alpha/beta one F32 tensor: Q4_K beta, F32 alpha    ok
+planner makes alpha/beta one F32 tensor: BF16 beta, NVFP4 alpha  ok
+planner makes alpha/beta one F32 tensor: F32 beta, BF16 alpha    ok
+planner makes alpha/beta one F32 tensor: F16 beta, Q8_0 alpha    ok
+planner makes alpha/beta one BF16 tensor: BF16 beta, BF16 alpha  ok
+planner makes alpha/beta one F32 tensor: F16 beta, F16 alpha     ok
+planner refuses an alpha of a type it does not read by its name alone ok
+planner alpha/beta: one plane tile of Q4_K beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of IQ4_XS beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of IQ4_NL beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of Q5_K beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of Q6_K beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of Q3_K beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of Q8_0 beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of IQ3_S beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of Q2_K beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of IQ3_XXS beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of IQ2_XXS beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of IQ2_XS beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of IQ2_S beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of IQ1_S beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of IQ1_M beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of Q4_0 beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of Q4_1 beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of MXFP4 beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of PQ2_0 beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of NVFP4 beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of Q5_0 beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of Q5_1 beta then alpha rows (qwen35moe) ok
+planner alpha/beta: one plane tile of Q2_0 beta then alpha rows (qwen35moe) ok
+planner makes alpha/beta one F32 tensor: IQ4_XS beta, Q8_0 alpha ok
+planner makes alpha/beta one F32 tensor: Q4_K beta, F32 alpha    ok
+planner makes alpha/beta one F32 tensor: BF16 beta, NVFP4 alpha  ok
+planner makes alpha/beta one F32 tensor: F32 beta, BF16 alpha    ok
+planner makes alpha/beta one F32 tensor: F16 beta, Q8_0 alpha    ok
+planner makes alpha/beta one BF16 tensor: BF16 beta, BF16 alpha  ok
+planner makes alpha/beta one F32 tensor: F16 beta, F16 alpha     ok
+planner refuses an alpha of a type it does not read by its name alone ok
+planner plans llama.cpp's fused attn_qkv_gate and ssm_beta_alpha as the tensors they hold ok
+planner reads attn_qkv's rows and then attn_gate's of attn_qkv_gate, beta's and then alpha's of ssm_beta_alpha ok
+planner plans llama.cpp's fused Q8_0 hc_*_down_inject as each mix's down projection and injection weights ok
+planner decodes the Q8_0 injection rows of hc_*_down_inject from their rows as stored ok
+planner plans llama.cpp's fused Q4_K hc_*_down_inject as each mix's down projection and injection weights ok
+planner decodes the Q4_K injection rows of hc_*_down_inject from their rows as stored ok
+planner refuses a fused tensor beside one of its parts as unused ok
+planner refuses a fused tensor of the wrong shape by name        ok
+planner refuses a fused tensor of a type it does not read by name, once a layer ok
+planner accepts a GGUF that declares no RoPE scaling             ok
+planner refuses RoPE scaling                                     ok
+planner names another rotated width, RoPE base and RMS epsilon   ok
+planner plans a geometry of another RMS epsilon from a GGUF that states it ok
+planner names an RMS epsilon that is not its geometry's          ok
+planner requires the rotary and norm metadata                    ok
+planner plans a rotation of F32 alpha/beta                       ok
+planner plans a rotation of BF16 alpha/beta                      ok
+planner plans a rotation of F16 alpha/beta                       ok
+planner plans a rotation that names Q8_0 alpha/beta              ok
+planner refuses a rotation that leaves out Q8_0 alpha/beta       ok
+planner plans a rotation that names IQ4_XS alpha/beta            ok
+planner refuses a rotation that leaves out IQ4_XS alpha/beta     ok
+planner refuses a rotation whose prism.hadamard.version the kernels do not run ok
+planner refuses a rotation whose prism.hadamard.seed the kernels do not run ok
+planner refuses a rotation whose prism.hadamard.sign_mode the kernels do not run ok
+planner refuses a rotation whose prism.hadamard.gdn_v_grouped the kernels do not run ok
+planner refuses a rotated MoE target                             ok
+an IQ4_NL PLE table streams as 90-byte rows                      ok
+the streamed PLE rows are where the file holds the table         ok
+a Q8_0 PLE table streams as 170-byte rows                        ok
+a BF16 PLE table streams as 320-byte rows                        ok
+a F16 PLE table streams as 320-byte rows                         ok
+an F32 PLE table does not stream                                 ok
+a PLE table of another width does not stream                     ok
+planner plans a target of BF16, F16 and Q8_0 hyper-connections   ok
+planner repacks Q8_0 output_hc_down.weight as stored, in q80     ok
+planner repacks Q8_0 output_hc_up.weight as stored, in q80       ok
+planner repacks BF16 blk.0.hc_attn_down.weight as the reference Q8_0 of its values ok
+planner repacks BF16 blk.0.hc_attn_up.weight as the reference Q8_0 of its values ok
+planner repacks F16 blk.0.hc_ffn_down.weight as the reference Q8_0 of its values ok
+planner repacks F16 blk.0.hc_ffn_up.weight as the reference Q8_0 of its values ok
+planner repacks BF16 blk.1.hc_attn_down.weight as the reference Q8_0 of its values ok
+planner repacks BF16 blk.1.hc_attn_up.weight as the reference Q8_0 of its values ok
+planner repacks F16 blk.1.hc_ffn_down.weight as the reference Q8_0 of its values ok
+planner repacks F16 blk.1.hc_ffn_up.weight as the reference Q8_0 of its values ok
+planner refuses an F32 hyper-connection projection by name       ok
+planner plans a target of BF16, F16 and Q8_0 hyper-connections   ok
+planner repacks Q8_0 output_hc_down.weight as stored, in q80     ok
+planner repacks Q8_0 output_hc_up.weight as stored, in q80       ok
+planner repacks BF16 blk.0.hc_attn_down.weight as stored, in bf16 ok
+planner repacks BF16 blk.0.hc_attn_up.weight as stored, in bf1664 ok
+planner repacks F16 blk.0.hc_ffn_down.weight as stored, in f16   ok
+planner repacks F16 blk.0.hc_ffn_up.weight as stored, in f1664   ok
+planner repacks BF16 blk.1.hc_attn_down.weight as stored, in bf16 ok
+planner repacks BF16 blk.1.hc_attn_up.weight as stored, in bf1664 ok
+planner repacks F16 blk.1.hc_ffn_down.weight as stored, in f16   ok
+planner repacks F16 blk.1.hc_ffn_up.weight as stored, in f1664   ok
+planner refuses an F32 hyper-connection projection by name       ok
+planner plans the PLE embedding                                  ok
+planner plans the PLE embedding                                  ok
+planner plans the PLE projections, norms and convolution in the layer they feed ok
+planner copies the PLE table's rows as stored into an image after the embedding's ok
+planner streams the PLE table's rows instead of loading its image, which its record keeps ok
+planner loads an NVFP4 PLE table and refuses by name to stream it ok
+planner loads and streams a BF16 PLE table of 160 values as stored ok
+planner loads and streams a F16 PLE table of 160 values as stored ok
+planner refuses a GGUF that declares another PLE layer           ok
+findTargetGgufs takes a split GGUF's parts in split order        ok
+findTargetGgufs refuses another GGUF beside a split GGUF's parts ok
+findTargetGgufs refuses the parts of a split GGUF of another count ok
+findTargetGgufs refuses the parts of several names               ok
+findTargetGgufs refuses the parts of several names               ok
+planner reads each tensor of a split GGUF from its part into the whole file's images ok
+planner names each tensor no block reads in a split GGUF's parts once, in their order ok
+planner refuses 114688 tensors no block reads in 82.690833 ms    ok
+planner plans the Flint target                                   ok
+planner plans layer 0's queries without a gate                   ok
+planner copies the F32 tensor as stored: blk.0.attn_norm.weight  ok
+planner copies the F32 tensor as stored: blk.0.attn_sinks.weight ok
+planner copies the F32 tensor as stored: blk.0.ffn_norm.weight   ok
+planner plans layer 0's dense FFN                                ok
+planner plans layer 1's queries without a gate                   ok
+planner copies the F32 tensor as stored: blk.1.attn_norm.weight  ok
+planner copies the F32 tensor as stored: blk.1.attn_sinks.weight ok
+planner copies the F32 tensor as stored: blk.1.ffn_norm.weight   ok
+planner plans layer 1's dense FFN                                ok
+planner plans layer 2's queries without a gate                   ok
+planner copies the F32 tensor as stored: blk.2.attn_norm.weight  ok
+planner copies the F32 tensor as stored: blk.2.attn_sinks.weight ok
+planner copies the F32 tensor as stored: blk.2.ffn_norm.weight   ok
+planner plans layer 2's MoE                                      ok
+planner plans layer 2's shared expert as two slices of the routed width ok
+planner plans layer 3's queries without a gate                   ok
+planner copies the F32 tensor as stored: blk.3.attn_norm.weight  ok
+planner copies the F32 tensor as stored: blk.3.attn_sinks.weight ok
+planner copies the F32 tensor as stored: blk.3.ffn_norm.weight   ok
+planner plans layer 3's MoE                                      ok
+planner plans layer 3's shared expert as two slices of the routed width ok
+planner streams the experts of the MoE layers alone              ok
+planner names a RoPE pattern of other layers                     ok
+planner names each missing layer pattern                         ok
+planner refuses a softmax router                                 ok
+planner names other leading dense layers                         ok
+planner refuses scaled routing weights                           ok
+planner plans a Flint GGUF that states its rotated dimensions    ok
+planner names a RoPE over part of the head                       ok
+planner names a missing sink                                     ok
+planner refuses sinks of BF16                                    ok
+planner refuses a router bias no block reads                     ok
+planner leaves the declared prediction block alone and refuses one past it ok
+planner leaves the declared prediction block alone and refuses one past it ok
+planner holds a BF16 shared expert's two 384-input slices in bf1664 ok
+planner holds a BF16 shared expert's two 384-input slices in q80 ok
+planner plans the Muse Glimmer target                            ok
+planner plans layer 0's queries as every head's query rows, then every head's gate's, one tensor ok
+planner plans layer 0's queries half-split and its gates as stored, by their rows ok
+planner plans layer 0's keys half-split, by their rows           ok
+planner plans layer 0's values as stored                         ok
+planner copies the F32 norm as stored: blk.0.attn_norm.weight    ok
+planner copies the F32 norm as stored: blk.0.post_attention_norm.weight ok
+planner copies the F32 norm as stored: blk.0.ffn_norm.weight     ok
+planner copies the F32 norm as stored: blk.0.post_ffw_norm.weight ok
+planner reads the norm's weights half-split, a row each: blk.0.attn_q_norm.weight ok
+planner reads the norm's weights half-split, a row each: blk.0.attn_k_norm.weight ok
+planner plans layer 0's post norms after its attention and its FFN ok
+planner plans layer 1's queries as every head's query rows, then every head's gate's, one tensor ok
+planner plans layer 1's queries half-split and its gates as stored, by their rows ok
+planner plans layer 1's keys half-split, by their rows           ok
+planner plans layer 1's values as stored                         ok
+planner copies the F32 norm as stored: blk.1.attn_norm.weight    ok
+planner copies the F32 norm as stored: blk.1.post_attention_norm.weight ok
+planner copies the F32 norm as stored: blk.1.ffn_norm.weight     ok
+planner copies the F32 norm as stored: blk.1.post_ffw_norm.weight ok
+planner reads the norm's weights half-split, a row each: blk.1.attn_q_norm.weight ok
+planner reads the norm's weights half-split, a row each: blk.1.attn_k_norm.weight ok
+planner plans layer 1's post norms after its attention and its FFN ok
+planner plans layer 2's queries as every head's query rows, then every head's gate's, one tensor ok
+planner plans layer 2's queries half-split and its gates as stored, by their rows ok
+planner plans layer 2's keys half-split, by their rows           ok
+planner plans layer 2's values as stored                         ok
+planner copies the F32 norm as stored: blk.2.attn_norm.weight    ok
+planner copies the F32 norm as stored: blk.2.post_attention_norm.weight ok
+planner copies the F32 norm as stored: blk.2.ffn_norm.weight     ok
+planner copies the F32 norm as stored: blk.2.post_ffw_norm.weight ok
+planner reads the norm's weights half-split, a row each: blk.2.attn_q_norm.weight ok
+planner reads the norm's weights half-split, a row each: blk.2.attn_k_norm.weight ok
+planner plans layer 2's post norms after its attention and its FFN ok
+planner plans layer 3's queries as every head's query rows, then every head's gate's, one tensor ok
+planner plans layer 3's queries half-split and its gates as stored, by their rows ok
+planner plans layer 3's keys half-split, by their rows           ok
+planner plans layer 3's values as stored                         ok
+planner copies the F32 norm as stored: blk.3.attn_norm.weight    ok
+planner copies the F32 norm as stored: blk.3.post_attention_norm.weight ok
+planner copies the F32 norm as stored: blk.3.ffn_norm.weight     ok
+planner copies the F32 norm as stored: blk.3.post_ffw_norm.weight ok
+planner reads the norm's weights half-split, a row each: blk.3.attn_q_norm.weight ok
+planner reads the norm's weights half-split, a row each: blk.3.attn_k_norm.weight ok
+planner plans layer 3's post norms after its attention and its FFN ok
+planner scales the final norm by the logits' multiplier          ok
+planner begins the head's image with the weights of 1 of the token rows' norm ok
+planner names a sliding window pattern of other layers           ok
+planner names another logit scale                                ok
+planner names another softcap                                    ok
+planner names another RMS epsilon                                ok
+planner names another window                                     ok
+planner names another RoPE base of the sliding layers            ok
+planner names other KV heads                                     ok
+planner plans a Muse Glimmer GGUF that states one RoPE base      ok
+planner names a missing gate                                     ok
+planner plans mixed layer 0 as published: queries half-split, then the gate as stored, two tensors of their own types ok
+planner plans mixed layer 1 as published: queries half-split, then the gate as stored, two tensors of their own types ok
+planner plans mixed layer 2 as published: queries half-split, then the gate as stored, two tensors of their own types ok
+planner plans mixed layer 3 as published: queries half-split, then the gate as stored, two tensors of their own types ok
+planner plans mixed layer 0 under q8: queries half-split, then the gate as stored, two tensors of their own types ok
+planner plans mixed layer 1 under q8: queries half-split, then the gate as stored, two tensors of their own types ok
+planner plans mixed layer 2 under q8: queries half-split, then the gate as stored, two tensors of their own types ok
+planner plans mixed layer 3 under q8: F16 queries as Q8_0 rows of one tensor with their Q8_0 gate ok
+planner lays out a BF16 Muse Glimmer checkpoint as its GGUF as published ok
+planner lays out a BF16 Muse Glimmer checkpoint as its GGUF under --weights auto ok
+planner plans BF16 checkpoint layer 0's queries q_proj's rows, then gate_proj's, and its keys as stored ok
+planner plans BF16 checkpoint layer 0's layer norms as the F32 1 + w of their weights ok
+planner plans BF16 checkpoint layer 0's q and k norms the queries' scale and 1s, which no tensor holds ok
+planner plans BF16 checkpoint layer 1's queries q_proj's rows, then gate_proj's, and its keys as stored ok
+planner plans BF16 checkpoint layer 1's layer norms as the F32 1 + w of their weights ok
+planner plans BF16 checkpoint layer 1's q and k norms the queries' scale and 1s, which no tensor holds ok
+planner plans BF16 checkpoint layer 2's queries q_proj's rows, then gate_proj's, and its keys as stored ok
+planner plans BF16 checkpoint layer 2's layer norms as the F32 1 + w of their weights ok
+planner plans BF16 checkpoint layer 2's q and k norms the queries' scale and 1s, which no tensor holds ok
+planner plans BF16 checkpoint layer 3's queries q_proj's rows, then gate_proj's, and its keys as stored ok
+planner plans BF16 checkpoint layer 3's layer norms as the F32 1 + w of their weights ok
+planner plans BF16 checkpoint layer 3's q and k norms the queries' scale and 1s, which no tensor holds ok
+planner begins a BF16 checkpoint's head image with the token rows' norm of 1s, then the final norm times the multiplier ok
+planner loads a BF16 Muse Glimmer checkpoint otherwise under --weights auto ok
+planner lays out a NVFP4 Muse Glimmer checkpoint as its GGUF as published ok
+planner lays out a NVFP4 Muse Glimmer checkpoint as its GGUF under --weights auto ok
+planner plans NVFP4 checkpoint layer 0's queries q_proj's rows, then gate_proj's, and its keys as stored ok
+planner plans NVFP4 checkpoint layer 0's layer norms as the F32 1 + w of their weights ok
+planner plans NVFP4 checkpoint layer 0's q and k norms the queries' scale and 1s, which no tensor holds ok
+planner plans NVFP4 checkpoint layer 1's queries q_proj's rows, then gate_proj's, and its keys as stored ok
+planner plans NVFP4 checkpoint layer 1's layer norms as the F32 1 + w of their weights ok
+planner plans NVFP4 checkpoint layer 1's q and k norms the queries' scale and 1s, which no tensor holds ok
+planner plans NVFP4 checkpoint layer 2's queries q_proj's rows, then gate_proj's, and its keys as stored ok
+planner plans NVFP4 checkpoint layer 2's layer norms as the F32 1 + w of their weights ok
+planner plans NVFP4 checkpoint layer 2's q and k norms the queries' scale and 1s, which no tensor holds ok
+planner plans NVFP4 checkpoint layer 3's queries q_proj's rows, then gate_proj's, and its keys as stored ok
+planner plans NVFP4 checkpoint layer 3's layer norms as the F32 1 + w of their weights ok
+planner plans NVFP4 checkpoint layer 3's q and k norms the queries' scale and 1s, which no tensor holds ok
+planner begins a NVFP4 checkpoint's head image with the token rows' norm of 1s, then the final norm times the multiplier ok
+planner loads a NVFP4 Muse Glimmer checkpoint the same under --weights auto ok
+planner lays out a INT4 Muse Glimmer checkpoint as its GGUF as published ok
+planner lays out a INT4 Muse Glimmer checkpoint as its GGUF under --weights auto ok
+planner plans INT4 checkpoint layer 0's queries q_proj's rows, then gate_proj's, and its keys as stored ok
+planner plans INT4 checkpoint layer 0's layer norms as the F32 1 + w of their weights ok
+planner plans INT4 checkpoint layer 0's q and k norms the queries' scale and 1s, which no tensor holds ok
+planner plans INT4 checkpoint layer 1's queries q_proj's rows, then gate_proj's, and its keys as stored ok
+planner plans INT4 checkpoint layer 1's layer norms as the F32 1 + w of their weights ok
+planner plans INT4 checkpoint layer 1's q and k norms the queries' scale and 1s, which no tensor holds ok
+planner plans INT4 checkpoint layer 2's queries q_proj's rows, then gate_proj's, and its keys as stored ok
+planner plans INT4 checkpoint layer 2's layer norms as the F32 1 + w of their weights ok
+planner plans INT4 checkpoint layer 2's q and k norms the queries' scale and 1s, which no tensor holds ok
+planner plans INT4 checkpoint layer 3's queries q_proj's rows, then gate_proj's, and its keys as stored ok
+planner plans INT4 checkpoint layer 3's layer norms as the F32 1 + w of their weights ok
+planner plans INT4 checkpoint layer 3's q and k norms the queries' scale and 1s, which no tensor holds ok
+planner begins a INT4 checkpoint's head image with the token rows' norm of 1s, then the final norm times the multiplier ok
+planner loads a INT4 Muse Glimmer checkpoint the same under --weights auto ok
+planner lays out an MLX Muse Glimmer conversion as the same tensors by transformers' names ok
+planner refuses a Muse Glimmer checkpoint with a stray nested head bias: Muse Glimmer checkpoint holds both lm_head and language_model.lm_head ok
+planner refuses a Muse Glimmer checkpoint with both head names: Muse Glimmer checkpoint holds both lm_head and language_model.lm_head ok
+planner refuses a Muse Glimmer checkpoint without the root head scales: Muse Glimmer MLX lm_head needs affine weight, scales and biases ok
+planner refuses a Muse Glimmer checkpoint with a non-affine root head: Muse Glimmer MLX lm_head needs affine weight, scales and biases ok
+planner lays out an MLX conversion's 8-bit queries and 4-bit gate as two tensors of their own formats ok
+planner refuses a Muse Glimmer checkpoint without a post norm: missing source tensor: model.language_model.layers.2.post_feedforward_layernorm.weight ok
+planner refuses a Muse Glimmer checkpoint of a norm of another shape: source tensor type or shape does not match: model.language_model.layers.1.input_layernorm.weight ok
+planner refuses a Muse Glimmer checkpoint of queries of another shape: source tensor type or shape does not match: model.language_model.layers.2.self_attn.q_proj ok
+planner plans the dense target's NVFP4 weights beside an .input_scale ok
+planner refuses an .input_scale of another count than its .scale: blk.0.ffn_up.input_scale ok
+planner refuses an .input_scale beside a Q4_K weight as unused   ok
+planner refuses an .input_scale with no weight as unused         ok
+planner plans the MoE target's NVFP4 weights beside an .input_scale ok
+planner refuses an .input_scale of another count than its .scale: blk.0.ffn_gate_exps.input_scale ok
+planner gathers a section from rows of shared tensors            ok
+planner copies layer 0's gathered rows in order into one section ok
+planner copies layer 1's gathered rows in order into one section ok
+planner refuses gathered rows past their tensor's                ok
+planner names a missing gathered tensor                          ok
+planner plans the Inkling-2-Mini target, an image per weight layer ok
+planner plans layer 0's relative scores and its BF16 sink projection as stored ok
+planner plans layer 0's input norms, taps and block mix queries by its kind ok
+planner plans layer 0's message gates where it loops             ok
+planner reads layer 0's experts and their scales, the fused gate/up's for gate and up, 1s without ok
+planner plans layer 1's relative scores and its BF16 sink projection as stored ok
+planner plans layer 1's input norms, taps and block mix queries by its kind ok
+planner plans layer 1's message gates where it loops             ok
+planner reads layer 1's experts and their scales, the fused gate/up's for gate and up, 1s without ok
+planner plans layer 2's relative scores and its BF16 sink projection as stored ok
+planner plans layer 2's input norms, taps and block mix queries by its kind ok
+planner plans layer 2's message gates where it loops             ok
+planner reads layer 2's experts and their scales, the fused gate/up's for gate and up, 1s without ok
+planner plans layer 3's relative scores and its BF16 sink projection as stored ok
+planner plans layer 3's input norms, taps and block mix queries by its kind ok
+planner plans layer 3's message gates where it loops             ok
+planner reads layer 3's experts and their scales, the fused gate/up's for gate and up, 1s without ok
+planner plans layer 4's relative scores and its BF16 sink projection as stored ok
+planner plans layer 4's input norms, taps and block mix queries by its kind ok
+planner plans layer 4's message gates where it loops             ok
+planner reads layer 4's experts and their scales, the fused gate/up's for gate and up, 1s without ok
+planner plans layer 5's relative scores and its BF16 sink projection as stored ok
+planner plans layer 5's input norms, taps and block mix queries by its kind ok
+planner plans layer 5's message gates where it loops             ok
+planner reads layer 5's experts and their scales, the fused gate/up's for gate and up, 1s without ok
+planner streams the experts of every weight layer, their scales in its image ok
+planner reads the scales of Q5_K and Q8_0 experts                ok
+planner holds NVFP4 rows that are not whole 256-element blocks in NVFP4's 64-element form ok
+planner plans the engine test's Inkling-2-Mini target            ok
+planner names a layer's other head count                         ok
+planner names other loop passes                                  ok
+planner names other tokens of the vocabulary                     ok
+planner names a missing sink projection                          ok
+planner refuses a shared expert no section reads                 ok
+planner decodes Q8_0 and Q5_0 message gates to F32, F32 ones as stored ok
+planner decodes Q8_0, Q4_K and IQ4_NL sink projections to F32    ok
+planner plans Unsloth's layout as the converter's                ok
+planner plans Unsloth's layout as the converter's, experts streamed ok
+planner names Unsloth's layout's other loop passes               ok
+planner holds Unsloth's layout's sliding layers per application  ok
+planner reads Unsloth's layout by its own names                  ok
+planner plans a merged converter-layout GGUF without feed_forward_length as with it ok
+planner plans a merged converter-layout GGUF without feed_forward_length as with it, experts streamed ok
+planner plans the converter's layout without feed_forward_length ok
+planner names a feed_forward_length other than the experts' width ok
+planner names a feed_forward_length of 0                         ok
+planner refuses a float feed_forward_length of the experts' width ok
+planner refuses a string feed_forward_length                     ok
+planner refuses an array feed_forward_length                     ok
+planner refuses a bool feed_forward_length                       ok
+planner requires the experts' width beside feed_forward_length   ok
+planner requires the experts' width without feed_forward_length  ok
+planner names another experts' width                             ok
+planner refuses a float experts' width                           ok
+planner still requires feed_forward_length in Unsloth's layout   ok
+planner plans an MLX Flint of BF16 down projections              ok
+planner loads a BF16 module 320 wide as its values in q80        ok
+planner loads a BF16 shared expert of two 384-wide slices as its values in q80 ok
+planner plans an MLX Flint of F16 down projections               ok
+planner loads a F16 module 320 wide as its values in q80         ok
+planner loads a F16 shared expert of two 384-wide slices as its values in q80 ok
+planner plans an MLX Flint of BF16 down projections              ok
+planner loads a BF16 module 320 wide as its values in bf1664     ok
+planner loads a BF16 shared expert of two 384-wide slices as its values in bf1664 ok
+planner plans an MLX Flint of F16 down projections               ok
+planner loads a F16 module 320 wide as its values in f1664       ok
+planner loads a F16 shared expert of two 384-wide slices as its values in f1664 ok
+planner refuses a BF16 module whose planes hold 96 inputs, naming it and its width: model.layers.2.mlp.switch_mlp.down_proj's rows of 96 values are not whole bf1664 blocks of 64 elements ok
+planner refuses a BF16 module whose Q8_0 planes would hold 96 inputs, naming it and its width: tensor is not tile aligned: model.layers.2.mlp.switch_mlp.down_proj (2048 rows of 96 inputs in q80, whose rows take whole 64-input units) ok
+planner plans an MLX Flint of af2g128 down projections at 384 and 640 inputs ok
+planner keeps an af2g128 module 384 wide as its groups, which the CPU reference reads as MLX does ok
+planner keeps an af2g128 shared expert of two 640-wide slices as its groups, which the CPU reference reads as MLX does ok
+planner plans an MLX Flint of af3g128 down projections at 384 and 640 inputs ok
+planner keeps an af3g128 module 384 wide as its groups, which the CPU reference reads as MLX does ok
+planner keeps an af3g128 shared expert of two 640-wide slices as its groups, which the CPU reference reads as MLX does ok
+planner plans an MLX Flint of af4g128 down projections at 384 and 640 inputs ok
+planner keeps an af4g128 module 384 wide as its groups, which the CPU reference reads as MLX does ok
+planner keeps an af4g128 shared expert of two 640-wide slices as its groups, which the CPU reference reads as MLX does ok
+planner plans an MLX Flint of af5g128 down projections at 384 and 640 inputs ok
+planner keeps an af5g128 module 384 wide as its groups, which the CPU reference reads as MLX does ok
+planner keeps an af5g128 shared expert of two 640-wide slices as its groups, which the CPU reference reads as MLX does ok
+planner plans an MLX Flint of af6g128 down projections at 384 and 640 inputs ok
+planner keeps an af6g128 module 384 wide as its groups, which the CPU reference reads as MLX does ok
+planner keeps an af6g128 shared expert of two 640-wide slices as its groups, which the CPU reference reads as MLX does ok
+planner plans an MLX Flint of af8g128 down projections at 384 and 640 inputs ok
+planner keeps an af8g128 module 384 wide as its groups, which the CPU reference reads as MLX does ok
+planner keeps an af8g128 shared expert of two 640-wide slices as its groups, which the CPU reference reads as MLX does ok
+zp4g32 refuses an overflowing coefficient                        ok
+fp8128 refuses an overflowing coefficient                        ok
+MXFP8 rows accept exactly exponents 0-246                        ok
+MXFP8 stored planes accept exactly exponents 0-246               ok
+BF16 experts use MXFP8 only with finite kernel coefficients      ok
+planner plans compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales ok
+compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales: model.layers.0.mlp.down_proj loads as zp4g128, each weight its method's value ok
+compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales: model.layers.0.mlp.gate_proj loads as zp4g128, each weight its method's value ok
+compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g128, each weight its method's value ok
+compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans compressed-tensors 4-bit in groups of 32, bf16 scales ok
+compressed-tensors 4-bit in groups of 32, bf16 scales: model.layers.0.mlp.down_proj loads as zp4g32, each weight its method's value ok
+compressed-tensors 4-bit in groups of 32, bf16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 32, bf16 scales: model.layers.0.mlp.gate_proj loads as zp4g32, each weight its method's value ok
+compressed-tensors 4-bit in groups of 32, bf16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 32, bf16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g32, each weight its method's value ok
+compressed-tensors 4-bit in groups of 32, bf16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans compressed-tensors 8-bit in groups of 128, symmetric, bf16 scales ok
+compressed-tensors 8-bit in groups of 128, symmetric, bf16 scales: model.layers.0.mlp.down_proj loads as zp8g128, each weight its method's value ok
+compressed-tensors 8-bit in groups of 128, symmetric, bf16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+compressed-tensors 8-bit in groups of 128, symmetric, bf16 scales: model.layers.0.mlp.gate_proj loads as zp8g128, each weight its method's value ok
+compressed-tensors 8-bit in groups of 128, symmetric, bf16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+compressed-tensors 8-bit in groups of 128, symmetric, bf16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp8g128, each weight its method's value ok
+compressed-tensors 8-bit in groups of 128, symmetric, bf16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans compressed-tensors 8-bit in groups of 64, fp16 scales ok
+compressed-tensors 8-bit in groups of 64, fp16 scales: model.layers.0.mlp.down_proj loads as zp8g64, each weight its method's value ok
+compressed-tensors 8-bit in groups of 64, fp16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+compressed-tensors 8-bit in groups of 64, fp16 scales: model.layers.0.mlp.gate_proj loads as zp8g64, each weight its method's value ok
+compressed-tensors 8-bit in groups of 64, fp16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+compressed-tensors 8-bit in groups of 64, fp16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp8g64, each weight its method's value ok
+compressed-tensors 8-bit in groups of 64, fp16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans compressed-tensors 4-bit in groups of whole rows, symmetric, bf16 scales ok
+compressed-tensors 4-bit in groups of whole rows, symmetric, bf16 scales: model.layers.0.mlp.down_proj loads as zp4g128, each weight its method's value ok
+compressed-tensors 4-bit in groups of whole rows, symmetric, bf16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of whole rows, symmetric, bf16 scales: model.layers.0.mlp.gate_proj loads as zp4g128, each weight its method's value ok
+compressed-tensors 4-bit in groups of whole rows, symmetric, bf16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of whole rows, symmetric, bf16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g128, each weight its method's value ok
+compressed-tensors 4-bit in groups of whole rows, symmetric, bf16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales, its g_idx ok
+compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales, its g_idx: model.layers.0.mlp.down_proj loads as zp4g128, each weight its method's value ok
+compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales, its g_idx: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales, its g_idx: model.layers.0.mlp.gate_proj loads as zp4g128, each weight its method's value ok
+compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales, its g_idx: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales, its g_idx: model.layers.2.mlp.shared_expert.down_proj loads as zp4g128, each weight its method's value ok
+compressed-tensors 4-bit in groups of 128, symmetric, bf16 scales, its g_idx: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans GPTQ 4-bit in groups of 128, fp16 scales           ok
+GPTQ 4-bit in groups of 128, fp16 scales: model.layers.0.mlp.down_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, fp16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 128, fp16 scales: model.layers.0.mlp.gate_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, fp16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 128, fp16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, fp16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans GPTQ 4-bit in groups of 32, fp16 scales            ok
+GPTQ 4-bit in groups of 32, fp16 scales: model.layers.0.mlp.down_proj loads as zp4g32, each weight its method's value ok
+GPTQ 4-bit in groups of 32, fp16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 32, fp16 scales: model.layers.0.mlp.gate_proj loads as zp4g32, each weight its method's value ok
+GPTQ 4-bit in groups of 32, fp16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 32, fp16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g32, each weight its method's value ok
+GPTQ 4-bit in groups of 32, fp16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans GPTQ 8-bit in groups of 32, fp16 scales            ok
+GPTQ 8-bit in groups of 32, fp16 scales: model.layers.0.mlp.down_proj loads as zp8g32, each weight its method's value ok
+GPTQ 8-bit in groups of 32, fp16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+GPTQ 8-bit in groups of 32, fp16 scales: model.layers.0.mlp.gate_proj loads as zp8g32, each weight its method's value ok
+GPTQ 8-bit in groups of 32, fp16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+GPTQ 8-bit in groups of 32, fp16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp8g32, each weight its method's value ok
+GPTQ 8-bit in groups of 32, fp16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans GPTQ 8-bit in groups of 128, bf16 scales           ok
+GPTQ 8-bit in groups of 128, bf16 scales: model.layers.0.mlp.down_proj loads as zp8g128, each weight its method's value ok
+GPTQ 8-bit in groups of 128, bf16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+GPTQ 8-bit in groups of 128, bf16 scales: model.layers.0.mlp.gate_proj loads as zp8g128, each weight its method's value ok
+GPTQ 8-bit in groups of 128, bf16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+GPTQ 8-bit in groups of 128, bf16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp8g128, each weight its method's value ok
+GPTQ 8-bit in groups of 128, bf16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans GPTQ 4-bit in groups of whole rows, fp16 scales    ok
+GPTQ 4-bit in groups of whole rows, fp16 scales: model.layers.0.mlp.down_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of whole rows, fp16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of whole rows, fp16 scales: model.layers.0.mlp.gate_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of whole rows, fp16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of whole rows, fp16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of whole rows, fp16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans GPTQ 4-bit in groups of 128, fp16 scales, its g_idx ok
+GPTQ 4-bit in groups of 128, fp16 scales, its g_idx: model.layers.0.mlp.down_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, fp16 scales, its g_idx: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 128, fp16 scales, its g_idx: model.layers.0.mlp.gate_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, fp16 scales, its g_idx: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 128, fp16 scales, its g_idx: model.layers.2.mlp.shared_expert.down_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, fp16 scales, its g_idx: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans GPTQ 4-bit in groups of 64, fp16 scales, groups reordered by its g_idx ok
+GPTQ 4-bit in groups of 64, fp16 scales, groups reordered by its g_idx: model.layers.0.mlp.down_proj loads as zp4g64, each weight its method's value ok
+GPTQ 4-bit in groups of 64, fp16 scales, groups reordered by its g_idx: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 64, fp16 scales, groups reordered by its g_idx: model.layers.0.mlp.gate_proj loads as zp4g64, each weight its method's value ok
+GPTQ 4-bit in groups of 64, fp16 scales, groups reordered by its g_idx: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 64, fp16 scales, groups reordered by its g_idx: model.layers.2.mlp.shared_expert.down_proj loads as zp4g64, each weight its method's value ok
+GPTQ 4-bit in groups of 64, fp16 scales, groups reordered by its g_idx: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans AWQ 4-bit in groups of 128, fp16 scales            ok
+AWQ 4-bit in groups of 128, fp16 scales: model.layers.0.mlp.down_proj loads as zp4g128, each weight its method's value ok
+AWQ 4-bit in groups of 128, fp16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+AWQ 4-bit in groups of 128, fp16 scales: model.layers.0.mlp.gate_proj loads as zp4g128, each weight its method's value ok
+AWQ 4-bit in groups of 128, fp16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+AWQ 4-bit in groups of 128, fp16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g128, each weight its method's value ok
+AWQ 4-bit in groups of 128, fp16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans AWQ 4-bit in groups of 32, fp16 scales             ok
+AWQ 4-bit in groups of 32, fp16 scales: model.layers.0.mlp.down_proj loads as zp4g32, each weight its method's value ok
+AWQ 4-bit in groups of 32, fp16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+AWQ 4-bit in groups of 32, fp16 scales: model.layers.0.mlp.gate_proj loads as zp4g32, each weight its method's value ok
+AWQ 4-bit in groups of 32, fp16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+AWQ 4-bit in groups of 32, fp16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g32, each weight its method's value ok
+AWQ 4-bit in groups of 32, fp16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans AWQ 4-bit in groups of 64, bf16 scales             ok
+AWQ 4-bit in groups of 64, bf16 scales: model.layers.0.mlp.down_proj loads as zp4g64, each weight its method's value ok
+AWQ 4-bit in groups of 64, bf16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+AWQ 4-bit in groups of 64, bf16 scales: model.layers.0.mlp.gate_proj loads as zp4g64, each weight its method's value ok
+AWQ 4-bit in groups of 64, bf16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+AWQ 4-bit in groups of 64, bf16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g64, each weight its method's value ok
+AWQ 4-bit in groups of 64, bf16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans compressed-tensors 4-bit in groups of 96, symmetric, bf16 scales ok
+compressed-tensors 4-bit in groups of 96, symmetric, bf16 scales: model.layers.0.mlp.down_proj loads as zp4g32, each weight its method's value ok
+compressed-tensors 4-bit in groups of 96, symmetric, bf16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 96, symmetric, bf16 scales: model.layers.0.mlp.gate_proj loads as zp4g32, each weight its method's value ok
+compressed-tensors 4-bit in groups of 96, symmetric, bf16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 96, symmetric, bf16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g32, each weight its method's value ok
+compressed-tensors 4-bit in groups of 96, symmetric, bf16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans compressed-tensors 4-bit in groups of 256, bf16 scales ok
+compressed-tensors 4-bit in groups of 256, bf16 scales: model.layers.0.mlp.down_proj loads as zp4g128, each weight its method's value ok
+compressed-tensors 4-bit in groups of 256, bf16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 256, bf16 scales: model.layers.0.mlp.gate_proj loads as zp4g128, each weight its method's value ok
+compressed-tensors 4-bit in groups of 256, bf16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 256, bf16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g128, each weight its method's value ok
+compressed-tensors 4-bit in groups of 256, bf16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans GPTQ 4-bit in groups of 160, fp16 scales, its g_idx ok
+GPTQ 4-bit in groups of 160, fp16 scales, its g_idx: model.layers.0.mlp.down_proj loads as zp4g32, each weight its method's value ok
+GPTQ 4-bit in groups of 160, fp16 scales, its g_idx: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 160, fp16 scales, its g_idx: model.layers.0.mlp.gate_proj loads as zp4g32, each weight its method's value ok
+GPTQ 4-bit in groups of 160, fp16 scales, its g_idx: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 160, fp16 scales, its g_idx: model.layers.2.mlp.shared_expert.down_proj loads as zp4g32, each weight its method's value ok
+GPTQ 4-bit in groups of 160, fp16 scales, its g_idx: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans compressed-tensors 4-bit in groups of 160, symmetric, bf16 scales ok
+compressed-tensors 4-bit in groups of 160, symmetric, bf16 scales: model.layers.0.mlp.down_proj loads as zp4g32, each weight its method's value ok
+compressed-tensors 4-bit in groups of 160, symmetric, bf16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 160, symmetric, bf16 scales: model.layers.0.mlp.gate_proj loads as zp4g32, each weight its method's value ok
+compressed-tensors 4-bit in groups of 160, symmetric, bf16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 160, symmetric, bf16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g32, each weight its method's value ok
+compressed-tensors 4-bit in groups of 160, symmetric, bf16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans compressed-tensors 4-bit in groups of 160, bf16 scales, its g_idx ok
+compressed-tensors 4-bit in groups of 160, bf16 scales, its g_idx: model.layers.0.mlp.down_proj loads as zp4g32, each weight its method's value ok
+compressed-tensors 4-bit in groups of 160, bf16 scales, its g_idx: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 160, bf16 scales, its g_idx: model.layers.0.mlp.gate_proj loads as zp4g32, each weight its method's value ok
+compressed-tensors 4-bit in groups of 160, bf16 scales, its g_idx: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+compressed-tensors 4-bit in groups of 160, bf16 scales, its g_idx: model.layers.2.mlp.shared_expert.down_proj loads as zp4g32, each weight its method's value ok
+compressed-tensors 4-bit in groups of 160, bf16 scales, its g_idx: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans GPTQ 4-bit in groups of 128, symmetric, stored zero 8, fp16 scales ok
+GPTQ 4-bit in groups of 128, symmetric, stored zero 8, fp16 scales: model.layers.0.mlp.down_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, symmetric, stored zero 8, fp16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 128, symmetric, stored zero 8, fp16 scales: model.layers.0.mlp.gate_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, symmetric, stored zero 8, fp16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 128, symmetric, stored zero 8, fp16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, symmetric, stored zero 8, fp16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans GPTQ 4-bit in groups of 128, symmetric, stored zero 7, fp16 scales ok
+GPTQ 4-bit in groups of 128, symmetric, stored zero 7, fp16 scales: model.layers.0.mlp.down_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, symmetric, stored zero 7, fp16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 128, symmetric, stored zero 7, fp16 scales: model.layers.0.mlp.gate_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, symmetric, stored zero 7, fp16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 128, symmetric, stored zero 7, fp16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, symmetric, stored zero 7, fp16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans GPTQ 4-bit in groups of 128, stored zero 8, fp16 scales ok
+GPTQ 4-bit in groups of 128, stored zero 8, fp16 scales: model.layers.0.mlp.down_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, stored zero 8, fp16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 128, stored zero 8, fp16 scales: model.layers.0.mlp.gate_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, stored zero 8, fp16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+GPTQ 4-bit in groups of 128, stored zero 8, fp16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp4g128, each weight its method's value ok
+GPTQ 4-bit in groups of 128, stored zero 8, fp16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans GPTQ 8-bit in groups of 128, symmetric, stored zero 128, fp16 scales ok
+GPTQ 8-bit in groups of 128, symmetric, stored zero 128, fp16 scales: model.layers.0.mlp.down_proj loads as zp8g128, each weight its method's value ok
+GPTQ 8-bit in groups of 128, symmetric, stored zero 128, fp16 scales: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+GPTQ 8-bit in groups of 128, symmetric, stored zero 128, fp16 scales: model.layers.0.mlp.gate_proj loads as zp8g128, each weight its method's value ok
+GPTQ 8-bit in groups of 128, symmetric, stored zero 128, fp16 scales: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+GPTQ 8-bit in groups of 128, symmetric, stored zero 128, fp16 scales: model.layers.2.mlp.shared_expert.down_proj loads as zp8g128, each weight its method's value ok
+GPTQ 8-bit in groups of 128, symmetric, stored zero 128, fp16 scales: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+planner plans GPTQ 8-bit in groups of 64, symmetric, bf16 scales, groups reordered by its g_idx ok
+GPTQ 8-bit in groups of 64, symmetric, bf16 scales, groups reordered by its g_idx: model.layers.0.mlp.down_proj loads as zp8g64, each weight its method's value ok
+GPTQ 8-bit in groups of 64, symmetric, bf16 scales, groups reordered by its g_idx: model.layers.0.mlp.down_proj's rows read in runs from any row are its rows ok
+GPTQ 8-bit in groups of 64, symmetric, bf16 scales, groups reordered by its g_idx: model.layers.0.mlp.gate_proj loads as zp8g64, each weight its method's value ok
+GPTQ 8-bit in groups of 64, symmetric, bf16 scales, groups reordered by its g_idx: model.layers.0.mlp.gate_proj's rows read in runs from any row are its rows ok
+GPTQ 8-bit in groups of 64, symmetric, bf16 scales, groups reordered by its g_idx: model.layers.2.mlp.shared_expert.down_proj loads as zp8g64, each weight its method's value ok
+GPTQ 8-bit in groups of 64, symmetric, bf16 scales, groups reordered by its g_idx: model.layers.2.mlp.shared_expert.down_proj's rows read in runs from any row are its rows ok
+symmetric GPTQ still requires qzeros: missing source tensor: model.layers.0.mlp.gate_proj.qzeros ok
+loader refuses GPTQ whose g_idx deals its columns out to act-order groups: model.layers.0.mlp.down_proj groups its columns in activation order (g_idx); Splash loads integer weights whose columns of a group are consecutive ok
+planner refuses compressed-tensors 4-bit in groups of 256 over 384 columns without a g_idx: model.layers.0.mlp.down_proj holds 2 groups of 384 columns: multiple declared group sizes match without a g_idx ok
+planner loads compressed-tensors 4-bit in groups of 256 over 384 columns by its g_idx, each weight its method's value ok
+planner refuses GPTQ 4-bit in groups of 256 over 384 columns without a g_idx: model.layers.0.mlp.down_proj holds 2 groups of 384 columns: multiple declared group sizes match without a g_idx ok
+planner loads GPTQ 4-bit in groups of 256 over 384 columns by its g_idx, each weight its method's value ok
+planner refuses GPTQ 3-bit: model.layers.0.mlp.gate_proj is 3-bit; integer weights load as 4 or 8 bits (AWQ's 4) in groups of a multiple of 32 elements or of whole rows ok
+planner refuses AWQ 8-bit: model.layers.0.mlp.gate_proj is 8-bit; integer weights load as 4 or 8 bits (AWQ's 4) in groups of a multiple of 32 elements or of whole rows ok
+planner refuses compressed-tensors 2-bit: model.layers.0.mlp.gate_proj is 2-bit; integer weights load as 4 or 8 bits (AWQ's 4) in groups of a multiple of 32 elements or of whole rows ok
+compressed-tensors' MXFP4 (U8 codes, U8 exponents) load as the native rows MLX's of the same bytes do ok
+compressed-tensors' and Model Optimizer's MXFP8 (F8_E4M3 values, U8 exponents) load as the native rows MLX's of the same bytes do ok
+planner loads a GGUF's 16-bit projections as stored by default   ok
+planner loads the GGUF's blk.0.attn_qkv.weight under q8 in q80   ok
+planner loads the GGUF's blk.0.ssm_out.weight under q8 in q80    ok
+planner loads the GGUF's blk.0.ffn_gate_shexp.weight under q8 in q80 ok
+planner loads the GGUF's output.weight under q8 in q80           ok
+planner loads the GGUF's blk.0.ffn_up_exps.weight under q8 in q80 ok
+planner loads the GGUF's blk.0.ffn_down_exps.weight under q8 in q80 ok
+planner's rows of the GGUF's blk.0.ssm_out.weight under q8 are the reference Q8_0 of its values ok
+planner's rows of the GGUF's output.weight under q8 are the reference Q8_0 of its values ok
+planner's rows of the GGUF's blk.0.ffn_up_exps.weight under q8 are the reference Q8_0 of its values ok
+planner loads the GGUF's experts of MXFP8's values as MXFP8 under q8 ok
+planner keeps the GGUF's BF16 router and token table as stored under q8 ok
+planner widens the GGUF's BF16 blk.0.ffn_gate_inp_shexp.weight to F32 under q8 ok
+planner widens the GGUF's BF16 blk.0.attn_norm.weight to F32 under q8 ok
+planner loads the GGUF's blk.0.attn_qkv.weight as published in bf16 ok
+planner loads the GGUF's blk.0.ssm_out.weight as published in f16 ok
+planner loads the GGUF's blk.0.ffn_gate_shexp.weight as published in bf16 ok
+planner loads the GGUF's output.weight as published in bf16      ok
+planner loads the GGUF's blk.0.ffn_up_exps.weight as published in bf16 ok
+planner loads the GGUF's blk.0.ffn_down_exps.weight as published in f16 ok
+planner's rows of the GGUF's blk.0.ssm_out.weight as published are its values as stored ok
+planner's rows of the GGUF's output.weight as published are its values as stored ok
+planner's rows of the GGUF's blk.0.ffn_up_exps.weight as published are its values as stored ok
+planner loads the GGUF's experts of MXFP8's values as MXFP8 as published ok
+planner keeps the GGUF's BF16 router and token table as stored as published ok
+planner widens the GGUF's BF16 blk.0.ffn_gate_inp_shexp.weight to F32 as published ok
+planner widens the GGUF's BF16 blk.0.attn_norm.weight to F32 as published ok
+a GGUF of 16-bit projections has two weights' manifests, one under q8 and one as published ok
+a GGUF of no 16-bit projection has one weights' manifest under q8 and as published ok
+planner loads a checkpoint's 16-bit projections as stored by default ok
+a checkpoint with BF16 projections was found to load alike under --weights auto ok
+a checkpoint of quantized modules was found to load otherwise under --weights auto ok
+planner loads the checkpoint's BF16 model.layers.0.self_attn.q_proj under q8 as the reference Q8_0 of its values ok
+planner loads the checkpoint's BF16 lm_head under q8 as the reference Q8_0 of its values ok
+planner loads the checkpoint's BF16 model.layers.2.mlp.switch_mlp.up_proj under q8 as the reference Q8_0 of its values ok
+planner loads the checkpoint's experts of MXFP8's values as MXFP8 under q8 ok
+planner keeps the checkpoint's BF16 router as stored and widens its shared-expert gate under q8 ok
+planner loads the checkpoint's BF16 norms alike under q8         ok
+planner loads the checkpoint's BF16 model.layers.0.self_attn.q_proj as published as its values as stored ok
+planner loads the checkpoint's BF16 lm_head as published as its values as stored ok
+planner loads the checkpoint's BF16 model.layers.2.mlp.switch_mlp.up_proj as published as its values as stored ok
+planner loads the checkpoint's experts of MXFP8's values as MXFP8 as published ok
+planner keeps the checkpoint's BF16 router as stored and widens its shared-expert gate as published ok
+planner loads the checkpoint's BF16 norms alike as published     ok
+a checkpoint of 16-bit projections has two weights' manifests, one under q8 and one as published ok
+planner loads each expert's module of MXFP8's values as MXFP8, as their stack, and of others in q80 ok
+planner loads each expert's module of MXFP8's values as MXFP8, as their stack, and of others in bf16 ok
+planner reads Qwen4's transformers norms as stored below their multipliers ok
+planner makes Qwen4's transformers layers, head, embedding and table images of 64 values ok
+planner keeps an F32 gated norm as stored in images of F32 norms of 64 values ok
+planner copies Qwen4's GDN and PLE taps in channel order of 64 values ok
+planner takes Qwen4's bf16 indexer queries and key as index_qk_proj's rows of 64 values ok
+planner takes Qwen4's FP8 table shards as bf16 rows as stored of 64 values ok
+planner's Qwen4 FP8 table rows are each value g e4m3 rounded once to bf16 (0 differ) of 64 values ok
+planner makes Qwen4's transformers layers, head, embedding and table images of 64 values (table streamed) ok
+planner keeps an F32 gated norm as stored in images of F32 norms of 64 values (table streamed) ok
+planner copies Qwen4's GDN and PLE taps in channel order of 64 values (table streamed) ok
+planner takes Qwen4's bf16 indexer queries and key as index_qk_proj's rows of 64 values (table streamed) ok
+planner takes Qwen4's FP8 table shards as bf16 rows as stored of 64 values (table streamed) ok
+planner's Qwen4 FP8 table rows are each value g e4m3 rounded once to bf16 (0 differ) of 64 values (table streamed) ok
+planner's streamed Qwen4 FP8 table reads a row's values alone as the blocks they lie in (20 reads of 20 rows, 0 not of blocks) of 64 values (table streamed) ok
+a Qwen4 checkpoint of transformers names and its FP8 table plans from its headers alone the images its files plan of 64 values ok
+a Qwen4 checkpoint of transformers names and its FP8 table plans from its headers alone the images its files plan of 64 values (streamed) ok
+a Qwen4 checkpoint of transformers names and its 8-bit MLX table plans from its headers alone the images its files plan of 64 values ok
+a Qwen4 checkpoint of transformers names and its 8-bit MLX table plans from its headers alone the images its files plan of 64 values (streamed) ok
+planner reads Qwen4's transformers norms as stored below their multipliers ok
+planner makes Qwen4's transformers layers, head, embedding and table images of 160 values ok
+planner keeps an F32 gated norm as stored in images of F32 norms of 160 values ok
+planner copies Qwen4's GDN and PLE taps in channel order of 160 values ok
+planner takes Qwen4's bf16 indexer queries and key as index_qk_proj's rows of 160 values ok
+planner takes Qwen4's FP8 table shards as bf16 rows as stored of 160 values ok
+planner's Qwen4 FP8 table rows are each value g e4m3 rounded once to bf16 (0 differ) of 160 values ok
+planner makes Qwen4's transformers layers, head, embedding and table images of 160 values (table streamed) ok
+planner keeps an F32 gated norm as stored in images of F32 norms of 160 values (table streamed) ok
+planner copies Qwen4's GDN and PLE taps in channel order of 160 values (table streamed) ok
+planner takes Qwen4's bf16 indexer queries and key as index_qk_proj's rows of 160 values (table streamed) ok
+planner takes Qwen4's FP8 table shards as bf16 rows as stored of 160 values (table streamed) ok
+planner's Qwen4 FP8 table rows are each value g e4m3 rounded once to bf16 (0 differ) of 160 values (table streamed) ok
+planner's streamed Qwen4 FP8 table reads a row's values alone as the blocks they lie in (20 reads of 20 rows, 0 not of blocks) of 160 values (table streamed) ok
+a Qwen4 checkpoint of transformers names and its FP8 table plans from its headers alone the images its files plan of 160 values ok
+a Qwen4 checkpoint of transformers names and its FP8 table plans from its headers alone the images its files plan of 160 values (streamed) ok
+planner reads Qwen4's transformers norms as stored below their multipliers ok
+planner makes Qwen4's transformers layers, head, embedding and table images of 64 values (F16) ok
+planner keeps an F32 gated norm as stored in images of F32 norms of 64 values (F16) ok
+planner copies Qwen4's GDN and PLE taps in channel order of 64 values (F16) ok
+planner takes Qwen4's bf16 indexer queries and key as index_qk_proj's rows of 64 values (F16) ok
+planner loads F16 norms as 1 + w, the time bias as bf16, the router as F32 and the table as stored of 64 values (F16) ok
+planner takes Qwen4's FP8 table shards as bf16 rows as stored of 64 values (F16) ok
+planner's Qwen4 FP8 table rows are each value g e4m3 rounded once to bf16 (0 differ) of 64 values (F16) ok
+planner makes Qwen4's transformers layers, head, embedding and table images of 64 values (table streamed) (F16) ok
+planner keeps an F32 gated norm as stored in images of F32 norms of 64 values (table streamed) (F16) ok
+planner copies Qwen4's GDN and PLE taps in channel order of 64 values (table streamed) (F16) ok
+planner takes Qwen4's bf16 indexer queries and key as index_qk_proj's rows of 64 values (table streamed) (F16) ok
+planner loads F16 norms as 1 + w, the time bias as bf16, the router as F32 and the table as stored of 64 values (table streamed) (F16) ok
+planner takes Qwen4's FP8 table shards as bf16 rows as stored of 64 values (table streamed) (F16) ok
+planner's Qwen4 FP8 table rows are each value g e4m3 rounded once to bf16 (0 differ) of 64 values (table streamed) (F16) ok
+planner's streamed Qwen4 FP8 table reads a row's values alone as the blocks they lie in (20 reads of 20 rows, 0 not of blocks) of 64 values (table streamed) (F16) ok
+a Qwen4 checkpoint of transformers names and its FP8 table plans from its headers alone the images its files plan of 64 values (F16) ok
+a Qwen4 checkpoint of transformers names and its FP8 table plans from its headers alone the images its files plan of 64 values (F16) (streamed) ok
+a Qwen4 checkpoint of transformers names and its 8-bit MLX table plans from its headers alone the images its files plan of 64 values (F16) ok
+a Qwen4 checkpoint of transformers names and its 8-bit MLX table plans from its headers alone the images its files plan of 64 values (F16) (streamed) ok
+planner reads Qwen4's transformers norms as stored below their multipliers ok
+planner makes Qwen4's transformers layers, head, embedding and table images of 64 values (MLX PLE taps) ok
+planner keeps an F32 gated norm as stored in images of F32 norms of 64 values (MLX PLE taps) ok
+planner copies Qwen4's GDN and PLE taps in channel order of 64 values (MLX PLE taps) ok
+planner takes Qwen4's bf16 indexer queries and key as index_qk_proj's rows of 64 values (MLX PLE taps) ok
+planner takes Qwen4's FP8 table shards as bf16 rows as stored of 64 values (MLX PLE taps) ok
+planner's Qwen4 FP8 table rows are each value g e4m3 rounded once to bf16 (0 differ) of 64 values (MLX PLE taps) ok
+planner makes Qwen4's transformers layers, head, embedding and table images of 64 values (table streamed) (MLX PLE taps) ok
+planner keeps an F32 gated norm as stored in images of F32 norms of 64 values (table streamed) (MLX PLE taps) ok
+planner copies Qwen4's GDN and PLE taps in channel order of 64 values (table streamed) (MLX PLE taps) ok
+planner takes Qwen4's bf16 indexer queries and key as index_qk_proj's rows of 64 values (table streamed) (MLX PLE taps) ok
+planner takes Qwen4's FP8 table shards as bf16 rows as stored of 64 values (table streamed) (MLX PLE taps) ok
+planner's Qwen4 FP8 table rows are each value g e4m3 rounded once to bf16 (0 differ) of 64 values (table streamed) (MLX PLE taps) ok
+planner's streamed Qwen4 FP8 table reads a row's values alone as the blocks they lie in (20 reads of 20 rows, 0 not of blocks) of 64 values (table streamed) (MLX PLE taps) ok
+a Qwen4 checkpoint of transformers names and its FP8 table plans from its headers alone the images its files plan of 64 values (MLX PLE taps) ok
+a Qwen4 checkpoint of transformers names and its FP8 table plans from its headers alone the images its files plan of 64 values (MLX PLE taps) (streamed) ok
+a Qwen4 checkpoint of transformers names and its 8-bit MLX table plans from its headers alone the images its files plan of 64 values (MLX PLE taps) ok
+a Qwen4 checkpoint of transformers names and its 8-bit MLX table plans from its headers alone the images its files plan of 64 values (MLX PLE taps) (streamed) ok
+PLE FP8 table unscaled (headers) loaded                          ok
+PLE FP8 table unscaled (headers) streamed                        ok
+PLE FP8 table unscaled (files) loaded                            ok
+PLE FP8 table unscaled (files) streamed                          ok
+PLE FP8 table with weight_scale (headers) loaded                 ok
+PLE FP8 table with weight_scale (headers) streamed               ok
+PLE FP8 table with weight_scale (files) loaded                   ok
+PLE FP8 table with weight_scale (files) streamed                 ok
+PLE FP8 table with BF16 shard 0 with weight_scale (headers) loaded: model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1 is in another format than the table's first module ok
+PLE FP8 table with BF16 shard 0 with weight_scale (headers) streamed: model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1 is in another format than the table's first module ok
+PLE FP8 table with BF16 shard 0 with weight_scale (files) loaded: model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1 is in another format than the table's first module ok
+PLE FP8 table with BF16 shard 0 with weight_scale (files) streamed: model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1 is in another format than the table's first module ok
+PLE FP8 table with BF16 shard 1 with weight_scale (headers) loaded: model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1 is in another format than the table's first module ok
+PLE FP8 table with BF16 shard 1 with weight_scale (headers) streamed: model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1 is in another format than the table's first module ok
+PLE FP8 table with BF16 shard 1 with weight_scale (files) loaded: model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1 is in another format than the table's first module ok
+PLE FP8 table with BF16 shard 1 with weight_scale (files) streamed: model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1 is in another format than the table's first module ok
+PLE FP8 table with shard_1.weight_scale (headers) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_scale; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_scale (headers) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_scale; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_scale (files) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_scale; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_scale (files) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_scale; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_scale_inv (headers) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_scale_inv; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_scale_inv (headers) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_scale_inv; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_scale_inv (files) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_scale_inv; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_scale_inv (files) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_scale_inv; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.scales (headers) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.scales; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.scales (headers) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.scales; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.scales (files) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.scales; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.scales (files) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.scales; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with weight_scale_inv (headers) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale_inv; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with weight_scale_inv (headers) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale_inv; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with weight_scale_inv (files) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale_inv; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with weight_scale_inv (files) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale_inv; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.global_scale (headers) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.global_scale; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.global_scale (headers) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.global_scale; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.global_scale (files) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.global_scale; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.global_scale (files) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.global_scale; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_scale_2 (headers) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_scale_2; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_scale_2 (headers) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_scale_2; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_scale_2 (files) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_scale_2; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_scale_2 (files) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_scale_2; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_global_scale (headers) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_global_scale; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_global_scale (headers) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_global_scale; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_global_scale (files) loaded: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_global_scale; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+PLE FP8 table with shard_1.weight_global_scale (files) streamed: unsupported table scale model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_1.weight_global_scale; expected only model.language_model.layers.0.ple.ple_embedding.ngram_embedding.weight_scale ok
+a checkpoint of headers alone holds no values to read: dense     ok
+a checkpoint of headers alone plans the images its files plan: dense ok
+the depthwise tap axis changed the image plan: dense             ok
+a checkpoint of headers alone opened as files was not refused: dense ok
+a checkpoint of headers alone lacking language_model.model.layers.32.linear_attn.in_proj_qkv.biases was not refused by name: missing source tensor: language_model.model.layers.32.linear_attn.in_proj_qkv.biases ok
+a checkpoint of headers alone holds no values to read: moe       ok
+a checkpoint of headers alone plans the images its files plan: moe ok
+the depthwise tap axis changed the image plan: moe               ok
+a checkpoint of headers alone opened as files was not refused: moe ok
+a checkpoint of headers alone lacking language_model.model.layers.20.linear_attn.in_proj_qkv.biases was not refused by name: missing source tensor: language_model.model.layers.20.linear_attn.in_proj_qkv.biases ok
+a checkpoint of headers alone holds no values to read: moe-nvfp4-experts ok
+a checkpoint of headers alone plans the images its files plan: moe-nvfp4-experts ok
+the depthwise tap axis changed the image plan: moe-nvfp4-experts ok
+a checkpoint of headers alone opened as files was not refused: moe-nvfp4-experts ok
+a checkpoint of headers alone lacking language_model.model.layers.20.linear_attn.in_proj_qkv.biases was not refused by name: missing source tensor: language_model.model.layers.20.linear_attn.in_proj_qkv.biases ok
+a checkpoint of headers alone holds no values to read: moe-f16-scales ok
+a checkpoint of headers alone plans the images its files plan: moe-f16-scales ok
+the depthwise tap axis changed the image plan: moe-f16-scales    ok
+a checkpoint of headers alone opened as files was not refused: moe-f16-scales ok
+a checkpoint of headers alone lacking language_model.model.layers.20.linear_attn.in_proj_qkv.biases was not refused by name: missing source tensor: language_model.model.layers.20.linear_attn.in_proj_qkv.biases ok
+a fine-grained FP8 checkpoint plans its projections as FP8_128 from its files and its headers: dense ok
+a fine-grained FP8 checkpoint plans its projections as FP8_128 from its files and its headers: moe ok
+only routed oQh projections move to the store                    ok
+a mixed layer keeps its MLX repack                               ok
+resident credit includes the three oQh descriptors               ok
+the oQh minimum holds nine aligned planes per distinct layout    ok
+each additional oQh block pays for its signs, scales and two slot tables ok
+each slot table must pay for its second page                     ok
+only routed oQh projections move to the store                    ok
+a mixed layer keeps its MLX repack                               ok
+resident credit includes the three oQh descriptors               ok
+the oQh minimum holds nine aligned planes per distinct layout    ok
+each additional oQh block pays for its signs, scales and two slot tables ok
+each slot table must pay for its second page                     ok
+a checkpoint of F16 norms plans from its headers the tensors it plans from its files: dense ok
+a checkpoint of F16 norms plans from its headers the tensors it plans from its files: moe ok
+a checkpoint's BF16 experts of other values write the same images stacked, fused and per expert under q8 (experts 256 wide) ok
+a checkpoint's fused BF16 experts of other values are its GGUF's expert rows in q80, down's in q80 under q8 (experts 256 wide) ok
+a checkpoint's BF16 experts of other values write the same images stacked, fused and per expert as published (experts 256 wide) ok
+a checkpoint's fused BF16 experts of other values are its GGUF's expert rows in bf16, down's in bf16 as published (experts 256 wide) ok
+a checkpoint's BF16 experts of MXFP8's values write the same images stacked, fused and per expert under q8 (experts 256 wide) ok
+a checkpoint's fused BF16 experts of MXFP8's values are its GGUF's expert rows in mxfp8, down's in mxfp8 under q8 (experts 256 wide) ok
+a checkpoint's BF16 experts of MXFP8's values write the same images stacked, fused and per expert as published (experts 256 wide) ok
+a checkpoint's fused BF16 experts of MXFP8's values are its GGUF's expert rows in mxfp8, down's in mxfp8 as published (experts 256 wide) ok
+a checkpoint's BF16 experts of MXFP8's values but one expert's write the same images stacked, fused and per expert under q8 (experts 256 wide) ok
+a checkpoint's fused BF16 experts of MXFP8's values but one expert's are its GGUF's expert rows in q80, down's in q80 under q8 (experts 256 wide) ok
+a checkpoint's BF16 experts of MXFP8's values but one expert's write the same images stacked, fused and per expert as published (experts 256 wide) ok
+a checkpoint's fused BF16 experts of MXFP8's values but one expert's are its GGUF's expert rows in bf16, down's in bf16 as published (experts 256 wide) ok
+a checkpoint's BF16 experts of other values write the same images stacked, fused and per expert under q8 (experts 384 wide) ok
+a checkpoint's fused BF16 experts of other values are its GGUF's expert rows in q80, down's in q80 under q8 (experts 384 wide) ok
+a checkpoint's BF16 experts of other values write the same images stacked, fused and per expert as published (experts 384 wide) ok
+a checkpoint's fused BF16 experts of other values are its GGUF's expert rows in bf16, down's in bf1664 as published (experts 384 wide) ok
+a checkpoint's BF16 experts of MXFP8's values write the same images stacked, fused and per expert under q8 (experts 384 wide) ok
+a checkpoint's fused BF16 experts of MXFP8's values are its GGUF's expert rows in mxfp8, down's in mxfp8 under q8 (experts 384 wide) ok
+a checkpoint's BF16 experts of MXFP8's values write the same images stacked, fused and per expert as published (experts 384 wide) ok
+a checkpoint's fused BF16 experts of MXFP8's values are its GGUF's expert rows in mxfp8, down's in mxfp8 as published (experts 384 wide) ok
+a checkpoint's BF16 experts of MXFP8's values but one expert's write the same images stacked, fused and per expert under q8 (experts 384 wide) ok
+a checkpoint's fused BF16 experts of MXFP8's values but one expert's are its GGUF's expert rows in q80, down's in q80 under q8 (experts 384 wide) ok
+a checkpoint's BF16 experts of MXFP8's values but one expert's write the same images stacked, fused and per expert as published (experts 384 wide) ok
+a checkpoint's fused BF16 experts of MXFP8's values but one expert's are its GGUF's expert rows in bf16, down's in bf1664 as published (experts 384 wide) ok
+an MLX Flint's BF16 experts of other values write the same images as a module of each expert's under mlx-lm's names under q8 ok
+an MLX Flint's BF16 experts of other values write the same images as a module of each expert's under mlx-lm's names as published ok
+an MLX Flint's BF16 experts of MXFP8's values write the same images as a module of each expert's under mlx-lm's names under q8 ok
+an MLX Flint's BF16 experts of MXFP8's values write the same images as a module of each expert's under mlx-lm's names as published ok
+an MLX checkpoint of F16 scales and biases writes the images of its BF16 twin, 89922 of its 102736 values rounded ok
+an MLX checkpoint of F16 scales and biases writes the images of its BF16 twin, 89922 of its 102736 values rounded (experts streamed) ok
+the GPU builds streamed experts from their planes as stored where their scales are BF16 alone ok
+planner loads a checkpoint's BF16 table of 128 values as the image its GGUF's writes ok
+planner loads a checkpoint's BF16 table of 128 values as the image its GGUF's writes (streamed) ok
+planner streams a checkpoint's BF16 table of 128 values as its shards' rows as stored ok
+planner loads a checkpoint's F16 table of 128 values as the image its GGUF's writes ok
+planner loads a checkpoint's F16 table of 128 values as the image its GGUF's writes (streamed) ok
+planner streams a checkpoint's F16 table of 128 values as its shards' rows as stored ok
+planner loads a checkpoint's BF16 table of 160 values as the image its GGUF's writes ok
+planner loads a checkpoint's BF16 table of 160 values as the image its GGUF's writes (streamed) ok
+planner streams a checkpoint's BF16 table of 160 values as its shards' rows as stored ok
+planner loads a checkpoint's F16 table of 160 values as the image its GGUF's writes ok
+planner loads a checkpoint's F16 table of 160 values as the image its GGUF's writes (streamed) ok
+planner streams a checkpoint's F16 table of 160 values as its shards' rows as stored ok
+planner loads a checkpoint's F32 gated and input norms into the values of its BF16 ones in an image of norms as stored ok
+planner loads a checkpoint's F32 gated and input norms into the values of its BF16 ones in an image of F32 norms ok
+F16 values round to the nearest bf16, ties to even               ok
+planner detects normStorage on an F16 MLX checkpoint (multipliers) ok
+F16 and BF16 checkpoints plan the same image count (multipliers) ok
+F16 checkpoint plans expected image byte sizes (multipliers)     ok
+F16 checkpoint plans BF16 norms/GDN, F32 router and F16 token table (multipliers) ok
+F16 affine scales and biases round to the BF16 copy's exact native rows (multipliers) ok
+storedPlanes skips raw GPU planes for F16 affine experts (multipliers) ok
+F16 and BF16 checkpoints plan the same image count (multipliers) (streamed) ok
+F16 checkpoint plans expected image byte sizes (multipliers) (streamed) ok
+F16 checkpoint plans BF16 norms/GDN, F32 router and F16 token table (multipliers) (streamed) ok
+F16 affine scales and biases round to the BF16 copy's exact native rows (multipliers) (streamed) ok
+storedPlanes skips raw GPU planes for F16 affine experts (multipliers) (streamed) ok
+F16 checkpoint assigns the right copy conversions (multipliers)  ok
+planner detects normStorage on an F16 MLX checkpoint (below multipliers) ok
+F16 and BF16 checkpoints plan the same image count (below multipliers) ok
+F16 checkpoint plans expected image byte sizes (below multipliers) ok
+F16 checkpoint plans BF16 norms/GDN, F32 router and F16 token table (below multipliers) ok
+F16 affine scales and biases round to the BF16 copy's exact native rows (below multipliers) ok
+storedPlanes skips raw GPU planes for F16 affine experts (below multipliers) ok
+F16 and BF16 checkpoints plan the same image count (below multipliers) (streamed) ok
+F16 checkpoint plans expected image byte sizes (below multipliers) (streamed) ok
+F16 checkpoint plans BF16 norms/GDN, F32 router and F16 token table (below multipliers) (streamed) ok
+F16 affine scales and biases round to the BF16 copy's exact native rows (below multipliers) (streamed) ok
+storedPlanes skips raw GPU planes for F16 affine experts (below multipliers) (streamed) ok
+F16 checkpoint assigns the right copy conversions (below multipliers) ok
+readRepackRows refuses a non-finite F16 scale                    ok
+GGUF planner tests passed (0 failures)
++zsh:11> build/port191/engine-tests/kernel-selection dev/tests/engine/kernel_selection_golden.txt
+PASS kernel selection: only Apple7/8 select the precise RoPE pipelines
+PASS kernel selection: only Apple7/8 select the shader validation variants for GGUF repacks and expert loads
+PASS kernel selection: 11961 groups of 27 devices match the golden; with int8 activations off every plan is its plan in bf16 activations
+PASS kernel selection: the int8 expert passes take af4g64 experts under the routings they compile alone, Q8_0 ones under none
+PASS kernel selection: a MoE step's router lies with its row tiles on x from 2.5 MiB of rows on Apple9 GPUs of up to ten cores alone
+PASS kernel selection: every MoE step runs the matrix tile on Apple10 and Apple11, its passes chained up to the calibration's rows; on Apple9 one of up to 8 rows reads them in place and one of 9 to 16 gathers them onto 8-row tiles, a decode step's passes chained up to 64 rows, up to 32 on 8-row tiles, on 27 devices
+PASS kernel selection: a MoE plan takes MMA passes only on 8- and 32-row tiles and without trellis blocks, on 27 devices
+PASS kernel selection: warmup's prefill chunks select every plan of 27 devices, int8 activations on and off
+PASS kernel selection: every decode step selects its class's last step's plans on 27 devices, int8 activations on and off
+PASS kernel selection: each of 526530 plans that split K on the staged tile, on 1 to 80 cores of every family, starts its partitions on even steps
+PASS kernel selection: a rotated PQ2_0 unit's decode plans of 16 rows or more run int8 activations on Apple10 and Apple11 alone, within the decode arena's bound, on 27 devices
+PASS kernel selection: every decode plan of 129 to 512 rows is within its shape's configurations and the decode arena's bound in every format set on 27 devices, int8 activations on and off

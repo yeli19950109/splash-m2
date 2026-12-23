@@ -1,0 +1,12 @@
+Mon Dec 14 09:40:18 CST 2026 column qwen4-kernels
+Qwen4 kernel tests PASS
+Mon Dec 14 09:40:27 CST 2026 column bitwise
+2026-12-14 09:40:27.160 qwen4-kernels[38456:138112] Metal GPU Validation Enabled
+qwen4 kernel test error: bitwise runs without shader validation
+FAILED
+Mon Dec 14 09:40:27 CST 2026 column gguf-projection
+build/pr149/tests.sh: line 6: 38459 Terminated: 15          MTL_SHADER_VALIDATION=1 build/engine-tests/${t/bitwise/qwen4-kernels} "${args[@]}" > "$log" 2>&1
+2026-12-14 09:40:27.322 gguf-projection[38459:138126] Metal GPU Validation Enabled
+FAILED
+Mon Dec 14 09:42:25 CST 2026 column kernel-selection
+PASS kernel selection: a rotated PQ2_0 unit's decode plans of 16 to 128 rows run int8 activations on Apple10 and Apple11 alone, within the decode arena's bound, on 23 devices

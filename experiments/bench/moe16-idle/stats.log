@@ -1,0 +1,27 @@
+A gpu [41.69, 40.93, 42.03, 42.61, 40.81, 41.07] mean/median 41.523 41.38 over60 first two / rest 12 0 maxafter 46.71
+B gpu [43.34, 41.77, 42.9, 42.4, 42.2, 41.77] mean/median 42.397 42.3 over60 first two / rest 12 0 maxafter 47.09
+C gpu [41.86, 41.15, 42.53, 42.31, 41.58, 41.79] mean/median 41.87 41.825 over60 first two / rest 12 0 maxafter 45.48
+D gpu [42.13, 41.95, 41.53, 42.55, 41.57, 41.26] mean/median 41.832 41.76 over60 first two / rest 12 0 maxafter 45.69
+E gpu [42.85, 42.39, 41.05, 41.33, 42.37, 41.87] mean/median 41.977 42.12 over60 first two / rest 12 0 maxafter 45.7
+digests {('aa49e6a1a81d1bb1', 2.48)} route patterns 1
+B C gpu delta, %, wins, CI -0.5267 -1.2422 5 -1.09 0.0367
+B C steady delta, %, wins, CI -0.5867 -1.3866 5 -1.3417 0.1683
+B C tail delta, %, wins, CI -0.6633 -1.5807 4 -2.3362 1.0095
+B C wall delta, %, wins, CI -0.3683 -2.0337 6 -0.5589 -0.1777
+B C gate delta, %, wins, CI 0.036 0.3039 2 -0.1447 0.2167
+B C down delta, %, wins, CI 0.1422 2.449 2 -0.1365 0.4208
+B C gather delta, %, wins, CI -0.1703 -100.0 6 -0.1732 -0.1675
+A C gpu delta, %, wins, CI 0.3467 0.8349 1 -0.0751 0.7685
+A C steady delta, %, wins, CI 0.2725 0.6574 2 -0.1807 0.7257
+A C tail delta, %, wins, CI -0.1217 -0.2937 4 -0.6062 0.3629
+A C wall delta, %, wins, CI 0.105 0.5953 2 -0.2616 0.4716
+A C gate delta, %, wins, CI 0.2883 2.487 0 0.16 0.4167
+A C down delta, %, wins, CI 0.0413 0.6999 2 -0.0731 0.1558
+A C gather delta, %, wins, CI -0.1672 -100.0 6 -0.1776 -0.1567
+D E gpu delta, %, wins, CI 0.145 0.3466 2 -0.7099 0.9999
+D E steady delta, %, wins, CI 0.17 0.4076 2 -0.6905 1.0305
+D E tail delta, %, wins, CI -0.0642 -0.1529 3 -1.3867 1.2584
+D E wall delta, %, wins, CI -0.0367 -0.2056 3 -0.1522 0.0788
+D E gate delta, %, wins, CI -0.0727 -0.6329 3 -0.3491 0.2038
+D E down delta, %, wins, CI 0.2108 3.6474 0 0.0411 0.3806
+D E gather delta, %, wins, CI -0.1695 -100.0 6 -0.1725 -0.1665

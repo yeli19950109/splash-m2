@@ -1,0 +1,367 @@
+{
+  "model": "SC117",
+  "tag": "SC117-draft-03-candidate",
+  "variant": "candidate",
+  "mode": "draft",
+  "position": 3,
+  "sha": "f1a2c51b345d26ee",
+  "rows": [
+    "8",
+    "8"
+  ],
+  "tokens": 2.76,
+  "med": 29.005,
+  "p90": 30.29,
+  "mean": 29.016136363636363,
+  "gpu": [
+    27.65,
+    53.17,
+    27.61,
+    27.28,
+    28.38,
+    29.55,
+    28.55,
+    28.66,
+    28.97,
+    28.59,
+    27.9,
+    27.53,
+    27.93,
+    30.29,
+    30.32,
+    30.3,
+    28.19,
+    28.68,
+    27.49,
+    26.64,
+    30.64,
+    28.73,
+    28.85,
+    29.38,
+    27.65,
+    27.72,
+    26.86,
+    26.91,
+    26.66,
+    28.18,
+    28.84,
+    30.19,
+    29.52,
+    28.63,
+    29.24,
+    27.71,
+    27.46,
+    29.62,
+    29.28,
+    28.58,
+    29.04,
+    28.02,
+    28.5,
+    28.62,
+    28.13,
+    30.1,
+    29.94,
+    27.93,
+    28.78,
+    29.32,
+    29.57,
+    31.01,
+    29.04,
+    29.58,
+    29.84,
+    29.13,
+    29.35,
+    29.77,
+    30.0,
+    29.9,
+    28.58,
+    28.75,
+    30.08,
+    29.22,
+    28.84,
+    31.02,
+    29.7,
+    30.19,
+    30.24,
+    29.37,
+    30.33,
+    28.81,
+    28.79,
+    28.57,
+    29.83,
+    29.59,
+    29.45,
+    29.07,
+    28.66,
+    27.64,
+    28.55,
+    27.43,
+    29.06,
+    29.15,
+    28.74,
+    28.51,
+    29.38,
+    29.95,
+    28.51,
+    28.94,
+    29.07,
+    28.47,
+    30.69,
+    32.21,
+    28.93,
+    30.05
+  ],
+  "thermal": [
+    "nominal",
+    "nominal"
+  ],
+  "pipelines": {
+    "moe_expert_gguf_mma_m8_gate_up": [
+      40,
+      10.239
+    ],
+    "gguf_decode_sgf_q80_l1_a": [
+      204,
+      3.992
+    ],
+    "moe_expert_gguf_mma_m8_down": [
+      40,
+      3.746
+    ],
+    "gguf_decode_sgf_q80_l1_fused": [
+      40,
+      3.509
+    ],
+    "gguf_decode_sgf_q6k_l1_a_f32": [
+      5,
+      2.782
+    ],
+    "verify_gdn_fused_table16f_vh32_f32": [
+      30,
+      0.834
+    ],
+    "gguf_decode_sgf_af4g64_l1_a": [
+      32,
+      0.805
+    ],
+    "attention_q8_sparse_sgf_kv2_g8_vt": [
+      10,
+      0.697
+    ],
+    "gguf_float_bf16_f32": [
+      50,
+      0.52
+    ],
+    "hyper_connection_combine_norm_streams1_2048": [
+      79,
+      0.504
+    ],
+    "gguf_decode_sgf_af4g64_l1_gu": [
+      5,
+      0.319
+    ],
+    "moe_route_select_f32": [
+      40,
+      0.315
+    ],
+    "decode_linear_gguf_prepare_f": [
+      104,
+      0.312
+    ],
+    "draft_attention_bf16_split_q16kv2_causal_k64": [
+      5,
+      0.214
+    ],
+    "hyper_connection_low_table16f": [
+      81,
+      0.207
+    ],
+    "moe_combine": [
+      40,
+      0.198
+    ],
+    "moe_group_routes_verified": [
+      40,
+      0.18
+    ],
+    "hyper_connection_mix_table16f": [
+      41,
+      0.164
+    ],
+    "attention_sparse_reduce_kv2_g8_vt_table16f": [
+      10,
+      0.159
+    ],
+    "moe_gather_rows": [
+      40,
+      0.128
+    ],
+    "hyper_connection_mix": [
+      40,
+      0.128
+    ],
+    "draft_select_top16_sharded": [
+      1,
+      0.119
+    ],
+    "block_indexer_select_tree": [
+      10,
+      0.1
+    ],
+    "draft_select_tree": [
+      1,
+      0.092
+    ],
+    "block_indexer_score_tree_sgf": [
+      10,
+      0.086
+    ],
+    "norm_rms_table16f_decode": [
+      12,
+      0.082
+    ],
+    "attention_block_lists": [
+      10,
+      0.073
+    ],
+    "block_indexer_project_pool_tree_precise": [
+      10,
+      0.063
+    ],
+    "draft_conv": [
+      20,
+      0.062
+    ],
+    "attention_q8_qkv_kv2_g8_vt_f32": [
+      10,
+      0.059
+    ],
+    "ngram_embedding_hash": [
+      1,
+      0.05
+    ],
+    "draft_select_edges": [
+      1,
+      0.049
+    ],
+    "ngram_embedding_gate": [
+      1,
+      0.047
+    ],
+    "draft_attention_bf16_reduce_q16kv2": [
+      5,
+      0.043
+    ],
+    "decode_sample_argmax_sharded": [
+      1,
+      0.023
+    ],
+    "draft_attention_qkv_q16kv2": [
+      5,
+      0.019
+    ],
+    "copy_rows_bf16": [
+      6,
+      0.018
+    ],
+    "draft_context_kv_commit_kv2": [
+      5,
+      0.018
+    ],
+    "hyper_connection_norm_streams1_2048": [
+      2,
+      0.013
+    ],
+    "draft_verify_rows": [
+      1,
+      0.011
+    ],
+    "ngram_embedding_conv": [
+      1,
+      0.009
+    ],
+    "gguf_embed_iq4nl": [
+      3,
+      0.009
+    ],
+    "decode_accept_tree": [
+      1,
+      0.008
+    ],
+    "block_indexer_commit": [
+      1,
+      0.007
+    ],
+    "rope_build_tree_tables_precise": [
+      1,
+      0.006
+    ],
+    "draft_context_window_commit": [
+      1,
+      0.006
+    ],
+    "ngram_embedding_commit": [
+      1,
+      0.006
+    ],
+    "hyper_connection_combine": [
+      1,
+      0.005
+    ],
+    "rope_build_tables_precise": [
+      1,
+      0.005
+    ],
+    "attention_q8_commit_kv2_vt": [
+      1,
+      0.005
+    ],
+    "decode_sample_argmax_reduce": [
+      1,
+      0.005
+    ],
+    "hyper_connection_init": [
+      1,
+      0.005
+    ]
+  },
+  "cmd": [
+    "/Users/USER/mac/splash-m2/build/pair191/candidate/build/engine-tests/decode-profile",
+    "/Users/USER/mac/splash-m2/build/pair191/candidate/build/splash.metallib",
+    "/Users/USER/mac/splash-m2/build/sc117-abba-2df0440d/data/models/.resolved/78847668b14ef1ddc1db8dbd859b71b63a991b550d9cdb7e398376b295f0aa17",
+    "--prompt",
+    "chat",
+    "--prompt-tokens",
+    "2048",
+    "--cycles",
+    "96",
+    "--answer-tokens",
+    "2048",
+    "--widths",
+    "1",
+    "--kv-format",
+    "int8",
+    "--weights",
+    "auto",
+    "--activations",
+    "bf16",
+    "--state-format",
+    "fp32",
+    "--expert-memory",
+    "auto",
+    "--ple-memory",
+    "auto",
+    "--verify-rows",
+    "all",
+    "--step-log",
+    "on",
+    "--attribute",
+    "off",
+    "--census",
+    "on",
+    "--census-cycles",
+    "8",
+    "--step-rows",
+    "8"
+  ]
+}

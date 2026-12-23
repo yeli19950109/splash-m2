@@ -1,0 +1,57 @@
+Looking in indexes: https://mirrors.zju.edu.cn/pypi/web/simple
+Requirement already satisfied: annotated-doc==0.0.5 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 1)) (0.0.5)
+Requirement already satisfied: anyio==4.14.2 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 2)) (4.14.2)
+Requirement already satisfied: attrs==26.1.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 3)) (26.1.0)
+Requirement already satisfied: certifi==2026.10.19 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 4)) (2026.10.19)
+Requirement already satisfied: cffi==2.1.1 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 5)) (2.1.1)
+Requirement already satisfied: click==8.4.2 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 6)) (8.4.2)
+Requirement already satisfied: cryptography==50.0.1 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 7)) (50.0.1)
+Collecting filelock==4.3.0 (from -r install/requirements.txt (line 8))
+  Using cached filelock-4.3.0-py3-none-any.whl.metadata (2.3 kB)
+Requirement already satisfied: fsspec==2026.7.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 9)) (2026.7.0)
+Requirement already satisfied: h11==0.16.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 10)) (0.16.0)
+Requirement already satisfied: hf-xet==1.6.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 11)) (1.6.0)
+Requirement already satisfied: httpcore==1.0.9 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 12)) (1.0.9)
+Requirement already satisfied: httpx==0.28.1 in ./.venv/lib/python3.14/site-packages (from httpx[socks]==0.28.1->-r install/requirements.txt (line 13)) (0.28.1)
+Requirement already satisfied: huggingface_hub==1.28.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 14)) (1.28.0)
+Requirement already satisfied: idna==3.19 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 15)) (3.19)
+Requirement already satisfied: Jinja2==3.1.6 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 16)) (3.1.6)
+Requirement already satisfied: jsonschema==4.26.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 17)) (4.26.0)
+Requirement already satisfied: jsonschema-specifications==2025.9.1 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 18)) (2025.9.1)
+Requirement already satisfied: llguidance==1.8.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 19)) (1.8.0)
+Requirement already satisfied: markdown-it-py==4.2.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 20)) (4.2.0)
+Requirement already satisfied: MarkupSafe==3.0.3 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 21)) (3.0.3)
+Requirement already satisfied: mdurl==0.1.2 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 22)) (0.1.2)
+Requirement already satisfied: numpy==2.5.2 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 23)) (2.5.2)
+Requirement already satisfied: packaging==26.3 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 24)) (26.3)
+Requirement already satisfied: Pillow==13.0.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 25)) (13.0.0)
+Requirement already satisfied: pip==26.2.1 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 26)) (26.2.1)
+Requirement already satisfied: Pygments==2.21.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 27)) (2.21.0)
+Requirement already satisfied: pycparser==3.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 28)) (3.0)
+Requirement already satisfied: pypdfium2==5.13.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 29)) (5.13.0)
+Requirement already satisfied: PyYAML==6.0.3 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 30)) (6.0.3)
+Requirement already satisfied: referencing==0.37.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 31)) (0.37.0)
+Requirement already satisfied: regex==2026.7.19 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 32)) (2026.7.19)
+Requirement already satisfied: rich==15.0.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 33)) (15.0.0)
+Requirement already satisfied: rpds-py==2026.6.3 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 34)) (2026.6.3)
+Requirement already satisfied: safetensors==0.8.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 35)) (0.8.0)
+Requirement already satisfied: shellingham==1.5.4 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 36)) (1.5.4)
+Collecting socksio==1.0.0 (from -r install/requirements.txt (line 37))
+  Using cached socksio-1.0.0-py3-none-any.whl (12 kB)
+Requirement already satisfied: tokenizers==0.22.2 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 38)) (0.22.2)
+Requirement already satisfied: tqdm==4.70.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 39)) (4.70.0)
+Requirement already satisfied: transformers==5.15.1 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 40)) (5.15.1)
+Requirement already satisfied: typer==0.27.1 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 41)) (0.27.1)
+Requirement already satisfied: typing_extensions==4.16.0 in ./.venv/lib/python3.14/site-packages (from -r install/requirements.txt (line 42)) (4.16.0)
+Using cached filelock-4.3.0-py3-none-any.whl (244 kB)
+Installing collected packages: socksio, filelock
+  Attempting uninstall: filelock
+    Found existing installation: filelock 4.2.4
+    Uninstalling filelock-4.2.4:
+      Successfully uninstalled filelock-4.2.4
+
+Successfully installed filelock-4.3.0 socksio-1.0.0
+
+[notice] A new release of pip is available: 26.2.1 -> 26.3
+[notice] To update, run: /Users/USER/mac/splash-m2/.venv/bin/python -m pip install --upgrade pip
+No broken requirements found.

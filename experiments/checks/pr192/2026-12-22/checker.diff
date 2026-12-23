@@ -1,0 +1,146 @@
+diff --git a/dev/tests/tools/test_check_kernel_memory.py b/dev/tests/tools/test_check_kernel_memory.py
+index 1e35b456..53a7152f 100644
+--- a/dev/tests/tools/test_check_kernel_memory.py
++++ b/dev/tests/tools/test_check_kernel_memory.py
+@@ -164,6 +164,17 @@ kernel void lanes_crossed(constant ulong *lanes [[buffer(0)]],
+   output[tid] = splash_lane_buffer<const float>(lanes, 1)[tid];
+ }
+ 
++// A page address packed with two more words in a threadgroup record, then
++// passed to the peer lane, as in the BF16 sparse attention kernels.
++kernel void shuffled(device const ulong *pages [[buffer(0)]],
++                     uint lane [[thread_index_in_simdgroup]]) {
++  threadgroup uint4 records[32];
++  records[lane] = uint4(as_type<uint2>(pages[lane]), lane, 0u);
++  threadgroup_barrier(mem_flags::mem_threadgroup);
++  uint2 address = simd_shuffle_xor(records[lane ^ 2].xy, 1);
++  reinterpret_cast<device float *>(as_type<ulong>(address))[lane] *= 2.0f;
++}
++
+ // An address that the check does not follow.
+ kernel void untold(device float *values [[buffer(0)]],
+                    uint index [[thread_position_in_grid]]) {
+@@ -196,7 +207,7 @@ class CheckKernelMemoryTests(unittest.TestCase):
+ 
+     def test_kernels_that_hand_over_without_coherence_are_found(self):
+         count, found = check_kernel_memory.check(self.air)
+-        self.assertEqual(count, 17)
++        self.assertEqual(count, 18)
+         self.assertEqual(
+             sorted(found),
+             [
+@@ -229,6 +240,7 @@ class CheckKernelMemoryTests(unittest.TestCase):
+                 ("own_element", "values", "reads plainly, writes plainly"),
+                 ("plain", "partials (fenced)", "reads plainly, writes plainly"),
+                 ("product", "partials (fenced)", "reads plainly, writes plainly"),
++                ("shuffled", "*pages", "reads plainly, writes plainly"),
+                 ("untold", "nothing", "no write that this check sees"),
+                 ("untold", "unknown", "a device pointer in untold"),
+             ],
+@@ -257,11 +269,12 @@ class CheckKernelMemoryTests(unittest.TestCase):
+             ("lanes_crossed", "*lanes (handed over)", "a test"),
+             ("lanes_in_*", "*(lanes + 1)", "a test"),
+             ("lanes_next", "*lanes", "a test"),
++            ("shuffled", "*pages", "a test"),
+             ("own_*", "values", "each thread its own"),
+             ("untold", "nothing, unknown", "a test"),
+         )
+         status, lines = self.run_main(own)
+-        self.assertEqual((status, lines), (0, ["kernel memory: 17 kernels of 1 files"]))
++        self.assertEqual((status, lines), (0, ["kernel memory: 18 kernels of 1 files"]))
+         # Each pattern with each memory, not an entry as a whole, has to be needed.
+         status, lines = self.run_main((*own, ("gone_* own_*", "values", "a test")))
+         self.assertEqual(status, 1)
+diff --git a/dev/tools/check_kernel_memory.py b/dev/tools/check_kernel_memory.py
+index bbde7c8b..a207d62b 100644
+--- a/dev/tools/check_kernel_memory.py
++++ b/dev/tools/check_kernel_memory.py
+@@ -51,7 +51,8 @@ from pathlib import Path
+ # which starts to hand over, or stops, leaves its entry.
+ OWN: tuple[tuple[str, str, str], ...] = (
+     (
+-        "dense_linear_*_residual gguf_prefill_q80_dense_*residual* gguf_prefill_q41_dense_*residual* ane_ffn_join",
++        "dense_linear_*_residual gguf_prefill_q80_dense_*residual* gguf_prefill_q41_dense_*residual* ane_ffn_join"
++        " inkling_lora_add dense_linear_mma_inkling_ffn_down",
+         "output",
+         "each thread adds to its own elements",
+     ),
+@@ -101,7 +102,8 @@ OWN: tuple[tuple[str, str, str], ...] = (
+         " the run's last row",
+     ),
+     (
+-        "block_residual_mix_convolved block_residual_mix_norm_convolved",
++        "block_residual_mix_convolved block_residual_mix_norm_convolved"
++        " block_residual_mix_convolved_apple7 block_residual_mix_norm_convolved_apple7",
+         "current",
+         "a threadgroup reads back the row it wrote",
+     ),
+@@ -393,7 +395,15 @@ class Function:
+                 value[0] == "%" and value[-1] != "*"
+             )
+             buffer = kind.endswith(BUFFER_POINTERS)
+-            holds = parts or value == "i64" or value.endswith("*")
++            # Sparse attention moves a page address as a uint2 and parks
++            # it in the first two words of a uint4 in threadgroup memory.
++            holds = (
++                parts
++                or value == "i64"
++                or (value == "<2 x i32>" and buffer and op == "load")
++                or (value == "<4 x i32>" and kind.endswith("addrspace(3)*"))
++                or value.endswith("*")
++            )
+             if buffer or holds:
+                 points = op == "load" and value.endswith(BUFFER_POINTERS)
+                 stored = values_of(kind) if op == "store" else []
+@@ -402,7 +412,13 @@ class Function:
+         elif op == "getelementptr":
+             text = text.removeprefix("getelementptr ").removeprefix("inbounds ")
+             kind, base, *indexes = operands(text)
+-            pointer, _, base = base.rpartition(" ")
++            # A threadgroup array can be a global cast to the record type
++            # inline, with no SSA instruction for the cast.
++            if " bitcast (" in base and "@" in base:
++                pointer = base.partition(" bitcast (")[0]
++                base = next(name for name in NAME.findall(base) if name.startswith("@"))
++            else:
++                pointer, _, base = base.rpartition(" ")
+             points = pointer.endswith(BUFFER_POINTERS)
+             offset = ANY
+             if not pointer.endswith("addrspace(1)*"):
+@@ -418,7 +434,12 @@ class Function:
+                 points = False
+             elif op in ("addrspacecast", "bitcast", "inttoptr"):
+                 points = text.endswith(BUFFER_POINTERS)
+-            if "*" in text or "i64" in text or op.startswith(("extract", "insert")):
++            if (
++                "*" in text
++                or "i64" in text
++                or " x i32>" in text
++                or op.startswith(("extract", "insert"))
++            ):
+                 self.code.append(("move", result, points, values_of(text)))
+         elif op not in COMPUTES:
+             raise ValueError(f"unknown instruction {op} in {self.name}")
+@@ -535,6 +556,9 @@ class Module:
+             buffer = [bool(BUFFER_POINTER.search(operand)) for operand in given]
+             if callee in self.functions:
+                 return enter(self.follow(callee), actual)
++            if callee == "air.simd_shuffle_xor.u.v2i32":
++                # The peer lane supplies the same argument, at a different index.
++                return actual[0]
+             if callee == "air.atomic.fence":
+                 # mem_device, memory_order_seq_cst, thread_scope_device
+                 fences += [constant(operand) for operand in given] == [1, 5, 2]
+diff --git a/runtime/metal/kernels/decode/linear_gguf_sgmatrix.metal b/runtime/metal/kernels/decode/linear_gguf_sgmatrix.metal
+index a1d9125e..4bde7f23 100644
+--- a/runtime/metal/kernels/decode/linear_gguf_sgmatrix.metal
++++ b/runtime/metal/kernels/decode/linear_gguf_sgmatrix.metal
+@@ -1224,7 +1224,7 @@ GGUF_SG_FUSED(4)
+     device uchar *meta = s == 0 ? ma : s == 1 ? mb : mc;                                                          \
+     const GgufDecodeParams q{p.input_size, p.splits, p.out_stride, p.offset[s], 0};                               \
+     const uint2 local(tg.x - (s == 0 ? 0 : s == 1 ? t0 : t1), tg.y);                                              \
+-    gguf_sg::decode<F, L, true>(table, sums, w0, w1, meta, out, partials, counters, out, q, GGUF_DECODE_PLAIN,   \
++    gguf_sg::decode<F, L, true>(table, sums, w0, w1, meta, out, partials, counters, nullptr, q, GGUF_DECODE_PLAIN,\
+                                 local, tid, sg, lane, lut, coefs, &arrival);                                      \
+   }
+ #define GGUF_SGF_FUSED(F, f)                                                                                      \

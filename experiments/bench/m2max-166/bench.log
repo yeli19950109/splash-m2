@@ -1,0 +1,62 @@
+plain-before-1 Mon Dec 14 10:40:08 CST 2026
+B1 decode cycle output digest c622f808532dcfa9
+B1 decode cycle: median fused gpu 16.91 ms, wall 17.72 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 20.04 wall ms per token
+moe_expert_gguf_mma_m8_gate_up ~                 40      46.97     1.879     1.876     1.917
+gguf_column_l                                    81      16.48     1.334     1.327     1.364
+plain-ordered-1 Mon Dec 14 10:40:19 CST 2026
+B1 decode cycle output digest 757939e8e98e3185
+B1 decode cycle: median fused gpu 16.71 ms, wall 17.40 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 20.25 wall ms per token
+moe_expert_gguf_mma_m8_gate_up ~                 40      47.17     1.887     1.880     1.904
+gguf_column_l_ordered                            81      15.22     1.233     1.224     1.241
+plain-combined-1 Mon Dec 14 10:40:31 CST 2026
+B1 decode cycle output digest 757939e8e98e3185
+B1 decode cycle: median fused gpu 16.66 ms, wall 17.37 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 20.46 wall ms per token
+moe_expert_gguf_mma_m8_paired_gate_up ~          40      39.81     1.592     1.560     1.626
+gguf_column_l_ordered                            81      17.15     1.389     1.225     1.460
+plain-combined-2 Mon Dec 14 10:40:42 CST 2026
+B1 decode cycle output digest 757939e8e98e3185
+B1 decode cycle: median fused gpu 16.39 ms, wall 17.02 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 18.94 wall ms per token
+moe_expert_gguf_mma_m8_paired_gate_up ~          40      39.51     1.581     1.510     1.594
+gguf_column_l_ordered                            81      17.35     1.405     1.247     1.468
+plain-ordered-2 Mon Dec 14 10:40:52 CST 2026
+B1 decode cycle output digest 757939e8e98e3185
+B1 decode cycle: median fused gpu 17.13 ms, wall 17.82 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 20.00 wall ms per token
+moe_expert_gguf_mma_m8_gate_up ~                 40      49.86     1.994     1.956     2.006
+gguf_column_l_ordered                            81      17.93     1.452     1.385     1.457
+plain-before-2 Mon Dec 14 10:41:03 CST 2026
+B1 decode cycle output digest c622f808532dcfa9
+B1 decode cycle: median fused gpu 18.17 ms, wall 19.10 ms, 1 command(s) per cycle, 1.00 tokens per cycle, 21.23 wall ms per token
+moe_expert_gguf_mma_m8_gate_up ~                 40      49.82     1.993     1.887     2.469
+gguf_column_l                                    81      18.08     1.464     1.348     1.546
+draft-before-1 Mon Dec 14 10:41:14 CST 2026
+B1 decode cycle output digest 994a70de676fa6b4
+B1 decode cycle: median fused gpu 30.97 ms, wall 30.96 ms, 1 command(s) per cycle, 2.25 tokens per cycle, 14.71 wall ms per token
+moe_expert_gguf_mma_m8_gate_up ~                 40     212.72     8.509     7.736     8.919
+draft-combined-1 Mon Dec 14 10:41:26 CST 2026
+B1 decode cycle output digest 994a70de676fa6b4
+B1 decode cycle: median fused gpu 30.30 ms, wall 30.30 ms, 1 command(s) per cycle, 2.25 tokens per cycle, 14.44 wall ms per token
+moe_expert_gguf_mma_m8_gate_up ~                 40     211.97     8.479     7.723     8.883
+draft-combined-2 Mon Dec 14 10:41:39 CST 2026
+B1 decode cycle output digest 994a70de676fa6b4
+B1 decode cycle: median fused gpu 30.31 ms, wall 30.31 ms, 1 command(s) per cycle, 2.25 tokens per cycle, 14.55 wall ms per token
+moe_expert_gguf_mma_m8_gate_up ~                 40     213.14     8.525     7.758     8.966
+draft-before-2 Mon Dec 14 10:41:51 CST 2026
+B1 decode cycle output digest 994a70de676fa6b4
+B1 decode cycle: median fused gpu 30.21 ms, wall 30.21 ms, 1 command(s) per cycle, 2.25 tokens per cycle, 14.16 wall ms per token
+moe_expert_gguf_mma_m8_gate_up ~                 40     212.96     8.518     7.707     8.861
+rows16-before-1 Mon Dec 14 10:42:03 CST 2026
+B1 decode cycle output digest aa49e6a1a81d1bb1
+B1 decode cycle: median fused gpu 41.33 ms, wall 41.31 ms, 1 command(s) per cycle, 2.48 tokens per cycle, 17.37 wall ms per token
+moe_expert_gguf_mma_m8_gate_up ~                 40     280.19    11.208    10.237    12.115
+rows16-combined-1 Mon Dec 14 10:42:17 CST 2026
+B1 decode cycle output digest aa49e6a1a81d1bb1
+B1 decode cycle: median fused gpu 40.97 ms, wall 40.98 ms, 1 command(s) per cycle, 2.48 tokens per cycle, 17.62 wall ms per token
+moe_expert_gguf_mma_m8_gate_up ~                 40     281.81    11.272    10.252    12.292
+rows16-combined-2 Mon Dec 14 10:42:30 CST 2026
+B1 decode cycle output digest aa49e6a1a81d1bb1
+B1 decode cycle: median fused gpu 41.61 ms, wall 41.65 ms, 1 command(s) per cycle, 2.48 tokens per cycle, 17.58 wall ms per token
+moe_expert_gguf_mma_m8_gate_up ~                 40     283.27    11.331    10.341    12.322
+rows16-before-2 Mon Dec 14 10:45:57 CST 2026
+B1 decode cycle output digest aa49e6a1a81d1bb1
+B1 decode cycle: median fused gpu 43.34 ms, wall 43.36 ms, 1 command(s) per cycle, 2.48 tokens per cycle, 19.12 wall ms per token
+moe_expert_gguf_mma_m8_gate_up ~                 40     283.03    11.321    10.150    12.185

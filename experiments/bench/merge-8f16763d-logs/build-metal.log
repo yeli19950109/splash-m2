@@ -1,0 +1,12 @@
+python3 dev/tools/build_config.py record --output 'build/metal/shared/gguf_linear_mma.air' --config 59a4dec93b09291d-a83ef60a1e94ef18 -- xcrun -sdk macosx metal -std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/shared/gguf_linear_mma.metal -o build/metal/shared/gguf_linear_mma.air
+python3 dev/tools/build_config.py record --output 'build/metal/shared/moe_gguf_mma.air' --config 59a4dec93b09291d-a83ef60a1e94ef18 -- xcrun -sdk macosx metal -std=metal4.0 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -c runtime/metal/kernels/shared/moe_gguf_mma.metal -o build/metal/shared/moe_gguf_mma.air
+python3 dev/tools/build_config.py record --output 'build/engine/engine/Status.o' --config 72e2ddd387380385 -- xcrun -sdk macosx clang++ -std=c++20 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -MMD -MP -c runtime/engine/Status.cpp -o build/engine/engine/Status.o
+python3 dev/tools/build_config.py record --output 'build/engine/model/Qwen4ExpTarget.o' --config 72e2ddd387380385 -- xcrun -sdk macosx clang++ -std=c++20 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -MMD -MP -c runtime/model/Qwen4ExpTarget.cpp -o build/engine/model/Qwen4ExpTarget.o
+python3 dev/tools/build_config.py record --output 'build/engine/model/Inkling2LoopTarget.o' --config 72e2ddd387380385 -- xcrun -sdk macosx clang++ -std=c++20 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -MMD -MP -c runtime/model/Inkling2LoopTarget.cpp -o build/engine/model/Inkling2LoopTarget.o
+python3 dev/tools/build_config.py record --output 'build/engine/model/QwenTarget.o' --config 72e2ddd387380385 -- xcrun -sdk macosx clang++ -std=c++20 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -MMD -MP -c runtime/model/QwenTarget.cpp -o build/engine/model/QwenTarget.o
+python3 dev/tools/build_config.py record --output 'build/engine/model/MuseGlimmerTarget.o' --config 72e2ddd387380385 -- xcrun -sdk macosx clang++ -std=c++20 -O3 -Wall -Wextra -Werror -Iruntime -mmacosx-version-min=26.4 -MMD -MP -c runtime/model/MuseGlimmerTarget.cpp -o build/engine/model/MuseGlimmerTarget.o
+error: error: cannot execute tool 'metal' due to missing Metal Toolchain; use: xcodebuild -downloadComponent MetalToolchain
+make: *** [build/metal/shared/gguf_linear_mma.air] Error 1
+make: *** Waiting for unfinished jobs....
+error: error: cannot execute tool 'metal' due to missing Metal Toolchain; use: xcodebuild -downloadComponent MetalToolchain
+make: *** [build/metal/shared/moe_gguf_mma.air] Error 1

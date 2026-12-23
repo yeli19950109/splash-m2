@@ -1,0 +1,442 @@
++zsh:6> D=build/port191/engine-tests 
++zsh:7> LIB=build/port191/splash.metallib 
++zsh:8> MTL_SHADER_VALIDATION=1 build/port191/engine-tests/q8-chunked-prefill build/port191/engine-tests/q8-attention.metallib
+2026-12-22 09:37:56.420 q8-chunked-prefill[57246:172813] Metal GPU Validation Enabled
+q8_chunked_prefill_metal_test: ok
++zsh:9> MTL_SHADER_VALIDATION=1 build/port191/engine-tests/muse-glimmer-image-rows build/port191/splash.metallib
+2026-12-22 09:37:56.693 muse-glimmer-image-rows[57248:172828] Metal GPU Validation Enabled
+SKIP muse-glimmer-image-rows: shader validation cannot compile gguf_prefill_q41_dense here; its cases are skipped
+shader validation could not compile 1 pipeline(s); cases skipped: gguf_prefill_q41_dense x1
++zsh:10> MTL_SHADER_VALIDATION=0 build/port191/engine-tests/muse-glimmer-image-rows build/port191/splash.metallib
+1 command(s): worst row error against the normed rows 0.00207, the nearest image row to the tower's own row 0.994, positions not their row's index 0: passed
+2 command(s): worst row error against the normed rows 0.00207, the nearest image row to the tower's own row 0.994, positions not their row's index 0: passed
+muse-glimmer-image-rows: passed
++zsh:11> build/port191/engine-tests/runtime-resources build/port191/splash.metallib
+09:38:03 Weights loaded in 0.19 s.
+09:38:03 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:38:03 SSD cache: up to 0.0 GiB of temporary files in /var/folders/LOCAL/TEMP/T/ (its quota, while its volume has room beyond the 10.0 GiB it keeps free); KV pages of 80 KiB and states of 4 MiB, a state's write staging through 4 MiB of the memory plan, held while the cache takes writes; --max-cache-disk 0 turns it off.
+09:38:03 The GPU runs the prefill FFN alone, as given.
+09:38:03 Memory runs requests at once by their context: 1 at 4K, 1 at 16K tokens, of the 4 lanes (--max-concurrent-requests); further requests wait for a lane's memory.
+09:38:03 States and KV take more of the memory with --state-format bf16 (a lane's state 31 MiB, not 40), or --language-only (the vision tower's 3 MiB).
+09:38:03 Beside one request of the whole 32753-token context, memory runs 1 request at a time: the plan's 107 MiB for states and KV hold its KV and 1 lane's state of 40 MiB, and further requests wait for a lane's memory; 2 at once take --max-memory 1354M or more.
+09:38:04 Weights loaded in 0.17 s.
+09:38:04 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:38:04 The GPU runs the prefill FFN alone, as given.
+09:38:06 Weights loaded in 2.41 s.
+09:38:06 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:38:06 The GPU runs the prefill FFN alone, as given.
+09:38:08 Decode step costs of 1 lane as an earlier start measured them: 2:8:1.627125 8:8:1.786333 16:16:2.28475
+09:38:09 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 18.70 67.36 66.94 ms, the table's 2.28 ms
+09:38:10 Decode step costs of 1 lane as an earlier start measured them: 2:8:1.627125 8:8:1.786333 16:16:2.28475
+09:38:10 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 70.46 18.88 31.25 ms, the table's 2.28 ms
+09:38:13 Decode step costs of 1 lane as an earlier start measured them: 2:8:1.630542 8:8:1.785291 16:16:2.302417
+09:38:14 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 42.96 36.88 45.54 ms, the table's 2.30 ms
+09:38:14 Decode step costs of 1 lane as an earlier start measured them: 2:8:1.61125 8:8:1.792917 16:16:2.276542
+09:38:15 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 46.49 26.05 28.23 ms, the table's 2.28 ms
+09:38:15 Decode step costs of 1 lane as an earlier start measured them: 2:8:1.615917 8:8:1.901583 16:16:2.29825
+09:38:16 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 54.38 24.79 17.86 ms, the table's 2.30 ms
+09:38:18 Decode step costs of 1 lane as an earlier start measured them: 2:8:1.637 8:8:1.797459 16:16:2.295458
+09:38:20 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 144.09 105.48 149.62 ms, the table's 2.30 ms
+09:38:22 Weights loaded in 0.28 s.
+09:38:22 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:38:22 The GPU runs the prefill FFN alone, as given.
+09:39:24 Weights loaded in 0.25 s.
+09:39:24 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:39:24 The GPU runs the prefill FFN alone, as given.
+09:39:25 Decode step costs of 1 lane as an earlier start measured them: 2:8:1.613209 8:8:1.79275 16:16:2.305167
+09:39:26 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 49.15 162.19 88.32 ms, the table's 2.31 ms
+09:39:27 Decode step costs of 1 lane as an earlier start measured them: 2:8:1.613209 8:8:1.79275 16:16:2.305167
+09:39:27 Decode step costs of 2 lanes as an earlier start measured them: 8:8:2.114 16:8:2.479084 16:16:2.530125 24:16:3.310667 32:16:3.874167
+09:39:28 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 116.94 102.01 91.19 ms, the table's 2.31 ms
+09:39:29 Decode step costs of 1 lane as an earlier start measured them: 2:8:1.613209 8:8:1.79275 16:16:2.305167
+09:39:29 Decode step costs of 2 lanes as an earlier start measured them: 8:8:2.114 16:8:2.479084 16:16:2.530125 24:16:3.310667 32:16:3.874167
+09:39:29 Decode step costs of 3 lanes as an earlier start measured them: 8:8:2.407 16:8:2.781833 24:8:3.955916 24:16:3.596791 32:16:4.241125 34:16:4.852667 40:16:4.900625 48:16:5.461875
+09:39:30 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 116.58 146.91 148.63 ms, the table's 2.31 ms
+09:39:31 Decode step costs of 1 lane as an earlier start measured them: 2:8:1.613209 8:8:1.79275 16:16:2.305167
+09:39:31 Decode step costs of 2 lanes as an earlier start measured them: 8:8:2.114 16:8:2.479084 16:16:2.530125 24:16:3.310667 32:16:3.874167
+09:39:31 Decode step costs of 3 lanes as an earlier start measured them: 8:8:2.407 16:8:2.781833 24:8:3.955916 24:16:3.596791 32:16:4.241125 34:16:4.852667 40:16:4.900625 48:16:5.461875
+09:39:31 Decode step costs of 4 lanes as an earlier start measured them: 8:8:2.904708 16:8:3.099125 24:8:3.851708 32:8:4.449084 32:16:4.521791 34:16:5.124125 40:16:5.379792 48:16:5.727167 56:16:6.476833 64:16:7.184875
+09:39:31 Decode step costs of 5 lanes as an earlier start measured them: 8:8:3.614875 16:8:3.949833 24:8:5.113958 32:8:5.48025 34:8:5.80575 40:8:6.398833 40:16:6.163459 48:16:6.596542 56:16:7.390334 64:16:8.057667 80:16:10.950458
+09:39:32 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 152.30 143.82 57.88 ms, the table's 2.31 ms
+09:39:40 Decode step costs of 1 lane as an earlier start measured them: 2:8:1.563875 8:8:1.739334 16:16:2.233958
+09:39:40 Decode step costs of 2 lanes as an earlier start measured them: 8:8:1.953334 16:8:2.444042 16:16:2.412791 24:16:3.137834 32:16:3.765708
+09:39:42 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 168.13 85.97 156.48 ms, the table's 2.23 ms
+09:39:43 Decode step costs of 1 lane as an earlier start measured them: 2:8:1.505125 8:8:1.849708 16:16:2.42025
+09:39:43 Decode step costs of 2 lanes as an earlier start measured them: 8:8:2.015458 16:8:2.460958 16:16:2.360792 24:16:2.859833 32:16:3.33825
+09:39:46 Decode step costs as an earlier start measured them, checked: a step of 16 rows over 1 lane takes 79.15 125.19 179.27 ms, the table's 2.42 ms
+09:42:39 Weights loaded in 0.05 s.
+09:42:39 Decode cycles verify the rows their cost line's floor passes (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:42:39 SSD cache: up to 32.0 GiB of temporary files in /var/folders/LOCAL/TEMP/T/ (its automatic quota, while its volume has room beyond the 10.0 GiB it keeps free); KV pages of 144 KiB and states of 3 MiB, a state's write staging through 3 MiB of the memory plan, held while the cache takes writes; --max-cache-disk 0 turns it off.
+09:42:39 The PLE table loads with the weights: memory holds its 0 MiB (--ple-memory auto).
+09:42:39 Routed experts stream from their files: 4 slots for 32 experts (12%) in 0 MiB, a store of 1 MiB in 1 chunks, all that --expert-memory auto leaves it beside the floors and the KV kept resident; it gives none back, its floor, 1 MiB, 100% of its slots, being all of it.
+09:42:39 Memory runs requests at once by their context: 4 at 4K, 4 at 16K, 3 at 32K tokens, of the 4 lanes (--max-concurrent-requests); further requests wait for a lane's memory.
+09:42:39 States and KV take more of the memory with --state-format bf16 (a lane's state 25 MiB, not 37).
+09:42:39 Beside one request of the whole 262144-token context, memory runs 3 requests at once: the plan's 624 MiB for states and KV hold its KV and 3 lanes' states of 37 MiB, and further requests wait for a lane's memory; 4 at once take --max-context 177489 or less.
+09:42:39 Long requests keep their KV on the SSD cache: 262144 tokens of context (bound: model; window 262144, resident 131057, spilled 262144, disk 262144); hot block cache 325 MiB (floor 325 MiB); history staging in 1 buffers; SSD room for active KV 32.0 GiB.
+09:42:39 Weights loaded in 0.05 s.
+09:42:39 Decode cycles verify the rows their cost line's floor passes (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:42:39 SSD cache: up to 32.0 GiB of temporary files in /var/folders/LOCAL/TEMP/T/ (its automatic quota, while its volume has room beyond the 10.0 GiB it keeps free); KV pages of 144 KiB and states of 3 MiB, a state's write staging through 3 MiB of the memory plan, held while the cache takes writes; --max-cache-disk 0 turns it off.
+09:42:39 The PLE table loads with the weights: memory holds its 0 MiB (--ple-memory auto).
+09:42:39 Routed experts stream from their files: 4 slots for 32 experts (12%) in 0 MiB, a store of 1 MiB in 1 chunks, all that --expert-memory auto leaves it beside the floors and the KV kept resident; it gives none back, its floor, 1 MiB, 100% of its slots, being all of it.
+09:42:39 Memory runs requests at once by their context: 4 at 4K, 4 at 16K, 3 at 32K tokens, of the 4 lanes (--max-concurrent-requests); further requests wait for a lane's memory.
+09:42:39 States and KV take more of the memory with --state-format bf16 (a lane's state 25 MiB, not 37).
+09:42:39 Beside one request of the whole 262144-token context, memory runs 3 requests at once: the plan's 624 MiB for states and KV hold its KV and 3 lanes' states of 37 MiB, and further requests wait for a lane's memory; 4 at once take --max-context 177489 or less.
+09:42:39 Long requests keep their KV on the SSD cache: 262144 tokens of context (bound: model; window 262144, resident 131057, spilled 262144, disk 262144); hot block cache 325 MiB (floor 325 MiB); history staging in 1 buffers; SSD room for active KV 32.0 GiB.
+09:42:39 Weights loaded in 0.06 s.
+09:42:39 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:42:39 SSD cache: up to 32.0 GiB of temporary files in /var/folders/LOCAL/TEMP/T/ (its automatic quota, while its volume has room beyond the 10.0 GiB it keeps free); KV pages of 272 KiB and states of 3 MiB, a state's write staging through 3 MiB of the memory plan, held while the cache takes writes; --max-cache-disk 0 turns it off.
+09:42:39 The PLE table loads with the weights: memory holds its 0 MiB (--ple-memory auto).
+09:42:39 Routed experts load with their layers: memory holds their 6 MiB (--expert-memory auto).
+09:42:39 Long requests keep their KV on the SSD cache: 262144 tokens of context (bound: model; window 262144, resident 258033, spilled 262144, disk 262144); hot block cache 1049 MiB (floor 552 MiB); history staging in 2 buffers; SSD room for active KV 32.0 GiB.
+09:42:40 Weights loaded in 0.06 s.
+09:42:40 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:42:40 SSD cache: up to 32.0 GiB of temporary files in /var/folders/LOCAL/TEMP/T/ (its automatic quota, while its volume has room beyond the 10.0 GiB it keeps free); KV pages of 272 KiB and states of 3 MiB, a state's write staging through 3 MiB of the memory plan, held while the cache takes writes; --max-cache-disk 0 turns it off.
+09:42:40 The PLE table loads with the weights: memory holds its 0 MiB (--ple-memory auto).
+09:42:40 Routed experts load with their layers: memory holds their 6 MiB (--expert-memory auto).
+09:42:40 Long requests keep their KV on the SSD cache: 262144 tokens of context (bound: model; window 262144, resident 259057, spilled 262144, disk 262144); hot block cache 1049 MiB (floor 552 MiB); history staging in 2 buffers; SSD room for active KV 32.0 GiB.
+09:42:40 Weights loaded in 0.05 s.
+09:42:40 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:42:40 SSD cache: up to 32.0 GiB of temporary files in /var/folders/LOCAL/TEMP/T/ (its automatic quota, while its volume has room beyond the 10.0 GiB it keeps free); KV pages of 272 KiB and states of 3 MiB, a state's write staging through 3 MiB of the memory plan, held while the cache takes writes; --max-cache-disk 0 turns it off.
+09:42:40 The PLE table loads with the weights: memory holds its 0 MiB (--ple-memory auto).
+09:42:40 Routed experts load with their layers: memory holds their 6 MiB (--expert-memory auto).
+09:42:40 Long requests keep their KV on the SSD cache: 262144 tokens of context (bound: model; window 262144, resident 259057, spilled 262144, disk 262144); hot block cache 1049 MiB (floor 552 MiB); history staging in 2 buffers; SSD room for active KV 32.0 GiB.
+09:42:40 Weights loaded in 0.12 s.
+09:42:40 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:42:40 SSD cache: up to 32.0 GiB of temporary files in /var/folders/LOCAL/TEMP/T/ (its automatic quota, while its volume has room beyond the 10.0 GiB it keeps free); KV pages of 272 KiB and states of 3 MiB, a state's write staging through 3 MiB of the memory plan, held while the cache takes writes; --max-cache-disk 0 turns it off.
+09:42:40 The PLE table loads with the weights: memory holds its 0 MiB (--ple-memory auto).
+09:42:40 Routed experts load with their layers: memory holds their 6 MiB (--expert-memory auto).
+09:42:40 Long requests keep their KV on the SSD cache: 262144 tokens of context (bound: model; window 262144, resident 261105, spilled 262144, disk 262144); hot block cache 1049 MiB (floor 552 MiB); history staging in 2 buffers; SSD room for active KV 32.0 GiB.
+09:42:40 Weights loaded in 0.10 s.
+09:42:40 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:42:40 SSD cache: up to 32.0 GiB of temporary files in /var/folders/LOCAL/TEMP/T/ (its automatic quota, while its volume has room beyond the 10.0 GiB it keeps free); KV pages of 272 KiB and states of 3 MiB, a state's write staging through 3 MiB of the memory plan, held while the cache takes writes; --max-cache-disk 0 turns it off.
+09:42:40 The PLE table loads with the weights: memory holds its 0 MiB (--ple-memory auto).
+09:42:40 Routed experts load with their layers: memory holds their 6 MiB (--expert-memory auto).
+09:42:40 Long requests keep their KV on the SSD cache: 262144 tokens of context (bound: model; window 262144, resident 262129, spilled 262144, disk 262144); hot block cache 1049 MiB (floor 552 MiB); history staging in 2 buffers; SSD room for active KV 32.0 GiB.
+09:42:40 Weights loaded in 0.06 s.
+09:42:40 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:42:40 SSD cache: up to 32.0 GiB of temporary files in /var/folders/LOCAL/TEMP/T/ (its automatic quota, while its volume has room beyond the 10.0 GiB it keeps free); KV pages of 272 KiB and states of 3 MiB, a state's write staging through 3 MiB of the memory plan, held while the cache takes writes; --max-cache-disk 0 turns it off.
+09:42:40 The PLE table loads with the weights: memory holds its 0 MiB (--ple-memory auto).
+09:42:40 Routed experts load with their layers: memory holds their 6 MiB (--expert-memory auto).
+09:42:40 Long requests keep their KV on the SSD cache: 262144 tokens of context (bound: model; window 262144, resident 262129, spilled 262144, disk 262144); hot block cache 1049 MiB (floor 552 MiB); history staging in 2 buffers; SSD room for active KV 32.0 GiB.
+09:42:41 Weights loaded in 0.06 s.
+09:42:41 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:42:41 SSD cache: up to 32.0 GiB of temporary files in /var/folders/LOCAL/TEMP/T/ (its automatic quota, while its volume has room beyond the 10.0 GiB it keeps free); KV pages of 272 KiB and states of 3 MiB, a state's write staging through 3 MiB of the memory plan, held while the cache takes writes; --max-cache-disk 0 turns it off.
+09:42:41 The PLE table loads with the weights: memory holds its 0 MiB (--ple-memory auto).
+09:42:41 Routed experts load with their layers: memory holds their 6 MiB (--expert-memory auto).
+09:42:41 Long requests keep their KV on the SSD cache: 262144 tokens of context (bound: model; window 262144, resident 262129, spilled 262144, disk 262144); hot block cache 1049 MiB (floor 552 MiB); history staging in 2 buffers; SSD room for active KV 32.0 GiB.
+09:42:41 Weights loaded in 0.09 s.
+09:42:41 Decode cycles verify the rows of the step their measured costs choose (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:42:41 SSD cache: up to 32.0 GiB of temporary files in /var/folders/LOCAL/TEMP/T/ (its automatic quota, while its volume has room beyond the 10.0 GiB it keeps free); KV pages of 272 KiB and states of 3 MiB, a state's write staging through 3 MiB of the memory plan, held while the cache takes writes; --max-cache-disk 0 turns it off.
+09:42:41 The PLE table loads with the weights: memory holds its 0 MiB (--ple-memory auto).
+09:42:41 Routed experts load with their layers: memory holds their 6 MiB (--expert-memory auto).
+09:42:41 Long requests keep their KV on the SSD cache: 262144 tokens of context (bound: model; window 262144, resident 262129, spilled 262144, disk 262144); hot block cache 1049 MiB (floor 552 MiB); history staging in 2 buffers; SSD room for active KV 32.0 GiB.
+09:42:52 Weights loaded in 0.18 s.
+09:42:52 Decode cycles verify the rows their cost line's floor passes (--verify-rows auto): greedy and seeded outputs can differ from run to run.
+09:42:52 Routed experts stream from their files: 621 slots for 1024 experts (60%) in 1047 MiB, a store of 1467 MiB in 3 chunks, all that --expert-memory auto leaves it beside the floors and the KV kept resident; it starts at its floor and grows toward its cap as memory allows; while memory is short it gives chunks back down to its floor, 1281 MiB, 85% of its slots.
+09:42:52 Neural Engine mixer offload skipped: memory plan cannot hold 152 MiB beside required context.
+09:42:52 Memory runs requests at once by their context: 1 at 4K, 1 at 16K, 1 at 32K tokens, of the 4 lanes (--max-concurrent-requests); further requests wait for a lane's memory.
+09:42:52 States and KV take more of the memory with --state-format bf16 (a lane's state 36 MiB, not 48), or --language-only (the vision tower's 3 MiB).
+09:42:52 Beside one request of the whole 73713-token context, memory runs 1 request at a time: the plan's 200 MiB for states and KV hold its KV and 1 lane's state of 48 MiB, and further requests wait for a lane's memory; 2 at once take --expert-memory 1419M or less (its store holds 1467 MiB).
+09:42:52 Expert store took back a chunk of 185 MiB, its slots empty; 3 of 3 chunks hold 731 slots.
+09:42:52 Expert store gave back a chunk of 185 MiB while memory is short, in 0.0 ms: 0 experts moved below it and 0 evicted; 2 of 3 chunks hold 621 slots.
+batched_lanes_reordered=PASS widths=2-9,16-17,24-25,32-33,64
+batched_lanes_reordered=PASS widths=2-9,16-17,24-25,32-33,64
+batched_lanes_reordered=PASS widths=2-9,16-17,24-25,32-33,64
+batched_lanes_reordered=PASS widths=2-9,16-17,24-25,32-33,64
+runtime resources tests passed
++zsh:12> build/port191/engine-tests/ane-ffn build/port191/splash.metallib split
+takes: models of one splittable shape, and units that leave each part channels ok
+keys: a calibration's key holds its layers and the int8-activation setting ok
+  MLX af4g64, 2048 rows: 1.81602% RMS from the GPU alone, 137.62 ms
+  MLX af4g64, 512 rows: 1.8134% RMS from the GPU alone, 34.1778 ms
+  MLX af4g64, 700 rows: 1.81442% RMS from the GPU alone, 49.0872 ms
+split: MLX af4g64 layers at share 0.5 from layers gone before it runs, its planned memory, chunks of 2048, 512 and 700 rows ok
+  MLX af4g64, 512 rows on the GPU alone: 0% RMS from a full chunk's
+  MLX af4g64, 700 rows on the GPU alone: 0% RMS from a full chunk's
+  MLX af4g64: verified in 605.785 ms, 2.56004% from the GPU alone on the Neural Engine's part
+  MLX af4g64, gate and up whole: 2.56004% from the GPU alone on the Neural Engine's part
+  MLX af4g64, gate and up in blocks: 2.56004% from the GPU alone on the Neural Engine's part
+split: MLX af4g64 least chunk rows and verify() of every function, gate and up whole and in blocks ok
+  GGUF, 2048 rows: 0.597108% RMS from the GPU alone, 113.24 ms
+  GGUF, 512 rows: 0.613345% RMS from the GPU alone, 31.5151 ms
+  GGUF, 700 rows: 0.582898% RMS from the GPU alone, 53.3832 ms
+split: GGUF layers at share 0.5 from layers gone before it runs, its planned memory, chunks of 2048, 512 and 700 rows ok
+  GGUF, 512 rows on the GPU alone: 0% RMS from a full chunk's
+  GGUF, 700 rows on the GPU alone: 0% RMS from a full chunk's
+  GGUF: verified in 609.193 ms, 1.55977% from the GPU alone on the Neural Engine's part
+  GGUF, gate and up whole: 1.55977% from the GPU alone on the Neural Engine's part
+  GGUF, gate and up in blocks: 1.55977% from the GPU alone on the Neural Engine's part
+split: GGUF least chunk rows and verify() of every function, gate and up whole and in blocks ok
+  MLX af4g64, 2048 rows in two steps: 1.8137% RMS from the GPU alone, 0% from one step, 139.472 ms against 119.475 ms
+  MLX af4g64, 1100 rows in two steps: 1.81512% RMS from the GPU alone, 0% from one step, 77.1025 ms against 74.9607 ms
+  MLX af4g64, 769 rows in two steps: 1.81348% RMS from the GPU alone, 0.0324865% from one step, 58.6661 ms against 71.2113 ms
+pipelined: MLX af4g64 commands of 2048, 1100 and 769 rows in two steps compute what their halves do in one step each and within int8's error of the GPU alone, two shares in one program what each computes alone, and a step joins before the next and the commit ok
+  GGUF, 2048 rows in two steps: 0.643571% RMS from the GPU alone, 0% from one step, 118.729 ms against 109.02 ms
+  GGUF, 1100 rows in two steps: 0.664285% RMS from the GPU alone, 0% from one step, 69.0857 ms against 60.8553 ms
+  GGUF, 769 rows in two steps: 0.65554% RMS from the GPU alone, 0.00508126% from one step, 54.7819 ms against 51.316 ms
+pipelined: GGUF commands of 2048, 1100 and 769 rows in two steps compute what their halves do in one step each and within int8's error of the GPU alone, two shares in one program what each computes alone, and a step joins before the next and the commit ok
+program and in flight: a split's functions are its shares' alone, two steps of 64 layers and one of 128 are the most the ANE holds in flight, and a command of 127 evaluations runs, one of 128 is refused ok
+verify: a function bound to the procedure of fewer rows fails it ok
+refusals: layers out of order and buffers short of the chunk's rows ok
+  rows scaled by 2^-0, intermediate peak 2^0.402759 of the input's: 1.81817% RMS from the GPU alone, 2^-6.14558 of the input's RMS
+  rows scaled by 2^-1, intermediate peak 2^-0.752072 of the input's: 1.80786% RMS from the GPU alone, 2^-7.28895 of the input's RMS
+  rows scaled by 2^-2, intermediate peak 2^-2.10962 of the input's: 1.82174% RMS from the GPU alone, 2^-8.34069 of the input's RMS
+  rows scaled by 2^-3, intermediate peak 2^-3.25254 of the input's: 1.93197% RMS from the GPU alone, 2^-9.2776 of the input's RMS
+  rows scaled by 2^-4, intermediate peak 2^-4.25401 of the input's: 2.39279% RMS from the GPU alone, 2^-9.975 of the input's RMS
+  rows scaled by 2^-5, intermediate peak 2^-5.25864 of the input's: 4.01554% R09:43:18 Neural Engine FFN program unloaded while idle
+09:43:18 Neural Engine FFN program reloaded in 0.05 s
+09:43:18 Neural Engine FFN program unloaded while idle
+09:43:18 Neural Engine FFN program reloaded in 0.05 s
+09:43:19 Warning · Neural Engine FFN split stopped (the Neural Engine's output or its scales were not finite); the GPU runs the prefill FFN alone until the engine restarts.
+MS from the GPU alone, 2^-10.2244 of the input's RMS
+  rows scaled by 2^-6, intermediate peak 2^-6.31459 of the input's: 8.13751% RMS from the GPU alone, 2^-10.2063 of the input's RMS
+  rows scaled by 2^-7, intermediate peak 2^-7.32193 of the input's: 17.0931% RMS from the GPU alone, 2^-10.137 of the input's RMS
+  rows scaled by 2^-8, intermediate peak 2^-8.27969 of the input's: 33.0283% RMS from the GPU alone, 2^-10.1857 of the input's RMS
+  rows scaled by 2^-9, intermediate peak 2^-9.30485 of the input's: 53.2751% RMS from the GPU alone, 2^-10.4959 of the input's RMS
+  rows scaled by 2^-10, intermediate peak 2^-10.2678 of the input's: 67.5181% RMS from the GPU alone, 2^-11.1545 of the input's RMS
+  rows scaled by 2^-11, intermediate peak 2^-11.3219 of the input's: 70.573% RMS from the GPU alone, 2^-12.0913 of the input's RMS
+  rows scaled by 2^-12, intermediate peak 2^-12.3035 of the input's: 70.659% RMS from the GPU alone, 2^-13.0896 of the input's RMS
+  rows scaled by 2^-13, intermediate peak 2^-13.2935 of the input's: 70.5785% RMS from the GPU alone, 2^-14.0903 of the input's RMS
+  rows scaled by 2^-14, intermediate peak 2^-14.2939 of the input's: 70.4248% RMS from the GPU alone, 2^-15.0903 of the input's RMS
+  rows scaled by 2^-15, intermediate peak 2^-15.2596 of the input's: 70.6819% RMS from the GPU alone, 2^-16.0892 of the input's RMS
+quiet rows: all finite; intermediate rows down to 2^-5 of their input's peak within the bound, quieter ones within 2^-8 of their input ok
+  a channel of 99840 at most: 2.314% RMS from the GPU alone, 2.31467% over every channel
+massive channel: a hidden channel of about 1e5 from the ANE's channels finite and within the bound ok
+  Muse Glimmer's shape, 2048 rows in two steps: 2.51463% RMS from the GPU alone, 131.21 ms against 145.388 ms
+  Muse Glimmer's shape, 512 rows: 2.78511% RMS from the GPU alone, 41.0514 ms against 39.0883 ms
+  Muse Glimmer's shape, 700 rows: 2.59636% RMS from the GPU alone, 61.8235 ms against 53.3021 ms
+  Muse Glimmer's shape, 1100 rows in two steps: 2.52066% RMS from the GPU alone, 83.3278 ms against 87.9712 ms
+  Muse Glimmer's shape: verified, 1.14634% from the GPU alone on the Neural Engine's part
+post norms: Muse Glimmer's shape layers whose outputs pass a post norm, chunks of 2048, 512, 700 and 1100 rows within the bound, two steps bit for bit their halves, verify(), its planned memory, and adds of the other end refused ok
+  loaded again in 47.8072 ms
+idle: the program unloaded and loaded again computes the same values; a command encoded, in flight or not finished refuses a release ok
+stops: an infinity in the ANE's output stops the split ok
+ane-ffn split: all checks passed
++zsh:13> MTL_SHADER_VALIDATION=1 GGUF_PROJECTION_ONLY=column,ordered SPLASH_TEST_FORMATS=q4k,q80,iq4xs,q6k build/port191/engine-tests/gguf-projection build/port191/engine-tests/production-and-test.metallib
+2026-12-22 09:43:19.312 gguf-projection[57953:186129] Metal GPU Validation Enabled
+column decode: 4 of 55 formats and fused triples, K 2048, 2304, one and two live rows at every K split, plain/residual/gate-up/hyper-low and fp32 plain within fp64, fused segments equal to each one's projection at its splits, rows past the live ones unread and unwritten ok
+ordered columns: 17 BF16 output buffers match the original bitwise ok
+gguf-projection: PASS
++zsh:14> build/port191/engine-tests/relative-attention build/port191/splash.metallib
+plans: kernels, parts and refusals PASS
+Table16F int8 out-projection, 3 rows PASS
+Table16F int8 out-projection, 4 rows PASS
+Table16F int8 out-projection, 5 rows PASS
+Table16F int8 out-projection, 6 rows PASS
+Table16F int8 out-projection, 7 rows PASS
+Table16F int8 out-projection, 8 rows PASS
+Table16F int8 out-projection, 9 rows PASS
+Table16F int8 out-projection, 10 rows PASS
+Table16F int8 out-projection, 11 rows PASS
+Table16F int8 out-projection, 12 rows PASS
+Table16F int8 out-projection, 13 rows PASS
+Table16F int8 out-projection, 14 rows PASS
+Table16F int8 out-projection, 15 rows PASS
+Table16F int8 out-projection, 16 rows PASS
+Table16F int8 out-projection, 17 rows PASS
+Table16F int8 out-projection, 18 rows PASS
+Table16F int8 out-projection, 19 rows PASS
+Table16F int8 out-projection, 20 rows PASS
+Table16F int8 out-projection, 21 rows PASS
+Table16F int8 out-projection, 22 rows PASS
+Table16F int8 out-projection, 23 rows PASS
+Table16F int8 out-projection, 24 rows PASS
+Table16F int8 out-projection, 25 rows PASS
+Table16F int8 out-projection, 26 rows PASS
+Table16F int8 out-projection, 27 rows PASS
+Table16F int8 out-projection, 28 rows PASS
+Table16F int8 out-projection, 29 rows PASS
+Table16F int8 out-projection, 30 rows PASS
+Table16F int8 out-projection, 31 rows PASS
+Table16F int8 out-projection, 32 rows PASS
+Table16F bf16 out-projection, 3 rows PASS
+Table16F bf16 out-projection, 4 rows PASS
+Table16F bf16 out-projection, 5 rows PASS
+Table16F bf16 out-projection, 6 rows PASS
+Table16F bf16 out-projection, 7 rows PASS
+Table16F bf16 out-projection, 8 rows PASS
+Table16F bf16 out-projection, 9 rows PASS
+Table16F bf16 out-projection, 10 rows PASS
+Table16F bf16 out-projection, 11 rows PASS
+Table16F bf16 out-projection, 12 rows PASS
+Table16F bf16 out-projection, 13 rows PASS
+Table16F bf16 out-projection, 14 rows PASS
+Table16F bf16 out-projection, 15 rows PASS
+Table16F bf16 out-projection, 16 rows PASS
+Table16F bf16 out-projection, 17 rows PASS
+Table16F bf16 out-projection, 18 rows PASS
+Table16F bf16 out-projection, 19 rows PASS
+Table16F bf16 out-projection, 20 rows PASS
+Table16F bf16 out-projection, 21 rows PASS
+Table16F bf16 out-projection, 22 rows PASS
+Table16F bf16 out-projection, 23 rows PASS
+Table16F bf16 out-projection, 24 rows PASS
+Table16F bf16 out-projection, 25 rows PASS
+Table16F bf16 out-projection, 26 rows PASS
+Table16F bf16 out-projection, 27 rows PASS
+Table16F bf16 out-projection, 28 rows PASS
+Table16F bf16 out-projection, 29 rows PASS
+Table16F bf16 out-projection, 30 rows PASS
+Table16F bf16 out-projection, 31 rows PASS
+Table16F bf16 out-projection, 32 rows PASS
+register decode rows 1..32, chains/trees, full/w1023, splits 1 & 4, F32 bias: largest error 0.601857 of its bound PASS
+Table16 of lanes of 8 rows int8 on the register tile PASS
+Table16F of lanes of 8 rows int8 on the register tile PASS
+Table16 of lanes of 16 rows int8 on the register tile PASS
+Table16F of lanes of 16 rows int8 on the register tile PASS
+prefill int8 window 1023 0 rows 2048: 0 table entries of NaNs below the window, largest error 0.646533 of its bound PASS
+prefill int8 window 1023 31 rows 1: 0 table entries of NaNs below the window, largest error 0.400542 of its bound PASS
+prefill int8 window 1023 31 rows 5: 0 table entries of NaNs below the window, largest error 0.403565 of its bound PASS
+prefill int8 window 1023 31 rows 8: 0 table entries of NaNs below the window, largest error 0.403565 of its bound PASS
+prefill int8 window 1023 31 rows 33: 0 table entries of NaNs below the window, largest error 0.5529 of its bound PASS
+prefill int8 window 1023 1000 rows 1: 0 table entries of NaNs below the window, largest error 0.370624 of its bound PASS
+prefill int8 window 1023 1000 rows 5: 0 table entries of NaNs below the window, largest error 0.563547 of its bound PASS
+prefill int8 window 1023 1000 rows 8: 0 table entries of NaNs below the window, largest error 0.563547 of its bound PASS
+prefill int8 window 1023 1000 rows 33: 0 table entries of NaNs below the window, largest error 0.563547 of its bound PASS
+prefill int8 window 1023 1023 rows 1: 0 table entries of NaNs below the window, largest error 0.505633 of its bound PASS
+prefill int8 window 1023 1023 rows 5: 0 table entries of NaNs below the window, largest error 0.505633 of its bound PASS
+prefill int8 window 1023 1023 rows 8: 0 table entries of NaNs below the window, largest error 0.505633 of its bound PASS
+prefill int8 window 1023 1023 rows 33: 0 table entries of NaNs below the window, largest error 0.517958 of its bound PASS
+prefill int8 window 1023 1024 rows 1: 0 table entries of NaNs below the window, largest error 0.561433 of its bound PASS
+prefill int8 window 1023 1024 rows 5: 0 table entries of NaNs below the window, largest error 0.561433 of its bound PASS
+prefill int8 window 1023 1024 rows 8: 0 table entries of NaNs below the window, largest error 0.561433 of its bound PASS
+prefill int8 window 1023 1024 rows 33: 0 table entries of NaNs below the window, largest error 0.561433 of its bound PASS
+prefill int8 window 1023 1025 rows 1: 0 table entries of NaNs below the window, largest error 0.451627 of its bound PASS
+prefill int8 window 1023 1025 rows 5: 0 table entries of NaNs below the window, largest error 0.451627 of its bound PASS
+prefill int8 window 1023 1025 rows 8: 0 table entries of NaNs below the window, largest error 0.472527 of its bound PASS
+prefill int8 window 1023 1025 rows 33: 0 table entries of NaNs below the window, largest error 0.50872 of its bound PASS
+prefill int8 window 1023 1056 rows 1: 1 table entries of NaNs below the window, largest error 0.436122 of its bound PASS
+prefill int8 window 1023 1056 rows 5: 1 table entries of NaNs below the window, largest error 0.5603 of its bound PASS
+prefill int8 window 1023 1056 rows 8: 1 table entries of NaNs below the window, largest error 0.5603 of its bound PASS
+prefill int8 window 1023 1056 rows 33: 1 table entries of NaNs below the window, largest error 0.5603 of its bound PASS
+prefill int8 window 1023 4103 rows 1100 and in chunks: 96 table entries of NaNs below the window, largest error 0.634333 of its bound PASS
+prefill int8 window 1023 1000 rows 13 and in chunks: 0 table entries of NaNs below the window, largest error 0.563547 of its bound PASS
+prefill int8 whole history, position-scaled 0 rows 1300 and in chunks: 0 table entries of NaNs below the window, largest error 0.646533 of its bound PASS
+prefill int8 whole history, position-scaled 1010 rows 40 and in chunks: 0 table entries of NaNs below the window, largest error 0.52534 of its bound PASS
+prefill int8 whole history, position-scaled 8180 rows 100 and in chunks: 0 table entries of NaNs below the window, largest error 0.54196 of its bound PASS
+prefill int8 whole history, position-scaled 20000 rows 17: 0 table entries of NaNs below the window, largest error 0.65353 of its bound PASS
+prefill in passes of 4 pages int8: largest error 0.721808 of its bound PASS
+decode int8 window 1023 0 rows 8 of 8: largest error 0.47054 of its bound PASS
+decode int8 window 1023 0 1020 rows 8 8 of 8: largest error 0.47054 of its bound PASS
+decode int8 window 1023 0 1020 1031 rows 8 8 8 of 8: largest error 0.522379 of its bound PASS
+decode int8 window 1023 0 1020 1031 9000 rows 8 8 8 8 of 8: largest error 0.522379 of its bound PASS
+decode int8 window 1023 0 1020 1031 9000 rows 1 1 1 1 of 8 at 3 split counts: largest error 0.47054 of its bound PASS
+tree decode int8 window 1023 3 1015 2000 8190 rows 8 1 5 3 of 8: largest error 0.459243 of its bound PASS
+tree decode int8 window 1023 3 1015 2000 8190 rows 16 16 16 16 of 16: largest error 0.533406 of its bound PASS
+tree decode int8 window 1023 3 1015 2000 8190 rows 9 1 16 12 of 16: largest error 0.485475 of its bound PASS
+tree decode int8 window 1023 3 1015 2000 8190 of an F32 bias rows 16 2 3 2 of 16: largest error 0.591845 of its bound PASS
+tree decode int8 window 1023 20000 rows 16 of 16: largest error 0.486092 of its bound PASS
+tree decode int8 window 1023 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 rows 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 of 8: largest error 0.688312 of its bound PASS
+tree decode int8 window 1023 4092 rows 8 of 8 at 33 split counts: largest error 0.45356 of its bound PASS
+tree decode int8 window 1023 4092 rows 16 of 16 at 33 split counts: largest error 0.490596 of its bound PASS
+a lane of 5 rows beside lanes of other rows int8 window: the same bits PASS
+decode int8 whole history, position-scaled 0 rows 8 of 8: largest error 0.47054 of its bound PASS
+decode int8 whole history, position-scaled 0 1020 rows 8 8 of 8: largest error 0.47054 of its bound PASS
+decode int8 whole history, position-scaled 0 1020 1031 rows 8 8 8 of 8: largest error 0.523987 of its bound PASS
+decode int8 whole history, position-scaled 0 1020 1031 9000 rows 8 8 8 8 of 8: largest error 0.471003 of its bound PASS
+decode int8 whole history, position-scaled 0 1020 1031 9000 rows 1 1 1 1 of 8 at 3 split counts: largest error 0.47054 of its bound PASS
+tree decode int8 whole history, position-scaled 3 1015 2000 8190 rows 8 1 5 3 of 8: largest error 0.459243 of its bound PASS
+tree decode int8 whole history, position-scaled 3 1015 2000 8190 rows 16 16 16 16 of 16: largest error 0.533406 of its bound PASS
+tree decode int8 whole history, position-scaled 3 1015 2000 8190 rows 9 1 16 12 of 16: largest error 0.4677 of its bound PASS
+tree decode int8 whole history, position-scaled 3 1015 2000 8190 of an F32 bias rows 16 2 3 2 of 16: largest error 0.576428 of its bound PASS
+tree decode int8 whole history, position-scaled 20000 rows 16 of 16: largest error 0.632306 of its bound PASS
+tree decode int8 whole history, position-scaled 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 rows 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 of 8: largest error 0.644408 of its bound PASS
+tree decode int8 whole history, position-scaled 4092 rows 8 of 8 at 33 split counts: largest error 0.448921 of its bound PASS
+tree decode int8 whole history, position-scaled 4092 rows 16 of 16 at 33 split counts: largest error 0.487067 of its bound PASS
+a lane of 5 rows beside lanes of other rows int8 whole history: the same bits PASS
+windows within the history int8: bit for bit a full layer's PASS
+decode int8 on the register tile window 1023 0 rows 8 of 8: largest error 0.47054 of its bound PASS
+decode int8 on the register tile window 1023 0 1020 rows 8 8 of 8: largest error 0.47054 of its bound PASS
+decode int8 on the register tile window 1023 0 1020 1031 rows 8 8 8 of 8: largest error 0.522379 of its bound PASS
+decode int8 on the register tile window 1023 0 1020 1031 9000 rows 8 8 8 8 of 8: largest error 0.522379 of its bound PASS
+decode int8 on the register tile window 1023 0 1020 1031 9000 rows 1 1 1 1 of 8 at 3 split counts: largest error 0.47054 of its bound PASS
+tree decode int8 on the register tile window 1023 3 1015 2000 8190 rows 8 1 5 3 of 8: largest error 0.459243 of its bound PASS
+tree decode int8 on the register tile window 1023 3 1015 2000 8190 rows 16 16 16 16 of 16: largest error 0.518402 of its bound PASS
+tree decode int8 on the register tile window 1023 3 1015 2000 8190 rows 9 1 16 12 of 16: largest error 0.486814 of its bound PASS
+tree decode int8 on the register tile window 1023 3 1015 2000 8190 of an F32 bias rows 16 2 3 2 of 16: largest error 0.591845 of its bound PASS
+tree decode int8 on the register tile window 1023 20000 rows 16 of 16: largest error 0.486092 of its bound PASS
+tree decode int8 on the register tile window 1023 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 rows 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 of 8: largest error 0.670305 of its bound PASS
+tree decode int8 on the register tile window 1023 4092 rows 8 of 8 at 33 split counts: largest error 0.45356 of its bound PASS
+tree decode int8 on the register tile window 1023 4092 rows 16 of 16 at 33 split counts: largest error 0.467395 of its bound PASS
+a lane of 5 rows beside lanes of other rows int8 on the register tile window: the same bits PASS
+decode int8 on the register tile whole history, position-scaled 0 rows 8 of 8: largest error 0.47054 of its bound PASS
+decode int8 on the register tile whole history, position-scaled 0 1020 rows 8 8 of 8: largest error 0.47054 of its bound PASS
+decode int8 on the register tile whole history, position-scaled 0 1020 1031 rows 8 8 8 of 8: largest error 0.523987 of its bound PASS
+decode int8 on the register tile whole history, position-scaled 0 1020 1031 9000 rows 8 8 8 8 of 8: largest error 0.523987 of its bound PASS
+decode int8 on the register tile whole history, position-scaled 0 1020 1031 9000 rows 1 1 1 1 of 8 at 3 split counts: largest error 0.47054 of its bound PASS
+tree decode int8 on the register tile whole history, position-scaled 3 1015 2000 8190 rows 8 1 5 3 of 8: largest error 0.459243 of its bound PASS
+tree decode int8 on the register tile whole history, position-scaled 3 1015 2000 8190 rows 16 16 16 16 of 16: largest error 0.518402 of its bound PASS
+tree decode int8 on the register tile whole history, position-scaled 3 1015 2000 8190 rows 9 1 16 12 of 16: largest error 0.479428 of its bound PASS
+tree decode int8 on the register tile whole history, position-scaled 3 1015 2000 8190 of an F32 bias rows 16 2 3 2 of 16: largest error 0.604217 of its bound PASS
+tree decode int8 on the register tile whole history, position-scaled 20000 rows 16 of 16: largest error 0.632306 of its bound PASS
+tree decode int8 on the register tile whole history, position-scaled 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 rows 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 of 8: largest error 0.606516 of its bound PASS
+tree decode int8 on the register tile whole history, position-scaled 4092 rows 8 of 8 at 33 split counts: largest error 0.402177 of its bound PASS
+tree decode int8 on the register tile whole history, position-scaled 4092 rows 16 of 16 at 33 split counts: largest error 0.480922 of its bound PASS
+a lane of 5 rows beside lanes of other rows int8 on the register tile whole history: the same bits PASS
+windows within the history int8 on the register tile: bit for bit a full layer's PASS
+prefill bf16 window 1023 0 rows 2048: 0 table entries of NaNs below the window, largest error 0.598195 of its bound PASS
+prefill bf16 window 1023 31 rows 1: 0 table entries of NaNs below the window, largest error 0.389239 of its bound PASS
+prefill bf16 window 1023 31 rows 5: 0 table entries of NaNs below the window, largest error 0.406097 of its bound PASS
+prefill bf16 window 1023 31 rows 8: 0 table entries of NaNs below the window, largest error 0.407193 of its bound PASS
+prefill bf16 window 1023 31 rows 33: 0 table entries of NaNs below the window, largest error 0.567753 of its bound PASS
+prefill bf16 window 1023 1000 rows 1: 0 table entries of NaNs below the window, largest error 0.39224 of its bound PASS
+prefill bf16 window 1023 1000 rows 5: 0 table entries of NaNs below the window, largest error 0.540655 of its bound PASS
+prefill bf16 window 1023 1000 rows 8: 0 table entries of NaNs below the window, largest error 0.540655 of its bound PASS
+prefill bf16 window 1023 1000 rows 33: 0 table entries of NaNs below the window, largest error 0.607846 of its bound PASS
+prefill bf16 window 1023 1023 rows 1: 0 table entries of NaNs below the window, largest error 0.462533 of its bound PASS
+prefill bf16 window 1023 1023 rows 5: 0 table entries of NaNs below the window, largest error 0.462533 of its bound PASS
+prefill bf16 window 1023 1023 rows 8: 0 table entries of NaNs below the window, largest error 0.462533 of its bound PASS
+prefill bf16 window 1023 1023 rows 33: 0 table entries of NaNs below the window, largest error 0.56396 of its bound PASS
+prefill bf16 window 1023 1024 rows 1: 0 table entries of NaNs below the window, largest error 0.636815 of its bound PASS
+prefill bf16 window 1023 1024 rows 5: 0 table entries of NaNs below the window, largest error 0.636815 of its bound PASS
+prefill bf16 window 1023 1024 rows 8: 0 table entries of NaNs below the window, largest error 0.636815 of its bound PASS
+prefill bf16 window 1023 1024 rows 33: 0 table entries of NaNs below the window, largest error 0.628747 of its bound PASS
+prefill bf16 window 1023 1025 rows 1: 0 table entries of NaNs below the window, largest error 0.4307 of its bound PASS
+prefill bf16 window 1023 1025 rows 5: 0 table entries of NaNs below the window, largest error 0.4307 of its bound PASS
+prefill bf16 window 1023 1025 rows 8: 0 table entries of NaNs below the window, largest error 0.606505 of its bound PASS
+prefill bf16 window 1023 1025 rows 33: 0 table entries of NaNs below the window, largest error 0.606505 of its bound PASS
+prefill bf16 window 1023 1056 rows 1: 1 table entries of NaNs below the window, largest error 0.421981 of its bound PASS
+prefill bf16 window 1023 1056 rows 5: 1 table entries of NaNs below the window, largest error 0.503157 of its bound PASS
+prefill bf16 window 1023 1056 rows 8: 1 table entries of NaNs below the window, largest error 0.503157 of its bound PASS
+prefill bf16 window 1023 1056 rows 33: 1 table entries of NaNs below the window, largest error 0.515621 of its bound PASS
+prefill bf16 window 1023 4103 rows 1100 and in chunks: 96 table entries of NaNs below the window, largest error 0.69632 of its bound PASS
+prefill bf16 window 1023 1000 rows 13 and in chunks: 0 table entries of NaNs below the window, largest error 0.607846 of its bound PASS
+prefill bf16 whole history, position-scaled 0 rows 1300 and in chunks: 0 table entries of NaNs below the window, largest error 0.624687 of its bound PASS
+prefill bf16 whole history, position-scaled 1010 rows 40 and in chunks: 0 table entries of NaNs below the window, largest error 0.556633 of its bound PASS
+prefill bf16 whole history, position-scaled 8180 rows 100 and in chunks: 0 table entries of NaNs below the window, largest error 0.628855 of its bound PASS
+prefill bf16 whole history, position-scaled 20000 rows 17: 0 table entries of NaNs below the window, largest error 0.66212 of its bound PASS
+prefill in passes of 4 pages bf16: largest error 0.750823 of its bound PASS
+decode bf16 window 1023 0 rows 8 of 8: largest error 0.432114 of its bound PASS
+decode bf16 window 1023 0 1020 rows 8 8 of 8: largest error 0.516281 of its bound PASS
+decode bf16 window 1023 0 1020 1031 rows 8 8 8 of 8: largest error 0.530414 of its bound PASS
+decode bf16 window 1023 0 1020 1031 9000 rows 8 8 8 8 of 8: largest error 0.530414 of its bound PASS
+decode bf16 window 1023 0 1020 1031 9000 rows 1 1 1 1 of 8 at 3 split counts: largest error 0.424612 of its bound PASS
+tree decode bf16 window 1023 3 1015 2000 8190 rows 8 1 5 3 of 8: largest error 0.445612 of its bound PASS
+tree decode bf16 window 1023 3 1015 2000 8190 rows 16 16 16 16 of 16: largest error 0.50981 of its bound PASS
+tree decode bf16 window 1023 3 1015 2000 8190 rows 9 1 16 12 of 16: largest error 0.484167 of its bound PASS
+tree decode bf16 window 1023 3 1015 2000 8190 of an F32 bias rows 16 2 3 2 of 16: largest error 0.512216 of its bound PASS
+tree decode bf16 window 1023 20000 rows 16 of 16: largest error 0.484993 of its bound PASS
+tree decode bf16 window 1023 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 rows 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 of 8: largest error 0.654225 of its bound PASS
+tree decode bf16 window 1023 4092 rows 8 of 8 at 33 split counts: largest error 0.431636 of its bound PASS
+tree decode bf16 window 1023 4092 rows 16 of 16 at 33 split counts: largest error 0.447943 of its bound PASS
+a lane of 5 rows beside lanes of other rows bf16 window: the same bits PASS
+decode bf16 whole history, position-scaled 0 rows 8 of 8: largest error 0.432114 of its bound PASS
+decode bf16 whole history, position-scaled 0 1020 rows 8 8 of 8: largest error 0.517851 of its bound PASS
+decode bf16 whole history, position-scaled 0 1020 1031 rows 8 8 8 of 8: largest error 0.518907 of its bound PASS
+decode bf16 whole history, position-scaled 0 1020 1031 9000 rows 8 8 8 8 of 8: largest error 0.537633 of its bound PASS
+decode bf16 whole history, position-scaled 0 1020 1031 9000 rows 1 1 1 1 of 8 at 3 split counts: largest error 0.424612 of its bound PASS
+tree decode bf16 whole history, position-scaled 3 1015 2000 8190 rows 8 1 5 3 of 8: largest error 0.445612 of its bound PASS
+tree decode bf16 whole history, position-scaled 3 1015 2000 8190 rows 16 16 16 16 of 16: largest error 0.50981 of its bound PASS
+tree decode bf16 whole history, position-scaled 3 1015 2000 8190 rows 9 1 16 12 of 16: largest error 0.470915 of its bound PASS
+tree decode bf16 whole history, position-scaled 3 1015 2000 8190 of an F32 bias rows 16 2 3 2 of 16: largest error 0.488589 of its bound PASS
+tree decode bf16 whole history, position-scaled 20000 rows 16 of 16: largest error 0.607099 of its bound PASS
+tree decode bf16 whole history, position-scaled 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 0 1020 1031 9000 3 1015 2000 8190 rows 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 of 8: largest error 0.683846 of its bound PASS
+tree decode bf16 whole history, position-scaled 4092 rows 8 of 8 at 33 split counts: largest error 0.449122 of its bound PASS
+tree decode bf16 whole history, position-scaled 4092 rows 16 of 16 at 33 split counts: largest error 0.461923 of its bound PASS
+a lane of 5 rows beside lanes of other rows bf16 whole history: the same bits PASS
+windows within the history bf16: bit for bit a full layer's PASS
+Table16 of lanes of 8 rows int8 PASS
+Table16 of lanes of 16 rows int8 PASS
+Table16 of lanes of 8 rows bf16 PASS
+Table16 of lanes of 16 rows bf16 PASS
+relative attention PASS

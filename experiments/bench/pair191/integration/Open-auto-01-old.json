@@ -1,0 +1,385 @@
+{
+  "model": "Open",
+  "tag": "Open-auto-01-old",
+  "variant": "old",
+  "mode": "auto",
+  "position": 1,
+  "sha": "830505f37f184917",
+  "rows": [
+    "8",
+    "8"
+  ],
+  "tokens": 2.1,
+  "med": 28.705,
+  "p90": 29.91,
+  "mean": 28.80647727272727,
+  "gpu": [
+    29.03,
+    38.92,
+    27.98,
+    28.88,
+    28.72,
+    27.54,
+    28.65,
+    28.91,
+    28.64,
+    29.27,
+    29.63,
+    27.27,
+    27.04,
+    29.32,
+    27.83,
+    28.8,
+    28.84,
+    29.49,
+    28.73,
+    29.98,
+    29.34,
+    28.63,
+    29.09,
+    29.84,
+    28.6,
+    28.72,
+    27.95,
+    29.78,
+    29.19,
+    29.47,
+    28.68,
+    29.0,
+    28.1,
+    28.15,
+    27.46,
+    26.83,
+    38.47,
+    27.98,
+    27.93,
+    28.12,
+    28.03,
+    28.22,
+    28.42,
+    28.74,
+    29.37,
+    28.32,
+    28.62,
+    28.61,
+    29.28,
+    28.26,
+    27.95,
+    30.3,
+    30.35,
+    26.9,
+    29.49,
+    28.5,
+    27.64,
+    28.35,
+    29.54,
+    28.74,
+    28.01,
+    29.05,
+    28.97,
+    28.05,
+    28.68,
+    26.88,
+    29.9,
+    29.1,
+    29.62,
+    29.59,
+    28.79,
+    29.63,
+    27.56,
+    26.96,
+    26.56,
+    27.99,
+    28.61,
+    28.21,
+    30.15,
+    29.26,
+    28.76,
+    30.48,
+    29.91,
+    29.76,
+    30.83,
+    27.15,
+    29.78,
+    29.22,
+    28.69,
+    30.94,
+    27.06,
+    28.62,
+    29.83,
+    27.54,
+    26.58,
+    28.45
+  ],
+  "thermal": [
+    "nominal",
+    "nominal"
+  ],
+  "pipelines": {
+    "moe_expert_gguf_mma_m8_gate_up": [
+      40,
+      7.538
+    ],
+    "moe_expert_gguf_mma_m8_down": [
+      40,
+      3.759
+    ],
+    "gguf_decode_sgf_q80_l1_a": [
+      162,
+      2.63
+    ],
+    "gguf_decode_sgf_q6k_l1_a_f32": [
+      3,
+      1.908
+    ],
+    "gguf_decode_sgf_q4k_l1_a": [
+      54,
+      1.862
+    ],
+    "gguf_decode_sgf_q4k_l1_fused": [
+      20,
+      1.398
+    ],
+    "gguf_decode_sgf_q6k_l1_fused": [
+      14,
+      1.247
+    ],
+    "attention_q8_sparse_sgf_kv2_g8_vt": [
+      10,
+      1.136
+    ],
+    "verify_gdn_fused_table16f_vh32_f32": [
+      30,
+      0.851
+    ],
+    "gguf_decode_sgf_af4g64_l1_a": [
+      32,
+      0.814
+    ],
+    "gguf_float_bf16_f32": [
+      50,
+      0.563
+    ],
+    "hyper_connection_combine_norm_streams1_2048": [
+      79,
+      0.497
+    ],
+    "moe_route_select_f32": [
+      40,
+      0.33
+    ],
+    "gguf_decode_sgf_af4g64_l1_gu": [
+      5,
+      0.322
+    ],
+    "decode_linear_gguf_prepare_f": [
+      104,
+      0.31
+    ],
+    "gguf_float_bf16_bf16": [
+      30,
+      0.256
+    ],
+    "draft_attention_bf16_split_q16kv2_causal_k64": [
+      5,
+      0.224
+    ],
+    "moe_combine": [
+      40,
+      0.211
+    ],
+    "hyper_connection_low_table16f": [
+      81,
+      0.193
+    ],
+    "moe_group_routes_verified": [
+      40,
+      0.177
+    ],
+    "attention_sparse_reduce_kv2_g8_vt_table16f": [
+      10,
+      0.16
+    ],
+    "hyper_connection_mix_table16f": [
+      41,
+      0.149
+    ],
+    "gguf_decode_sgf_q6k_l1_a": [
+      6,
+      0.142
+    ],
+    "hyper_connection_mix": [
+      40,
+      0.115
+    ],
+    "block_indexer_select_tree": [
+      10,
+      0.1
+    ],
+    "block_indexer_score_tree_sgf": [
+      10,
+      0.092
+    ],
+    "draft_select_tree": [
+      1,
+      0.092
+    ],
+    "norm_rms_table16f_decode": [
+      12,
+      0.086
+    ],
+    "draft_select_top16_sharded": [
+      1,
+      0.074
+    ],
+    "block_indexer_project_pool_tree_precise": [
+      10,
+      0.068
+    ],
+    "draft_conv": [
+      20,
+      0.068
+    ],
+    "attention_block_lists": [
+      10,
+      0.062
+    ],
+    "attention_q8_qkv_kv2_g8_vt_f32": [
+      10,
+      0.06
+    ],
+    "ngram_embedding_hash": [
+      1,
+      0.052
+    ],
+    "draft_select_edges": [
+      1,
+      0.049
+    ],
+    "ngram_embedding_gate": [
+      1,
+      0.047
+    ],
+    "draft_attention_bf16_reduce_q16kv2": [
+      5,
+      0.045
+    ],
+    "decode_sample_argmax_sharded": [
+      1,
+      0.023
+    ],
+    "draft_context_kv_commit_kv2": [
+      5,
+      0.022
+    ],
+    "draft_attention_qkv_q16kv2": [
+      5,
+      0.021
+    ],
+    "copy_rows_bf16": [
+      6,
+      0.018
+    ],
+    "hyper_connection_norm_streams1_2048": [
+      2,
+      0.013
+    ],
+    "draft_verify_rows": [
+      1,
+      0.011
+    ],
+    "ngram_embedding_conv": [
+      1,
+      0.009
+    ],
+    "decode_accept_tree": [
+      1,
+      0.008
+    ],
+    "gguf_embed_q4k": [
+      2,
+      0.007
+    ],
+    "block_indexer_commit": [
+      1,
+      0.007
+    ],
+    "ngram_embedding_commit": [
+      1,
+      0.006
+    ],
+    "rope_build_tree_tables_precise": [
+      1,
+      0.006
+    ],
+    "draft_context_window_commit": [
+      1,
+      0.006
+    ],
+    "hyper_connection_combine": [
+      1,
+      0.005
+    ],
+    "rope_build_tables_precise": [
+      1,
+      0.005
+    ],
+    "gguf_embed_q50": [
+      1,
+      0.005
+    ],
+    "decode_sample_argmax_reduce": [
+      1,
+      0.005
+    ],
+    "attention_q8_commit_kv2_vt": [
+      1,
+      0.005
+    ],
+    "hyper_connection_init": [
+      1,
+      0.005
+    ]
+  },
+  "cmd": [
+    "/Users/USER/mac/splash-m2/build/pair191/old/build/engine-tests/decode-profile",
+    "/Users/USER/mac/splash-m2/build/pair191/old/build/splash.metallib",
+    "/Users/USER/Library/Application Support/Splash/models/.resolved/02bb803f868572c6d036c4f5de58e12d08cb1d13df33d38122ad741ed9bf57a6",
+    "--prompt",
+    "chat",
+    "--prompt-tokens",
+    "2048",
+    "--cycles",
+    "96",
+    "--answer-tokens",
+    "2048",
+    "--widths",
+    "1",
+    "--kv-format",
+    "int8",
+    "--weights",
+    "auto",
+    "--activations",
+    "bf16",
+    "--state-format",
+    "fp32",
+    "--expert-memory",
+    "auto",
+    "--ple-memory",
+    "auto",
+    "--verify-rows",
+    "auto",
+    "--step-log",
+    "on",
+    "--attribute",
+    "off",
+    "--census",
+    "on",
+    "--census-cycles",
+    "8",
+    "--warmups",
+    "on",
+    "--warmup-widths",
+    "1"
+  ]
+}

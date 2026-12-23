@@ -1,0 +1,6 @@
+python3 dev/tools/build_config.py record --output 'build/engine-tests/gguf-projection' --config 353956230e36e9c4 -- xcrun -sdk macosx clang++ -std=c++20 -O2 -Wall -Wextra -Werror -Iruntime -Idev -mmacosx-version-min=26.4 -fobjc-arc dev/tests/engine/gguf_projection_test.mm build/engine/libsplash.a \
+		-framework Foundation -framework Metal -framework IOKit -framework IOSurface -o build/engine-tests/gguf-projection
+python3 dev/tools/build_config.py record --output 'build/engine-tests/qwen4-kernels' --config 353956230e36e9c4 -- xcrun -sdk macosx clang++ -std=c++20 -O2 -Wall -Wextra -Werror -Iruntime -Idev -mmacosx-version-min=26.4 -fobjc-arc dev/tests/engine/qwen4_kernels_test.mm build/engine/libsplash.a \
+		-framework Foundation -framework Metal -framework IOKit -framework IOSurface -o build/engine-tests/qwen4-kernels
+python3 dev/tools/build_config.py record --output 'build/engine-tests/kernel-selection' --config 353956230e36e9c4 -- xcrun -sdk macosx clang++ -std=c++20 -O2 -Wall -Wextra -Werror -Iruntime -Idev -mmacosx-version-min=26.4 dev/tests/engine/kernel_selection_test.cc build/engine/metal/MetalBackendInstrumented.o build/engine/libsplash.a \
+		-framework Foundation -framework Metal -framework IOKit -framework IOSurface -o build/engine-tests/kernel-selection

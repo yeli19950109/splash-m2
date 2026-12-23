@@ -1,0 +1,333 @@
+2026-12-14 10:23:48.604 qwen4-kernels[4745:303739] Metal GPU Validation Enabled
+hyper norm: per-stream RMS norm times (1 + w) ok
+hyper norm: injection weights 2 sigmoid(inject . xn / streams) ok
+hyper low: silu(low / streams) ok
+hyper mix: mean of streams gated by sigmoid(up) ok
+hyper combine: streams + branch x injection weight ok
+hyper init: every stream the embedding ok
+hyper norm: per-stream RMS norm times (1 + w) ok
+hyper norm: injection weights 2 sigmoid(inject . xn / streams) ok
+hyper low: silu(low / streams) ok
+hyper mix: mean of streams gated by sigmoid(up) ok
+hyper combine: streams + branch x injection weight ok
+hyper init: every stream the embedding ok
+hyper low table: table and sums as the prepare's ok
+hyper low table: leaves its input as it was ok
+hyper mix table: output as the plain mix's ok
+hyper mix table: table and sums as the prepare's ok
+hyper norm: the streams kernels' rows and weights close to the loaded kernel's at hidden 2048 ok
+hyper norm: groups of one and two rows' rows and weights close to (instrumented) each other's at hidden 2048 ok
+hyper norm without injection: normalized rows close to (instrumented) the injecting mix's at hidden 2048 ok
+hyper norm: the streams kernels leave their counters at zero at hidden 2048 ok
+hyper norm combining the block output: streams, rows and weights close to (instrumented) the combine and norm apart at hidden 2048 ok
+hyper norm combining the block output: the loaded kernel close to the streams kernels at hidden 2048 ok
+hyper norm combining the block output: counters at zero at hidden 2048 ok
+loop entry: the anchor moved toward the exit's norm plus the RMS-matched delta at hidden 2048 ok
+loop entry: keeps the pass before's exit bit for bit at hidden 2048 ok
+loop mixer: kappa streams plus the RMS-matched delta at hidden 2048 ok
+loop adapter: identity gates give the anchor and the streams bit for bit at hidden 2048 ok
+hyper norm: the streams kernels' rows and weights close to the loaded kernel's at hidden 2560 ok
+hyper norm: groups of one and two rows' rows and weights close to (instrumented) each other's at hidden 2560 ok
+hyper norm without injection: normalized rows close to (instrumented) the injecting mix's at hidden 2560 ok
+hyper norm: the streams kernels leave their counters at zero at hidden 2560 ok
+hyper norm combining the block output: streams, rows and weights close to (instrumented) the combine and norm apart at hidden 2560 ok
+hyper norm combining the block output: the loaded kernel close to the streams kernels at hidden 2560 ok
+hyper norm combining the block output: counters at zero at hidden 2560 ok
+loop entry: the anchor moved toward the exit's norm plus the RMS-matched delta at hidden 2560 ok
+loop entry: keeps the pass before's exit bit for bit at hidden 2560 ok
+loop mixer: kappa streams plus the RMS-matched delta at hidden 2560 ok
+loop adapter: identity gates give the anchor and the streams bit for bit at hidden 2560 ok
+hyper low applied by the down projection: rows close to (instrumented) the low step apart, 48 plans ok
+hyper mix fused into the up projection: rows close to (instrumented) the mix apart, 24 plans, 0 on the prefill tile ok
+vectorized MoE combine: close to (instrumented) scalar moe_combine, 12 cases ok
+PLE gate: gated values ok
+PLE gate: normalized convolution input ok
+PLE convolution: streams + gated + silu(dilated taps over the history) ok
+PLE convolution: the history after the sequence ok
+PLE commit: the history after 1 retained rows ok
+PLE history: the history after a sequence's first 1 rows ok
+PLE commit: the history after 4 retained rows ok
+PLE history: the history after a sequence's first 4 rows ok
+PLE commit: the history after 7 retained rows ok
+PLE history: the history after a sequence's first 7 rows ok
+PLE tree of 8 rows at 4 taps 2 apart: a row's packed predecessors are not its path's ok
+PLE tree of 8 rows at 4 taps 2 apart: each row's dilated taps follow its path ok
+PLE tree of 8 rows at 4 taps 2 apart: the history after the accepted path to row 6 ok
+PLE tree of 8 rows at 4 taps 2 apart: the fold of the first 1 rows of the path to row 6 ok
+PLE tree of 8 rows at 4 taps 2 apart: the fold of the first 2 rows of the path to row 6 ok
+PLE tree of 8 rows at 4 taps 2 apart: the fold of the first 3 rows of the path to row 6 ok
+PLE tree of 8 rows at 4 taps 2 apart: the fold of the first 4 rows of the path to row 6 ok
+PLE tree of 8 rows at 4 taps 2 apart: the fold of the first 5 rows of the path to row 6 ok
+PLE tree of 8 rows at 4 taps 2 apart: the history after the accepted path to row 4 ok
+PLE tree of 8 rows at 4 taps 2 apart: the fold of the first 1 rows of the path to row 4 ok
+PLE tree of 8 rows at 4 taps 2 apart: the fold of the first 2 rows of the path to row 4 ok
+PLE tree of 8 rows at 4 taps 2 apart: the fold of the first 3 rows of the path to row 4 ok
+PLE tree of 8 rows at 4 taps 2 apart: the fold of the first 4 rows of the path to row 4 ok
+PLE tree of 8 rows at 4 taps 2 apart: the fold of the first 5 rows of the path to row 4 ok
+PLE tree of 8 rows at 4 taps 2 apart: the fold of the first 6 rows of the path to row 4 ok
+PLE tree of 16 rows at 4 taps 3 apart: a row's packed predecessors are not its path's ok
+PLE tree of 16 rows at 4 taps 3 apart: each row's dilated taps follow its path ok
+PLE tree of 16 rows at 4 taps 3 apart: rows whose every tap is their path's, and a path that holds the whole history ok
+PLE tree of 16 rows at 4 taps 3 apart: the history after the accepted path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 1 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 2 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 3 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 4 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 5 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 6 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 7 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 8 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 9 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 10 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 11 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 12 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 13 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 14 rows of the path to row 13 ok
+PLE tree of 16 rows at 4 taps 3 apart: the history after the accepted path to row 15 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 1 rows of the path to row 15 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 2 rows of the path to row 15 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 3 rows of the path to row 15 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 4 rows of the path to row 15 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 5 rows of the path to row 15 ok
+PLE tree of 16 rows at 4 taps 3 apart: the fold of the first 6 rows of the path to row 15 ok
+PLE convolution of tree lanes of 3, 8, 1, 6, 8, 5, 2, 7 rows at a bound of 8: each one's streams as alone, bit for bit ok
+PLE convolution of tree lanes of 3, 8, 1, 6, 8, 5, 2, 7 rows at a bound of 8: the spare rows keep their streams ok
+PLE convolution of tree lanes of 16, 1, 9, 12, 6, 10, 5, 5 rows at a bound of 16: each one's streams as alone, bit for bit ok
+PLE convolution of tree lanes of 16, 1, 9, 12, 6, 10, 5, 5 rows at a bound of 16: the spare rows keep their streams ok
+PLE convolution of tree lanes of 7, 16 rows at a bound of 16: each one's streams as alone, bit for bit ok
+PLE convolution of tree lanes of 7, 16 rows at a bound of 16: the spare rows keep their streams ok
+PLE convolution of prompt sequences of 5, 40, 1, 17, 2, 33, 8, 40 rows at a bound of 40: each one's streams and history as alone, bit for bit ok
+PLE convolution of prompt sequences of 5, 40, 1, 17, 2, 33, 8, 40 rows at a bound of 40: the spare rows keep their streams ok
+PLE commit of lanes of 3, 8, 1, 6, 8, 5, 2, 7 rows at a cap of 8: each lane's history after its path as alone, bit for bit ok
+PLE commit of lanes of 16, 1, 9, 12, 6, 10, 5, 5 rows at a cap of 16: each lane's history after its path as alone, bit for bit ok
+PLE commit of lanes of 7, 16 rows at a cap of 16: each lane's history after its path as alone, bit for bit ok
+QSA extents leave room for the page index ok
+QSA project of 1 lane(s) of 150 tokens: normalized, rotated query heads ok
+QSA project of 1 lane(s) of 150 tokens: the rows' raw keys ok
+QSA pool of 1 lane(s) of 150 tokens in prefill steps of 7 rows: normalized mean keys rotated to the block start ok
+QSA select of 1 lane(s) of 150 tokens: dense below the budget, top blocks and the tail block above it ok
+QSA extents leave room for the page index ok
+QSA project of 1 lane(s) of 4100 tokens: normalized, rotated query heads ok
+QSA project of 1 lane(s) of 4100 tokens: the rows' raw keys ok
+QSA pool of 1 lane(s) of 4100 tokens in prefill steps of 2048 rows: normalized mean keys rotated to the block start ok
+QSA select of 1 lane(s) of 4100 tokens: dense below the budget, top blocks and the tail block above it, ties towards the earlier block ok
+QSA extents leave room for the page index ok
+QSA project of 8 lane(s) of 2050 tokens: normalized, rotated query heads ok
+QSA project of 8 lane(s) of 2050 tokens: the rows' raw keys ok
+QSA pool of 8 lane(s) of 2050 tokens in prefill steps of 1021 rows: normalized mean keys rotated to the block start ok
+QSA select of 8 lane(s) of 2050 tokens: dense below the budget, top blocks and the tail block above it ok
+QSA extents leave room for the page index ok
+QSA project of 3 lane(s) of 700 tokens: normalized, rotated query heads ok
+QSA project of 3 lane(s) of 700 tokens: the rows' raw keys ok
+QSA pool of 3 lane(s) of 700 tokens in prefill steps of 2 rows: normalized mean keys rotated to the block start ok
+QSA select of 3 lane(s) of 700 tokens: dense below the budget, top blocks and the tail block above it, ties towards the earlier block ok
+QSA extents leave room for the page index ok
+QSA project of 1 lane(s) of 2061 tokens: normalized, rotated query heads ok
+QSA project of 1 lane(s) of 2061 tokens: the rows' raw keys ok
+QSA pool of 1 lane(s) of 2061 tokens in prefill steps of 1023 rows: normalized mean keys rotated to the block start ok
+QSA select of 1 lane(s) of 2061 tokens: dense below the budget, top blocks and the tail block above it ok
+QSA extents leave room for the page index ok
+QSA project of 8 lane(s) of 2047 tokens: normalized, rotated query heads ok
+QSA project of 8 lane(s) of 2047 tokens: the rows' raw keys ok
+QSA pool of 8 lane(s) of 2047 tokens in prefill steps of 509 rows: normalized mean keys rotated to the block start ok
+QSA select of 8 lane(s) of 2047 tokens: dense below the budget, top blocks and the tail block above it ok
+QSA extents leave room for the page index ok
+QSA project of 1 lane(s) of 140000 tokens: normalized, rotated query heads ok
+QSA project of 1 lane(s) of 140000 tokens: the rows' raw keys ok
+QSA pool of 1 lane(s) of 140000 tokens in prefill steps of 2047 rows: normalized mean keys rotated to the block start ok
+QSA select of 1 lane(s) of 140000 tokens: dense below the budget, top blocks and the tail block above it ok
+QSA extents leave room for the page index ok
+QSA project of 8 lane(s) of 2050 tokens with YaRN: normalized, rotated query heads ok
+QSA project of 8 lane(s) of 2050 tokens with YaRN: the rows' raw keys ok
+QSA pool of 8 lane(s) of 2050 tokens with YaRN in prefill steps of 1021 rows: normalized mean keys rotated to the block start ok
+QSA select of 8 lane(s) of 2050 tokens with YaRN: dense below the budget, top blocks and the tail block above it ok
+QSA extents leave room for the page index ok
+QSA project of 1 lane(s) of 1010000 tokens with YaRN: normalized, rotated query heads ok
+QSA project of 1 lane(s) of 1010000 tokens with YaRN: the rows' raw keys ok
+QSA pool of 1 lane(s) of 1010000 tokens with YaRN in prefill steps of 2047 rows: normalized mean keys rotated to the block start ok
+QSA select of 1 lane(s) of 1010000 tokens with YaRN: dense below the budget, top blocks and the tail block above it ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA tree at 66: the commit of a path writes its chain's index and pending keys ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA tree at 66 past 12 blocks: each block key its path's chain's, 3 pairs of siblings' apart ok
+QSA tree at 66 past 12 blocks: each sparse row's scores its path's chain's (16 rows) ok
+QSA tree at 66 past 12 blocks: each row's selection its path's chain's, its bits its row mask's slots ok
+QSA tree at 66 past 12 blocks: each chain's top blocks the fp64 reference's, its own blocks among them (10 attended, 15 not) ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA tree at 602: the commit of a path writes its chain's index and pending keys ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA tree at 602 past 16 blocks: each block key its path's chain's, 3 pairs of siblings' apart ok
+QSA tree at 602 past 16 blocks: each sparse row's scores its path's chain's (16 rows) ok
+QSA tree at 602 past 16 blocks: each row's selection its path's chain's, its bits its row mask's slots ok
+QSA tree at 602 past 16 blocks: each chain's top blocks the fp64 reference's, its own blocks among them (3 attended, 22 not) ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA tree at 2046: the commit of a path writes its chain's index and pending keys ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA tree at 2046 past 512 blocks: each block key its path's chain's, 3 pairs of siblings' apart ok
+QSA tree at 2046 past 512 blocks: each sparse row's scores its path's chain's (8 rows) ok
+QSA tree at 2046 past 512 blocks: each row's selection its path's chain's, its bits its row mask's slots ok
+QSA tree at 2046 past 512 blocks: each chain's top blocks the fp64 reference's, its own blocks among them (23 attended, 2 not) ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA tree at 4093: the commit of a path writes its chain's index and pending keys ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA tree at 4093 past 512 blocks: each block key its path's chain's, 2 pairs of siblings' apart ok
+QSA tree at 4093 past 512 blocks: each sparse row's scores its path's chain's (16 rows) ok
+QSA tree at 4093 past 512 blocks: each row's selection its path's chain's, its bits its row mask's slots ok
+QSA tree at 4093 past 512 blocks: each chain's top blocks the fp64 reference's, its own blocks among them (10 attended, 9 not) ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA chain of 16 rows at 2045 past 512 blocks, 16 accepted: each row's block key, scores and bitmap a step's of one row ok
+QSA chain of 16 rows at 2045 past 512 blocks, 16 accepted: the commit's index and pending keys the steps' of one row ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA chain of 8 rows at 4093 past 512 blocks, 5 accepted: each row's block key, scores and bitmap a step's of one row ok
+QSA chain of 8 rows at 4093 past 512 blocks, 5 accepted: the commit's index and pending keys the steps' of one row ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA chain of 16 rows at 602 past 16 blocks, 11 accepted: each row's block key, scores and bitmap a step's of one row ok
+QSA chain of 16 rows at 602 past 16 blocks, 11 accepted: the commit's index and pending keys the steps' of one row ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA tree kernels of packed lanes of 5, 8, 1, 6, 7, 3, 2 and 4 rows: each lane's as alone ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA commit of a tree's path in two layers: each layer's index region its path's chain's ok
+QSA commit of a tree's path in two layers: each layer's pending keys its path's chain's ok
+QSA fold of the first 1 rows of a tree's path in two layers: the index as it was ok
+QSA fold of the first 1 rows of a tree's path in two layers: the pending keys the commit of exactly those rows writes ok
+QSA fold of the first 2 rows of a tree's path in two layers: the index as it was ok
+QSA fold of the first 2 rows of a tree's path in two layers: the pending keys the commit of exactly those rows writes ok
+QSA fold of the first 3 rows of a tree's path in two layers: the index as it was ok
+QSA fold of the first 3 rows of a tree's path in two layers: the pending keys the commit of exactly those rows writes ok
+QSA fold of the first 4 rows of a tree's path in two layers: the index as it was ok
+QSA fold of the first 4 rows of a tree's path in two layers: the pending keys the commit of exactly those rows writes ok
+QSA fold of the first 5 rows of a tree's path in two layers: the index as it was ok
+QSA fold of the first 5 rows of a tree's path in two layers: the pending keys the commit of exactly those rows writes ok
+QSA fold of the first 6 rows of a tree's path in two layers: the index as it was ok
+QSA fold of the first 6 rows of a tree's path in two layers: the pending keys the commit of exactly those rows writes ok
+QSA fold of the first 7 rows of a tree's path in two layers: the index as it was ok
+QSA fold of the first 7 rows of a tree's path in two layers: the pending keys the commit of exactly those rows writes ok
+QSA fold of the first 8 rows of a tree's path in two layers: the index as it was ok
+QSA fold of the first 8 rows of a tree's path in two layers: nothing written past the path's rows ok
+QSA projection of lanes of 3, 8, 1, 6, 2, 8, 5, 1 rows at a cap of 8: each lane's queries and keys as alone, bit for bit ok
+QSA projection of lanes of 3, 8, 1, 6, 2, 8, 5, 1 rows at a cap of 8: the step's spare rows keep their fills ok
+QSA projection of lanes of 16, 1, 9, 12, 4, 12, 2, 7 rows at a cap of 16: each lane's queries and keys as alone, bit for bit ok
+QSA projection of lanes of 16, 1, 9, 12, 4, 12, 2, 7 rows at a cap of 16: the step's spare rows keep their fills ok
+QSA projection of lanes of 7, 16 rows at a cap of 16: each lane's queries and keys as alone, bit for bit ok
+QSA projection of lanes of 7, 16 rows at a cap of 16: the step's spare rows keep their fills ok
+QSA scratch of Qwen3.8-Flash-Next's 262144-token window: its last rows, within the native scores ok
+QSA block lists of Qwen3.8-Flash-Next's 262144-token window: its last rows' tiles ok
+QSA scratch of Qwen3.8-Flash-Next's 1010000-token window: its last rows, within the native scores ok
+QSA block lists of Qwen3.8-Flash-Next's 1010000-token window: its last rows' tiles ok
+QSA scratch of Qwen3.8-Flash-Next's 300020-token window: its last rows, within the native scores ok
+QSA block lists of Qwen3.8-Flash-Next's 300020-token window: its last rows' tiles ok
+QSA scratch of Qwen4-35B-A3B's 1048576-token window: its last rows, within the native scores ok
+QSA block lists of Qwen4-35B-A3B's 1048576-token window: its last rows' tiles ok
+QSA scratch of the native window refuses the rows of YaRN's ok
+QSA scratch of Qwen3.8-Flash-Next's 262144-token window: its last rows, within the native scores ok
+QSA block lists of Qwen3.8-Flash-Next's 262144-token window: its last rows' tiles ok
+QSA scratch of Qwen3.8-Flash-Next's 1010000-token window: its last rows, within the native scores ok
+QSA block lists of Qwen3.8-Flash-Next's 1010000-token window: its last rows' tiles ok
+QSA scratch of Qwen3.8-Flash-Next's 300020-token window: its last rows, within the native scores ok
+QSA block lists of Qwen3.8-Flash-Next's 300020-token window: its last rows' tiles ok
+QSA scratch of Qwen4-35B-A3B's 1048576-token window: its last rows, within the native scores ok
+QSA block lists of Qwen4-35B-A3B's 1048576-token window: its last rows' tiles ok
+QSA scratch of the native window refuses the rows of YaRN's ok
+a five-lane step's Flash-Next scratch holds the 96 rows its plans store ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+a verify step's projection and pool in one dispatch are those of the two apart, bit for bit ok
+QSA rollback: a block a rejected row completed pools the next step's keys ok
+QSA select refuses scores or bitmaps narrower than its rows' history ok
+QSA select scores through block_indexer_score ok
+QSA select scores through block_indexer_score_sgf ok
+QSA sharded rank distinct: runs sharded ok
+QSA sharded rank distinct: every bitmap word is the single pass's ok
+QSA sharded rank distinct: every row mask is the single pass's ok
+QSA sharded rank distinct: the history's bits are the CPU's top blocks, ties to the lowest ok
+QSA sharded rank all zero: runs sharded ok
+QSA sharded rank all zero: every bitmap word is the single pass's ok
+QSA sharded rank all zero: every row mask is the single pass's ok
+QSA sharded rank all zero: the history's bits are the CPU's top blocks, ties to the lowest ok
+QSA sharded rank zeros and ties across shards: runs sharded ok
+QSA sharded rank zeros and ties across shards: every bitmap word is the single pass's ok
+QSA sharded rank zeros and ties across shards: every row mask is the single pass's ok
+QSA sharded rank zeros and ties across shards: the history's bits are the CPU's top blocks, ties to the lowest ok
+QSA sharded rank boundary bin of 8192: runs sharded ok
+QSA sharded rank boundary bin of 8192: every bitmap word is the single pass's ok
+QSA sharded rank boundary bin of 8192: every row mask is the single pass's ok
+QSA sharded rank boundary bin of 8192: the history's bits are the CPU's top blocks, ties to the lowest ok
+QSA sharded rank boundary bin of 8193: runs sharded ok
+QSA sharded rank boundary bin of 8193: every bitmap word is the single pass's ok
+QSA sharded rank boundary bin of 8193: every row mask is the single pass's ok
+QSA sharded rank boundary bin of 8193: the history's bits are the CPU's top blocks, ties to the lowest ok
+QSA sharded rank mixed lanes: runs sharded ok
+QSA sharded rank mixed lanes: every bitmap word is the single pass's ok
+QSA sharded rank mixed lanes: every row mask is the single pass's ok
+QSA sharded rank mixed lanes: the history's bits are the CPU's top blocks, ties to the lowest ok
+QSA sharded rank 16 rows: runs sharded ok
+QSA sharded rank 16 rows: every bitmap word is the single pass's ok
+QSA sharded rank 16 rows: every row mask is the single pass's ok
+QSA sharded rank 16 rows: the history's bits are the CPU's top blocks, ties to the lowest ok
+stream mean: each row's streams' mean, bf16, in its slot of wider rows ok
+PLE hash: GPU rows equal the CPU's ok
+PLE hash of the rows of no lane: lane 0's anchor row's ok
+PLE hash of a step's rows: nothing past them ok
+PLE hash of packed lanes of 5, 8, 1, 6, 3, 7, 2 and 4 rows: each lane's rows as alone ok
+PLE hash of a tree: each row's n-grams along its path ok
+hyper-connection buffers at their extents, and bf16 norm weights refused ok
+PLE buffers at their extents, and each bf16 norm refused ok
+Qwen4 kernel tests PASS
