@@ -659,6 +659,11 @@ std::string persistentCacheNamespace(const RuntimeCacheIdentity &identity,
               << ' ' << rope.originalContextTokens << '\n';
   // So is auto's activations line: bf16 activations, asked for or a model's default, compute other pages and states.
   if (identity.activations == ops::Int8Activations::Off) canonical << "activations bf16\n";
+  // The tagged page keys and the FP16 cutoff both affect prefix reuse.
+  if (const auto &m = identity.mixer) {
+    canonical << "mixer v1 " << (!m->minimumRows ? "gpu" : m->split ? "vq_gates" : "gates")
+              << ' ' << m->minimumRows << '\n';
+  }
   // 128 bits name it.
   return model::weightDigest(canonical.str()).substr(0, CacheDirectory::kNamespaceDigits);
 }
@@ -1248,12 +1253,19 @@ RuntimeResources::create(const RuntimeResourcesConfig &config,
 
   RuntimeCacheIdentity cacheIdentity;
   const model::CompositeStateLayout states = loaded.stateLayout(config.stateFormat, !config.exactCachedStates);
+  // The tier opens before the mixer can be admitted. Use the same settings
+  // for both decisions, then distinguish GPU fallback within that tier.
+  const bool mixerEnabled = config.aneFfn.enabled && ops::AneMixer::configuredEnabled();
+  const bool mixerSplit = mixerEnabled && ops::AneMixer::configuredSplit();
+  const uint32_t minRows = mixerEnabled ? ops::AneMixer::configuredMinimumRows() : 0;
   try {
     cacheIdentity = makeRuntimeCacheIdentity(loaded.manifestFingerprintSha256, loaded.targetManifestFingerprint(),
                                              config.buildId, loaded.targetKvLayout(config.kvFormat),
                                              loaded.descriptor.ropeScaling);
     cacheIdentity.cachedStates = !states.target.layers ? "none" : states.target.cachedCodes ? "int8" : "exact";
     cacheIdentity.activations = operators.linear().int8Activations();
+    if (config.persistentCache && states.target.layers)
+      cacheIdentity.mixer = RuntimeCacheIdentity::Mixer{mixerSplit, minRows};
   } catch (const std::exception &error) {
     throw RuntimeResourcesError(RuntimeResourceStage::ModelLoading, error.what(), memoryPlan.breakdown().describe());
   }
@@ -1333,11 +1345,9 @@ RuntimeResources::create(const RuntimeResourcesConfig &config,
       memoryPlan = std::move(*aneFfn.plan);
     std::unique_ptr<ops::AneMixer> aneMixer;
     if (!aneFfn.split && aneFfn.outcome.kind != AneFfnOutcome::Kind::Pending &&
-        config.aneFfn.enabled && ops::AneMixer::configuredEnabled() && !ane::unavailable()) {
+        mixerEnabled && !ane::unavailable()) {
       const std::vector<ops::MixerOffloadLayer> mixerLayers = model::aneMixerLayers(loaded);
-      const bool mixerSplit = ops::AneMixer::configuredSplit();
       if (!mixerLayers.empty() && !ops::AneMixer::unsupported(mixerLayers, mixerSplit)) {
-        const uint32_t minRows = ops::AneMixer::configuredMinimumRows();
         const uint64_t mixerBytes = ops::AneMixer::plannedBytes(mixerLayers, mixerSplit);
         const EngineMemoryPlanResult mixerPlan = planMemory(mixerBytes);
         const uint32_t minContext = std::max<uint32_t>(1, splitContext.tokens);
@@ -1447,6 +1457,8 @@ RuntimeResources::create(const RuntimeResourcesConfig &config,
       windowPolicy = CacheWindowPolicy{.windowPages = kvLayout.windowPages(), .unitPages = kvLayout.windowUnitPages()};
     auto cache = std::make_unique<engine::Cache>(*kvPool, kvTier.get(), disk.budget, spillPolicy, windowPolicy);
     cache->sparseHistory(config.cacheHistorySpacingTokens);
+    if (aneMixer || (mixerEnabled && cacheIdentity.mixer))
+      cache->setPrefillFallback([active = aneMixer.get()] { return !active || active->retired(); });
     if (DiskSpace *space = disk.space.get())
       cache->setDiskMeasure([space] { space->measure(); }, [space] { return space->fullReportWaits(); });
     if (!disk.budget && cacheDiskBytes)

@@ -130,6 +130,8 @@ public:
                                     std::shared_ptr<KvDiskSlot> slot, uint64_t lastUsed);
   // New ids continue after this one, which an earlier process recorded.
   void continueIdsAfter(uint64_t blockId) noexcept;
+  // Also names a private page when a request spans two prefill paths.
+  [[nodiscard]] uint64_t nextBlockId() const noexcept { return nextBlockId_; }
   // A block's key and recency, which a persistent tier records with its copy.
   struct Key final {
     uint64_t parent = 0;

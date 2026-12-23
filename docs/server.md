@@ -1281,7 +1281,19 @@ its own). The manifest names each image's path, declared size and
 header, the format each of its tensors loads in (so a model's 16-bit projections loaded
 under `--weights auto` and under `--weights original` keep two caches, and a model without them one), and the SHA-256 of the assembly's `model.json`, which records the
 resolved sources and each linked file's path, size, modification time and digest
-([Installation](internals.md#installation)). One engine holds a directory at a time;
+([Installation](internals.md#installation)).
+
+On `m2max`, models with GDN layers also key the persistent directory by
+the mixer setting (GPU, FP16 gates, or FP16 V/Q and gates) and its minimum
+chunk size. Existing untagged directories stay separate, so the first
+start after this change rebuilds prefixes. Switching back to a previous
+setting can reuse its prefixes while the cache still holds them.
+If the mixer fails to start or stops while serving, GPU fallback has its
+own page keys within the selected directory. A request that spans the
+change keeps its new pages private. A pending disk restore rechecks the
+path before admitting the request.
+
+One engine holds a directory at a time;
 another waits 20 s, then uses temporary files, as
 `auto` does when the root's volume is not local or leaves the cache too little
 room.

@@ -247,6 +247,7 @@ void Cache::beginRequest(uint64_t requestId, KvMode mode) {
     throw std::invalid_argument("duplicate request id");
   entry->second.windows.resize(kv_.blockPages() - 1);
   entry->second.mode = mode;
+  entry->second.prefillPath = prefillPath();
   if (mode == KvMode::Spill)
     entry->second.spillOrder = ++spillSequence_;
 }
@@ -303,8 +304,23 @@ void Cache::endRequest(uint64_t requestId) {
   dropPoisoned();
 }
 
+bool Cache::prefillPathChanged(uint64_t requestId) const {
+  return request(requestId).prefillPath != prefillPath();
+}
+
+BlockIdentity Cache::blockKey(uint64_t begin, PromptIdentity identity, PrefillPath path) const noexcept {
+  // Only mixer namespaces reserve two bits in the persisted identity.
+  // A request crossing retirement can have a partial first page. Even two
+  // such requests with identical tokens must not trade pages on insertion.
+  const uint64_t tag = uint64_t(path) << 62;
+  if (path == PrefillPath::Mixed) return {kv_.nextBlockId(), tag};
+  auto key = blockIdentity(begin, KvCache::pageTokens, identity.images, identity.salt);
+  if (path != PrefillPath::Plain) key.hi = (key.hi & ((1ULL << 62) - 1)) | tag;
+  return key;
+}
+
 size_t Cache::extendMatch(std::vector<uint64_t> &blocks, std::span<const uint32_t> prompt,
-                          PromptIdentity identity) const {
+                          PromptIdentity identity, PrefillPath path) const {
   if (prompt.empty())
     return 0;
   // Leave one real input token to regenerate request-specific anchor logits.
@@ -316,8 +332,7 @@ size_t Cache::extendMatch(std::vector<uint64_t> &blocks, std::span<const uint32_
     const uint64_t parent = blocks.empty() ? 0 : blocks.back();
     identity.images = spansFrom(identity.images, begin);
     ++hashed;
-    auto match = kv_.find(parent, prompt.subspan(begin, KvCache::pageTokens),
-                          blockIdentity(begin, KvCache::pageTokens, identity.images, identity.salt));
+    auto match = kv_.find(parent, prompt.subspan(begin, KvCache::pageTokens), blockKey(begin, identity, path));
     if (!match)
       break;
     blocks.push_back(match->id);
@@ -333,13 +348,18 @@ uint32_t Cache::stateTokens(std::span<const uint64_t> blocks) const {
   return 0;
 }
 
+uint32_t CacheProbe::cachedTokens() const noexcept {
+  return cachedTokens_ && path_ == owner_->prefillPath() ? cachedTokens_ : 0;
+}
+
 std::span<const uint64_t> CacheProbe::restoredChain() const noexcept {
   return matchableChain(std::span<const uint64_t>(blocks_).first(cachedTokens_ / KvCache::pageTokens));
 }
 
 std::span<const uint64_t> CacheProbe::matchableChain(std::span<const uint64_t> chain) const noexcept {
+  if (chain.empty() || path_ != owner_->prefillPath()) return {};
   // Erasure is leaf first. Only poison can hide a live descendant.
-  if (chain.empty() || kvGeneration_ == owner_->kv_.generation() ||
+  if (kvGeneration_ == owner_->kv_.generation() ||
       (owner_->poisoned_.empty() && owner_->kv_.matchable(chain.back())))
     return chain;
   const auto end = std::ranges::find_if(chain, [&](uint64_t block) { return !owner_->kv_.matchable(block); });
@@ -350,7 +370,8 @@ CacheProbe Cache::probe(std::span<const uint32_t> prompt, PromptIdentity identit
   CacheProbe result;
   result.owner_ = this;
   result.kvGeneration_ = kv_.generation();
-  lookup_.probeHashedBlocks += extendMatch(result.blocks_, prompt, identity);
+  result.path_ = prefillPath();
+  lookup_.probeHashedBlocks += extendMatch(result.blocks_, prompt, identity, result.path_);
   result.cachedTokens_ = stateTokens(result.blocks_);
   return result;
 }
@@ -359,10 +380,14 @@ void Cache::refresh(CacheProbe &probe, std::span<const uint32_t> prompt,
                     PromptIdentity identity) {
   if (probe.owner_ != this)
     throw std::logic_error("a scheduling probe belongs to another cache");
+  if (probe.path_ != prefillPath()) {
+    probe = this->probe(prompt, identity);
+    return;
+  }
   if (probe.kvGeneration_ != kv_.generation()) {
     // See KvCache's generation.
     probe.blocks_.resize(probe.matchableChain(probe.blocks_).size());
-    lookup_.probeHashedBlocks += extendMatch(probe.blocks_, prompt, identity);
+    lookup_.probeHashedBlocks += extendMatch(probe.blocks_, prompt, identity, probe.path_);
     probe.kvGeneration_ = kv_.generation();
   }
   // States come and go without a change of the KV graph.
@@ -375,10 +400,11 @@ CacheLookup Cache::lookup(std::span<const uint32_t> prompt,
   CacheLookup result;
   std::vector<uint64_t> fallback;
   std::span<const uint64_t> blocks;
-  if (probe && probe->owner_ == this && probe->kvGeneration_ == kv_.generation()) {
+  const PrefillPath path = prefillPath();
+  if (probe && probe->owner_ == this && probe->kvGeneration_ == kv_.generation() && probe->path_ == path) {
     blocks = probe->blocks_;
   } else {
-    extendMatch(fallback, prompt, identity);
+    extendMatch(fallback, prompt, identity, path);
     blocks = fallback;
   }
   if (!blocks.empty()) {
@@ -517,19 +543,21 @@ uint32_t Cache::publishCommittedBlocks(uint64_t requestId,
   }
   if (fullBlocks < active.cachedBlocks.size())
     throw std::logic_error("committed KV history moved backwards");
+  if (fullBlocks == active.cachedBlocks.size()) return 0;
   uint32_t swappedTokens = 0;
   // One window buffer for the whole publish: insert() copies it, and the
   // replacePage branch below reads it, both before the next refill.
   std::vector<uint32_t> writerWindow;
+  const PrefillPath path = prefillPath();
   while (active.cachedBlocks.size() < fullBlocks) {
     const uint32_t logical = static_cast<uint32_t>(active.cachedBlocks.size());
     const uint64_t parent = logical ? active.cachedBlocks.back() : 0;
     const uint32_t begin = logical * KvCache::pageTokens;
     identity.images = spansFrom(identity.images, begin);
     windowAtInto(active, logical, writerWindow);
-    auto inserted =
-        kv_.insert(parent, exactTokens.subspan(begin, KvCache::pageTokens), active.pages[logical],
-                   blockIdentity(begin, KvCache::pageTokens, identity.images, identity.salt), writerWindow);
+    const auto key = blockKey(begin, identity, active.prefillPath == path ? path : PrefillPath::Mixed);
+    auto inserted = kv_.insert(parent, exactTokens.subspan(begin, KvCache::pageTokens), active.pages[logical],
+                               key, writerWindow);
     const uint32_t writerPage = active.pages[logical];
     const bool replacePage = inserted.physicalPage != writerPage;
     if (replacePage)
