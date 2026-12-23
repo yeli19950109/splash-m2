@@ -42,6 +42,7 @@
 #include "TestStderr.hpp"
 #include "metal/CommandGraph.hpp"
 #include "metal/MetalBackend.hpp"
+#include "metal/MetalCommand.h"
 #include "model/ExpertStore.hpp"
 #include "model/GgufImageLayout.hpp"
 #include "model/GgufPreparation.hpp"
@@ -801,12 +802,12 @@ std::atomic<bool> faultFirstStep{false};
 std::atomic<void *> faulted{nullptr};
 IMP originalSignal = nullptr, originalStatus = nullptr, originalError = nullptr;
 
-void signalUnlessFaulted(id command, SEL selector, id<MTLSharedEvent> event, uint64_t value) {
+void signalUnlessFaulted(MetalCommand command, SEL selector, id<MTLEvent> event, uint64_t value) {
   if (value != 1 || !faultFirstStep.exchange(false)) {
-    reinterpret_cast<void (*)(id, SEL, id<MTLSharedEvent>, uint64_t)>(originalSignal)(command, selector, event, value);
+    reinterpret_cast<void (*)(id, SEL, id<MTLEvent>, uint64_t)>(originalSignal)(command, selector, event, value);
     return;
   }
-  [command addCompletedHandler:^(id<MTLCommandBuffer> ended) {
+  [command addCompletedHandler:^(MetalCommand ended) {
     faulted.store((__bridge void *)ended);
   }];
 }
@@ -818,8 +819,8 @@ MTLCommandBufferStatus faultedStatus(id command, SEL selector) {
 
 NSError *faultedError(id command, SEL selector) {
   if ((__bridge void *)command == faulted.load())
-    return [NSError errorWithDomain:MTLCommandBufferErrorDomain
-                               code:MTLCommandBufferErrorTimeout
+    return [NSError errorWithDomain:MTL4CommandQueueErrorDomain
+                               code:MTL4CommandQueueErrorTimeout
                            userInfo:@{NSLocalizedDescriptionKey : @"test timeout before a load's first round"}];
   return reinterpret_cast<NSError *(*)(id, SEL)>(originalError)(command, selector);
 }
@@ -847,7 +848,7 @@ int streamedFaultBeforeRound(const std::string &metallibPath, const MoeShape &sh
   static_cast<void>(runWeights(backend, streamed[0], b, chunk));
   std::string error;
   {
-    id<MTLCommandBuffer> command = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
+    Class command = SplashMetalCommand.class;
     MethodReplacement signal(command, @selector(encodeSignalEvent:value:),
                              reinterpret_cast<IMP>(signalUnlessFaulted));
     originalSignal = signal.original;

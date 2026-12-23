@@ -319,14 +319,14 @@ class ArchitectureTests(unittest.TestCase):
                         )
                         source.unlink()
 
-    def test_no_residency_set_is_attached_to_a_queue_or_command_buffer(self):
+    def test_only_command_local_residency_is_attached(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             # What a command makes resident: the memory its encoders use.
-            allowed = root / "runtime/metal/MetalBackend.mm"
+            allowed = root / "runtime/metal/MetalCommand.mm"
             allowed.parent.mkdir(parents=True)
             allowed.write_text(
-                "[encoder useResources:resources count:count usage:usage];\n"
+                "[buffer useResidencySet:_storage->resources];\n"
             )
             with mock.patch.object(check_architecture, "ROOT", root):
                 self.assertEqual(check_architecture.check(), [])

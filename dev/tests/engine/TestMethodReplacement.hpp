@@ -1,15 +1,16 @@
 #pragma once
 
-// Method replacements through which tests observe and steer what Metal
-// objects do, and the recorders of command queues' residency sets and of
-// compute encoders' resource declarations built on them. Objective-C++ only.
+// Tests use these method replacements to observe and steer Metal objects
+// and record the residency sets of queues and command buffers. Objective-C++ only.
 
 #include "TestChecks.hpp"
 
 #import <Metal/Metal.h>
 #import <objc/runtime.h>
 
+#include <algorithm>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace splash::test {
@@ -19,7 +20,9 @@ namespace splash::test {
 class MethodReplacement final {
 public:
     MethodReplacement(id object, SEL selector, IMP replacement)
-        : method_(class_getInstanceMethod(object_getClass(object), selector)) {
+        : MethodReplacement(object_getClass(object), selector, replacement) {}
+    MethodReplacement(Class cls, SEL selector, IMP replacement)
+        : method_(class_getInstanceMethod(cls, selector)) {
         require(method_ != nullptr, "replacement method is missing");
         original = method_setImplementation(method_, replacement);
     }
@@ -61,59 +64,54 @@ private:
         reinterpret_cast<void (*)(id, SEL, id)>(original)(queue, selector, set);
     }
 
-    id<MTLCommandQueue> queue_ = [MTLCreateSystemDefaultDevice() newCommandQueue];
+    id<MTL4CommandQueue> queue_ = [MTLCreateSystemDefaultDevice() newMTL4CommandQueue];
     MethodReplacement replacement_{queue_, @selector(addResidencySet:), reinterpret_cast<IMP>(recordAdd)};
 };
 
-// Records the resources compute encoders make resident for their dispatches
-// (useResources:count:usage:) while it lives, call by call: Metal offers no
-// way to read them back. Arm it before the commands it observes.
-class EncoderUses final {
+// Snapshot the labels when a command buffer takes its residency set. The
+// backend may reuse the set after completion. Observe just the submitting
+// thread so that the heartbeat's own command cannot enter the record.
+class CommandUses final {
 public:
     struct Use {
-        NSUInteger count;
-        MTLResourceUsage usage;
         std::vector<std::string> labels;
+
+        [[nodiscard]] size_t count(std::string_view label) const {
+            return std::ranges::count(labels, label);
+        }
     };
 
-    EncoderUses() {
+    CommandUses() {
         original = replacement_.original;
-        uses.clear();
+        current = this;
+    }
+    ~CommandUses() { current = nullptr; }
+
+    [[nodiscard]] size_t count(std::string_view label) const {
+        size_t result = 0;
+        for (const Use &use : uses) result += use.count(label);
+        return result;
     }
 
-    // Whether any call recorded declared the resource labeled `label`.
-    [[nodiscard]] bool declares(NSString *label) const {
-        for (const Use &use : uses)
-            for (const std::string &each : use.labels)
-                if ([label isEqualToString:@(each.c_str())]) return true;
-        return false;
-    }
-
-    static inline std::vector<Use> uses;
+    std::vector<Use> uses;
 
 private:
-    using UseResources = void (*)(id, SEL, const __unsafe_unretained id<MTLResource> *, NSUInteger,
-                                  MTLResourceUsage);
+    static inline thread_local CommandUses *current = nullptr;
     static inline IMP original = nullptr;
 
-    static void recordUse(id encoder, SEL selector, const __unsafe_unretained id<MTLResource> *resources,
-                          NSUInteger count, MTLResourceUsage usage) {
-        Use &use = uses.emplace_back(Use{count, usage, {}});
-        for (NSUInteger index = 0; index < count; ++index)
-            use.labels.emplace_back(resources[index].label ? resources[index].label.UTF8String : "");
-        reinterpret_cast<UseResources>(original)(encoder, selector, resources, count, usage);
+    static void recordUse(id command, SEL selector, id<MTLResidencySet> set) {
+        if (current) @autoreleasepool {
+            Use &use = current->uses.emplace_back();
+            for (id<MTLAllocation> allocation in set.allAllocations) {
+                NSString *label = ((id<MTLBuffer>)allocation).label;
+                use.labels.emplace_back(label ? label.UTF8String : "");
+            }
+        }
+        reinterpret_cast<void (*)(id, SEL, id)>(original)(command, selector, set);
     }
 
-    // An encoder of the class the backend's are, which Metal picks per
-    // device and validation setting.
-    static id<MTLComputeCommandEncoder> probe() {
-        id<MTLCommandBuffer> command = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
-        id<MTLComputeCommandEncoder> encoder = [command computeCommandEncoder];
-        [encoder endEncoding];
-        return encoder;
-    }
-
-    MethodReplacement replacement_{probe(), @selector(useResources:count:usage:), reinterpret_cast<IMP>(recordUse)};
+    MethodReplacement replacement_{[MTLCreateSystemDefaultDevice() newCommandBuffer], @selector(useResidencySet:),
+                                   reinterpret_cast<IMP>(recordUse)};
 };
 
 } // namespace splash::test

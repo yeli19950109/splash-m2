@@ -157,15 +157,14 @@ inline constexpr size_t kInlineBufferBindings = 20;
 // Production dispatches bind at most two structs: their parameters, and a
 // dense attention's splits as its host lists them (SplashAttentionSplits).
 inline constexpr size_t kInlineBytesBindings = 2;
-// The most bytes setBytes passes, which bounds a dispatch's parameter struct
+// The byte limit for one constant binding bounds a dispatch's parameter struct
 // (CommandGraph::add) and its address table, to 512 addresses (AddressTable).
 inline constexpr uint64_t kBytesArgumentLimit = 4096;
 // Buffers a dispatch reaches through their GPU addresses: the backend writes
 // each one's address at encode time, in order, as a constant ulong table at
-// `index` (setBytes, so at most 512 of them), and makes their memory resident
-// for the encoder's dispatches from this one on (useResources, for reading,
-// or reading and writing when `writes`), with what the bytes of any of them
-// reach as a table (MetalBackend::setTableReach).
+// `index` (at most 512 addresses). The command's residency set includes
+// those buffers and what they reach as tables (MetalBackend::setTableReach).
+// Metal 4 residency covers both reads and writes.
 // Addresses are the buffers' when the command is encoded, so a buffer
 // released and restored since the graph was built is reached where it is
 // now; released memory is refused like a binding of it. Dispatches that
@@ -212,17 +211,14 @@ enum class HostStepGpu : uint8_t {
 // Orders a command against another agent, such as the Neural Engine, after
 // the first `before` of its dispatches. A Signal raises the event to `value`
 // once all earlier work has completed; a Wait holds all later work until the
-// event reaches `value`. A command is split into Metal command buffers at its
-// signals, so a signal is never held back behind the dispatches that follow
-// it, and a signal is delivered even when the work before it fails.
+// event reaches `value`. Metal 4 events are queue operations. A signal ends
+// a buffer and a wait precedes a fresh buffer. The CPU supplies any signal
+// lost to a failure of the preceding buffer.
 //
 // Metal fails a Wait still unmet supervision::kGpuWaitLimit after its queue
-// reached it ("Caused GPU Timeout Error"), and the command with it. The queue
-// reaches a command's first wait as the command is submitted, or, after a
-// host step, once the step returned (below), whatever work runs ahead of it,
-// and each later one once the wait before it was met: the work between two
-// waits, with the agent's part, must end within it. Longer work, such as the
-// encodes of a prefill command's images, runs as a command of its own.
+// reached it ("Caused GPU Timeout Error"), and the command with it. The
+// backend issues a wait after earlier commits report their results so the
+// wait cannot delay the feedback needed to release it.
 //
 // A Host step runs `work` on the CPU once all earlier work has completed and
 // holds all later work until it returned: the GPU raises a shared event the
@@ -389,7 +385,7 @@ struct MetalMemoryStats {
 
 #ifdef __OBJC__
 // Whether a failed command buffer's error says the GPU had too little memory
-// for it (MTLCommandBufferErrorDomain, MTLCommandBufferErrorOutOfMemory).
+// for it (Metal 4 queue feedback or a legacy command buffer error).
 [[nodiscard]] bool commandOutOfMemory(NSError *error) noexcept;
 #endif
 
@@ -496,7 +492,7 @@ public:
                      std::string_view what);
   // Names the Addressed buffers whose GPU addresses the bytes of `table`, a
   // view of a Shared buffer, hold: each encoder that uses the table makes
-  // them resident (useResources, for reading and writing) as the command is
+  // them resident in the command's own set as the command is
   // encoded. An encoder uses the table when its dispatches bind or list
   // (AddressTable) a view holding any of those bytes, or another table
   // reaches such a view: a kernel may follow an address to the entries of
@@ -605,8 +601,8 @@ public:
   // failure after a commit, or a watchdog timeout): they may still run.
   [[nodiscard]] bool commandInFlight() const noexcept;
   [[nodiscard]] bool healthy() const noexcept;
-  // Serving-loop check of the command in flight. Terminal results may invoke
-  // completion here if the driver callback is delayed.
+  // Serving-loop check of the command in flight. Once Metal 4 feedback arrives,
+  // this can publish a terminal result if ticket notification is delayed.
   // Timeout marks the backend unhealthy without releasing in-flight resources.
   // A synchronous ticket wait runs the same command watchdog.
   void checkHealth();

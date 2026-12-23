@@ -7,6 +7,7 @@
 
 #ifdef __OBJC__
 #include "MetalBackend.hpp"
+#import "MetalCommand.h"
 
 #import <Metal/Metal.h>
 #include <dispatch/dispatch.h>
@@ -134,7 +135,7 @@ public:
       : kick_(kick), keepAlive_(keepAliveSeconds), busy_(std::move(busy)) {
     set_ = [device newResidencySetWithDescriptor:[MTLResidencySetDescriptor new]
                                            error:nil];
-    kickQueue_ = [device newCommandQueue];
+    kickQueue_ = [[SplashMetalQueue alloc] initWithDevice:device];
     kickTarget_ = [device newBufferWithLength:sizeof(uint32_t)
                                       options:MTLResourceStorageModePrivate];
     if (!set_ || !kickQueue_ || !kickTarget_)
@@ -232,10 +233,11 @@ private:
   }
 
   void kickResidencyEnd() {
-    id<MTLCommandBuffer> command = [kickQueue_ commandBuffer];
-    id<MTLComputeCommandEncoder> encoder = [command computeCommandEncoder];
+    MetalCommand command = [kickQueue_ commandBuffer];
+    id<MTL4ComputeCommandEncoder> encoder = [command computeCommandEncoder];
     [encoder setComputePipelineState:kick_];
-    [encoder setBuffer:kickTarget_ offset:0 atIndex:0];
+    [command.resources addAllocation:kickTarget_];
+    [command.arguments setAddress:kickTarget_.gpuAddress atIndex:0];
     [encoder dispatchThreadgroups:MTLSizeMake(1, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
     [encoder endEncoding];
@@ -244,7 +246,7 @@ private:
 
   __strong id<MTLComputePipelineState> kick_ = nil;
   __strong id<MTLResidencySet> set_ = nil;
-  __strong id<MTLCommandQueue> kickQueue_ = nil;
+  __strong SplashMetalQueue *kickQueue_ = nil;
   __strong id<MTLBuffer> kickTarget_ = nil;
   __strong dispatch_queue_t queue_ = nil;
   __strong dispatch_source_t heartbeat_ = nil;

@@ -2,6 +2,7 @@
 #include "../../../runtime/metal/BackendInstrumentation.hpp"
 #include "../../../runtime/metal/CommandGraph.hpp"
 #include "../../../runtime/metal/MetalBackend.hpp"
+#include "../../../runtime/metal/MetalCommand.h"
 #include "TestBuffers.hpp"
 #include "TestChecks.hpp"
 #include "TestFiles.hpp"
@@ -29,7 +30,6 @@
 #include <future>
 #include <iostream>
 #include <limits>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -61,7 +61,7 @@ using splash::metal::IndirectGrid;
 using splash::metal::MetalBackend;
 using splash::metal::MetalBackendError;
 using splash::metal::SharedEvent;
-using splash::test::EncoderUses;
+using splash::test::CommandUses;
 using splash::test::MethodReplacement;
 using splash::test::QueueSets;
 using splash::test::TemporaryDirectory;
@@ -180,9 +180,9 @@ void dispatchBindingsStayInline(const MetalBuffer &buffer) {
             "moving a heap buffer list did not hand over its storage");
 }
 
-void observeCompletion(id command, SEL selector, MTLCommandBufferHandler handler) {
-    reinterpret_cast<void (*)(id, SEL, MTLCommandBufferHandler)>(
-        originalCompletedHandler)(command, selector, ^(id<MTLCommandBuffer> completed) {
+void observeCompletion(id command, SEL selector, MetalCompletion handler) {
+    reinterpret_cast<void (*)(id, SEL, MetalCompletion)>(
+        originalCompletedHandler)(command, selector, ^(MetalCommand completed) {
         completedOnGpu.set_value();
         inCompletionHandler = true;
         handler(completed);
@@ -214,8 +214,7 @@ void completionDoesNotWaitForMemoryTelemetry(const std::string &metallibPath) {
     // Creates the pipeline, whose creation samples memory, before counting.
     (void)backend.submit(dispatch);
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    id<MTLCommandQueue> queue = [device newCommandQueue];
-    id<MTLCommandBuffer> command = [queue commandBuffer];
+    Class command = SplashMetalCommand.class;
     std::promise<void> release;
     releaseMemoryQuery = release.get_future().share();
     auto gpuDone = completedOnGpu.get_future();
@@ -266,7 +265,7 @@ bool injectCommandFailure = false;
 std::atomic<bool> delayNextCompletion{false};
 
 IMP originalCommandCommit = nullptr;
-void commitBehindWatchdogGate(id command, SEL selector) {
+void commitBehindWatchdogGate(MetalCommand command, SEL selector) {
     [command encodeWaitForEvent:commandWatchdogGate value:1];
     reinterpret_cast<void (*)(id, SEL)>(originalCommandCommit)(command, selector);
 }
@@ -285,14 +284,14 @@ MTLCommandBufferStatus terminalCommandStatus(id command, SEL selector) {
         originalCommandStatus)(command, selector);
 }
 
-void delayCompletionNotification(id command, SEL selector, MTLCommandBufferHandler handler) {
+void delayCompletionNotification(id command, SEL selector, MetalCompletion handler) {
     if (!delayNextCompletion.exchange(false)) {
-        reinterpret_cast<void (*)(id, SEL, MTLCommandBufferHandler)>(
+        reinterpret_cast<void (*)(id, SEL, MetalCompletion)>(
             originalCompletedHandler)(command, selector, handler);
         return;
     }
-    reinterpret_cast<void (*)(id, SEL, MTLCommandBufferHandler)>(
-        originalCompletedHandler)(command, selector, ^(id<MTLCommandBuffer> completed) {
+    reinterpret_cast<void (*)(id, SEL, MetalCompletion)>(
+        originalCompletedHandler)(command, selector, ^(MetalCommand completed) {
         require(completed.status == MTLCommandBufferStatusCompleted,
                 "delayed notification test did not complete on the GPU");
         if (injectCommandFailure)
@@ -316,8 +315,7 @@ void terminalCommandRecovers(const std::string &metallibPath, bool failed,
     dispatch.bytes = {{1, &count, sizeof(count)}, {2, &increment, sizeof(increment)}};
     dispatch.threadgroups = {1, 1, 1};
     dispatch.threadsPerThreadgroup = {1, 1, 1};
-    id<MTLCommandQueue> queue = [MTLCreateSystemDefaultDevice() newCommandQueue];
-    id<MTLCommandBuffer> command = [queue commandBuffer];
+    Class command = SplashMetalCommand.class;
     std::promise<void> release;
     releaseCompletionNotification = release.get_future().share();
     delayedCompletionStarted = std::promise<void>{};
@@ -427,8 +425,7 @@ void pendingCommandStillTimesOut(const std::string &metallibPath) {
     dispatch.threadgroups = {1, 1, 1};
     dispatch.threadsPerThreadgroup = {1, 1, 1};
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    id<MTLCommandQueue> queue = [device newCommandQueue];
-    id<MTLCommandBuffer> command = [queue commandBuffer];
+    Class command = SplashMetalCommand.class;
     commandWatchdogGate = [device newSharedEvent];
     splash::metal::CommandTicket ticket;
     {
@@ -525,7 +522,7 @@ void synchronousWaitObeysTheWatchdog(const std::string &metallibPath) {
         {{1, &count, sizeof(count)}, {2, &increment, sizeof(increment)}},
         {1, 1, 1}, {1, 1, 1}};
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    id<MTLCommandBuffer> command = [[device newCommandQueue] commandBuffer];
+    Class command = SplashMetalCommand.class;
     commandWatchdogGate = [device newSharedEvent];
     std::future<std::string> submitted;
     {
@@ -567,7 +564,7 @@ void abandonedTicketReturnsAfterTheWatchdog(const std::string &metallibPath) {
         {{1, &count, sizeof(count)}, {2, &increment, sizeof(increment)}},
         {1, 1, 1}, {1, 1, 1}};
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    id<MTLCommandBuffer> command = [[device newCommandQueue] commandBuffer];
+    Class command = SplashMetalCommand.class;
     commandWatchdogGate = [device newSharedEvent];
     std::atomic<bool> completed{false};
     splash::metal::CommandTicket ticket;
@@ -634,7 +631,7 @@ void shutdownInterruptsACommandWait(const std::string &metallibPath) {
         {{1, &count, sizeof(count)}, {2, &increment, sizeof(increment)}},
         {1, 1, 1}, {1, 1, 1}};
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    id<MTLCommandBuffer> command = [[device newCommandQueue] commandBuffer];
+    Class command = SplashMetalCommand.class;
     commandWatchdogGate = [device newSharedEvent];
     std::future<std::string> submitted;
     {
@@ -681,7 +678,7 @@ void shutdownInterruptsATailWait(const std::string &metallibPath) {
     const uint32_t count = 1, one = 1;
     std::vector<ComputeDispatch> part(1, addition(buffer, count, one));
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    id<MTLCommandBuffer> command = [[device newCommandQueue] commandBuffer];
+    Class command = SplashMetalCommand.class;
     commandWatchdogGate = [device newSharedEvent];
     // The command commits as usual; its tail, built after that, commits
     // behind the gate.
@@ -743,7 +740,7 @@ void shutdownLeavesTicketTeardownToTheCommand(const std::string &metallibPath) {
         {{1, &count, sizeof(count)}, {2, &increment, sizeof(increment)}},
         {1, 1, 1}, {1, 1, 1}};
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    id<MTLCommandBuffer> command = [[device newCommandQueue] commandBuffer];
+    Class command = SplashMetalCommand.class;
     commandWatchdogGate = [device newSharedEvent];
     splash::metal::CommandTicket ticket;
     {
@@ -779,7 +776,7 @@ void shutdownSparesACommandThatCompletes(const std::string &metallibPath) {
         {{1, &count, sizeof(count)}, {2, &increment, sizeof(increment)}},
         {1, 1, 1}, {1, 1, 1}};
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    id<MTLCommandBuffer> command = [[device newCommandQueue] commandBuffer];
+    Class command = SplashMetalCommand.class;
     commandWatchdogGate = [device newSharedEvent];
     std::atomic<bool> completed{false};
     // The command completes after the wait's slice ended, before the wait
@@ -1046,15 +1043,15 @@ void pipelinesCreatedTogether(const std::string &metallibPath) {
 
 std::atomic<unsigned> blitEncoders{0};
 std::atomic<unsigned> computeEncoders{0};
-IMP originalBlitEncoder = nullptr;
-IMP originalComputeEncoder = nullptr;
-id countBlitEncoder(id command, SEL selector) {
-    ++blitEncoders;
-    return reinterpret_cast<id (*)(id, SEL)>(originalBlitEncoder)(command, selector);
-}
-id countComputeEncoder(id command, SEL selector) {
-    ++computeEncoders;
-    return reinterpret_cast<id (*)(id, SEL)>(originalComputeEncoder)(command, selector);
+IMP originalEndEncoding = nullptr;
+
+// A Metal 4 compute encoder can encode both dispatches and blits. Inspect
+// its stages while encoding is still active.
+void countStages(id<MTL4ComputeCommandEncoder> encoder, SEL selector) {
+    const MTLStages stages = encoder.stages;
+    if (stages & MTLStageBlit) ++blitEncoders;
+    if (stages & MTLStageDispatch) ++computeEncoders;
+    reinterpret_cast<void (*)(id, SEL)>(originalEndEncoding)(encoder, selector);
 }
 
 // Counts what residency sets ask of Metal while it lives, passing every call
@@ -1123,20 +1120,22 @@ bool waitFor(Predicate done, std::chrono::milliseconds limit) {
 // destroying a backend that holds its set submits no GPU work at all.
 void residencyEndsWithoutBlits(const std::string &metallibPath) {
     constexpr double kKeepAliveSeconds = 0.2;
-    id<MTLCommandBuffer> command =
-        [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
+    Class command = SplashMetalCommand.class;
     commits = 0;
     blitEncoders = 0;
     computeEncoders = 0;
     MethodReplacement committing(command, @selector(commit),
                                  reinterpret_cast<IMP>(countCommit));
     originalCountedCommit = committing.original;
-    MethodReplacement blits(command, @selector(blitCommandEncoder),
-                            reinterpret_cast<IMP>(countBlitEncoder));
-    originalBlitEncoder = blits.original;
-    MethodReplacement computes(command, @selector(computeCommandEncoder),
-                               reinterpret_cast<IMP>(countComputeEncoder));
-    originalComputeEncoder = computes.original;
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    id<MTL4CommandAllocator> allocator = [device newCommandAllocator];
+    id<MTL4CommandBuffer> probe = [device newCommandBuffer];
+    [probe beginCommandBufferWithAllocator:allocator];
+    id<MTL4ComputeCommandEncoder> encoder = [probe computeCommandEncoder];
+    [encoder endEncoding];
+    [probe endCommandBuffer];
+    MethodReplacement stages(encoder, @selector(endEncoding), reinterpret_cast<IMP>(countStages));
+    originalEndEncoding = stages.original;
     ResidencyCalls calls;
     unsigned lapseCommits = 0, lapseComputes = 0;
     {
@@ -1500,7 +1499,7 @@ void residencyRacesTheHeartbeat(const std::string &metallibPath) {
 
 // Kernels reach shared buffers only through GPU addresses in a table, as
 // they reach KV extents (BufferReach::Addressed). The table names them
-// (MetalBackend::setTableReach), and each encoder that binds it makes them
+// (MetalBackend::setTableReach), and each command that binds it makes them
 // resident, also once the backend's set has lapsed, while no residency set
 // is attached to the command queue; one dispatch reads what the previous one
 // wrote through them; the CPU reads what kernels wrote and kernels read what
@@ -1512,13 +1511,18 @@ void buffersReachedThroughTables(const std::string &metallibPath) {
     constexpr uint32_t kBuffers = 6, kWords = 16384, kRounds = 60;
     constexpr uint64_t kBytes = uint64_t{kWords} * sizeof(uint32_t);
     QueueSets sets;
-    EncoderUses recorded;
+    CommandUses recorded;
     ResidencyCalls calls;
     MetalBackend backend(metallibPath, kKeepAliveSeconds);
-    MetalBuffer table = sharedBuffer(backend, kBuffers * sizeof(uint64_t));
-    MetalBuffer mismatches = sharedBuffer(backend, sizeof(uint32_t));
+    MetalBuffer table = backend.allocateBuffer(kBuffers * sizeof(uint64_t), BufferStorage::Shared, "table");
+    MetalBuffer mismatches = backend.allocateBuffer(sizeof(uint32_t), BufferStorage::Shared, "mismatches");
     // A second table of the same buffers.
-    MetalBuffer other = sharedBuffer(backend, kBuffers * sizeof(uint64_t));
+    MetalBuffer other = backend.allocateBuffer(kBuffers * sizeof(uint64_t), BufferStorage::Shared, "other");
+    const auto declared = [&](bool bothTables) {
+        return recorded.uses.size() == 1 && recorded.count("addressed") == kBuffers &&
+               recorded.count("table") == 1 && recorded.count("mismatches") == 1 &&
+               recorded.count("other") == (bothTables ? 1u : 0u);
+    };
     const uint64_t before = backend.memoryStats().allocatedBytes;
     const auto addressedBuffer = [&] {
         return backend.allocateBuffer(kBytes, BufferStorage::Shared, "addressed", BufferReach::Addressed);
@@ -1588,9 +1592,7 @@ void buffersReachedThroughTables(const std::string &metallibPath) {
                                  : backend.submitCommandAsync(command);
         require(backend.commandInFlight(), "a submitted command is not in flight");
         (void)ticket.wait();
-        require(recorded.uses.size() == 1 && recorded.uses[0].count == kBuffers &&
-                    recorded.uses[0].usage == (MTLResourceUsageRead | MTLResourceUsageWrite),
-                "an encoder did not make the buffers its table reaches resident once");
+        require(declared(false), "a command did not make its bindings and the buffers its table reaches resident once");
         require(!backend.commandInFlight(), "a consumed command is still in flight");
         require(*static_cast<uint32_t *>(mismatches.contents()) == 0,
                 "round " + std::to_string(round) +
@@ -1607,7 +1609,7 @@ void buffersReachedThroughTables(const std::string &metallibPath) {
     require(sets.added.empty(), "a residency set was attached to the command queue");
 
     // Two tables that reach the same buffers, as a lane's page and index
-    // tables do, make them resident once in an encoder that binds both.
+    // tables do, make them resident once in a command that binds both.
     std::memcpy(other.contents(), entries, kBuffers * sizeof(uint64_t));
     backend.setTableReach(other, buffers);
     *static_cast<uint32_t *>(mismatches.contents()) = 0;
@@ -1618,11 +1620,10 @@ void buffersReachedThroughTables(const std::string &metallibPath) {
             {kWords / 256, kBuffers, 1}, {256, 1, 1}}};
     recorded.uses.clear();
     (void)backend.submitCommandAsync(both).wait();
-    require(recorded.uses.size() == 1 && recorded.uses[0].count == kBuffers &&
-                *static_cast<uint32_t *>(mismatches.contents()) == 0,
-            "an encoder made the buffers two tables reach resident more than once");
+    require(declared(true) && *static_cast<uint32_t *>(mismatches.contents()) == 0,
+            "a command did not make the buffers two tables reach resident once");
     // Naming what the last entry reaches keeps what the entries before it
-    // reach: an encoder binding only the first still declares their buffers.
+    // reach: a command binding only the first still declares their buffers.
     const uint64_t entryBytes = sizeof(uint64_t);
     backend.setTableReach(backend.view(table, (kBuffers - 1) * entryBytes, entryBytes),
                           std::span(&buffers[kBuffers - 1], 1));
@@ -1632,8 +1633,7 @@ void buffersReachedThroughTables(const std::string &metallibPath) {
             {kWords / 256, 1, 1}, {256, 1, 1}}};
     recorded.uses.clear();
     (void)backend.submitCommandAsync(first).wait();
-    require(recorded.uses.size() == 1 && recorded.uses[0].count == kBuffers &&
-                *static_cast<uint32_t *>(mismatches.contents()) == 0,
+    require(declared(false) && *static_cast<uint32_t *>(mismatches.contents()) == 0,
             "rewriting a table's last entry dropped what its first entry reaches");
     const std::vector<MetalBuffer> reached{buffers[0]};
     buffers.clear();
@@ -1659,25 +1659,24 @@ void buffersReachedThroughTables(const std::string &metallibPath) {
 // Dispatches reach Bound buffers through the table of their addresses the
 // backend writes at encode time (AddressTable, CommandGraph::addresses): a
 // dispatch writes through a table of views what the next ones read back
-// through it. Each encoder makes a table's buffers resident once per usage,
-// for writing where the dispatch writes, again in the encoder after an
-// event step, and no residency set is attached to the command queue. A
+// through it. Each command buffer makes a table's buffers resident once,
+// also after an event step. No set is attached to the command queue. A
 // buffer released and restored between commands is reached at its new memory
 // by the same table; a table that reaches released memory, lists no buffer
 // or more than setBytes passes, or takes another binding's entry is refused.
 void addressTables(const std::string &metallibPath) {
     QueueSets sets;
-    EncoderUses recorded;
+    CommandUses recorded;
     MetalBackend backend(metallibPath);
     constexpr uint32_t kBuffers = 4, kWords = 4096;
     constexpr uint64_t kBytes = uint64_t{kWords} * sizeof(uint32_t), kOffset = 256;
     std::vector<MetalBuffer> buffers;
     auto table = std::make_shared<std::vector<MetalBuffer>>();
     for (uint32_t index = 0; index < kBuffers; ++index) {
-        buffers.push_back(sharedBuffer(backend, kBytes + kOffset));
+        buffers.push_back(backend.allocateBuffer(kBytes + kOffset, BufferStorage::Shared, "listed"));
         table->push_back(backend.view(buffers.back(), index % 2 ? kOffset : 0, kBytes));
     }
-    MetalBuffer mismatches = sharedBuffer(backend, sizeof(uint32_t));
+    MetalBuffer mismatches = backend.allocateBuffer(sizeof(uint32_t), BufferStorage::Shared, "mismatches");
     struct TableParams {
         uint32_t words;
         uint32_t seed;
@@ -1711,15 +1710,12 @@ void addressTables(const std::string &metallibPath) {
                 if (contents[word] != (seed ^ (index * 131071u + word)))
                     fail("round " + std::to_string(round) + ": the CPU read other data than the kernels wrote");
         }
-        const MTLResourceUsage read = MTLResourceUsageRead, write = MTLResourceUsageRead | MTLResourceUsageWrite;
-        const std::vector<MTLResourceUsage> usages =
-            split ? std::vector{write, read, read} : std::vector{write, read};
-        require(recorded.uses.size() == usages.size(), "round " + std::to_string(round) +
-                    ": its encoders did not make the table resident once per usage each");
-        for (size_t use = 0; use < usages.size(); ++use)
-            require(recorded.uses[use].count == kBuffers && recorded.uses[use].usage == usages[use],
-                    "round " + std::to_string(round) + ": an encoder made other buffers resident, or for "
-                    "another use, than its table's");
+        require(recorded.uses.size() == (split ? 2u : 1u), "round " + std::to_string(round) +
+                    ": expected one residency set per command buffer");
+        for (const auto &use : recorded.uses)
+            require(use.count("listed") == kBuffers && use.count("mismatches") == 1,
+                    "round " + std::to_string(round) + ": a command buffer did not make the listed and "
+                    "bound buffers resident once");
     };
     {
         CommandGraph graph;
@@ -1772,13 +1768,13 @@ void addressTables(const std::string &metallibPath) {
 }
 
 // A kernel may follow an address to the entries of the table it names
-// (setTableReach), so what an encoder makes resident brings what it reaches:
+// (setTableReach), so what a command makes resident brings what it reaches:
 // a bound table brings what its bytes reach and in turn what the bytes they
 // name reach, and a table listed in an AddressTable what the listed bytes
 // reach, each buffer once, also when a table reaches itself, as a test
 // fixture's tables lie in the memory they reach.
 void tablesBringWhatTheyReach(const std::string &metallibPath) {
-    EncoderUses recorded;
+    CommandUses recorded;
     MetalBackend backend(metallibPath);
     constexpr uint32_t kWords = 256;
     constexpr uint64_t kBytes = uint64_t{kWords} * sizeof(uint32_t);
@@ -1792,14 +1788,8 @@ void tablesBringWhatTheyReach(const std::string &metallibPath) {
     backend.setTableReach(innerEntry, std::span(&leaf, 1));
     backend.setTableReach(backend.view(outer, 0, sizeof(uint64_t)), std::span(&inner, 1));
     MetalBuffer mismatches = sharedBuffer(backend, sizeof(uint32_t));
-    const auto declared = [&](const char *label) {
-        size_t count = 0;
-        for (const EncoderUses::Use &use : recorded.uses)
-            count += std::count(use.labels.begin(), use.labels.end(), std::string(label));
-        return count;
-    };
     const auto declaredOnce = [&](std::initializer_list<const char *> labels) {
-        return std::ranges::all_of(labels, [&](const char *label) { return declared(label) == 1; });
+        return std::ranges::all_of(labels, [&](const char *label) { return recorded.count(label) == 1; });
     };
 
     // The kernel reads inner through outer's entry.
@@ -1807,8 +1797,8 @@ void tablesBringWhatTheyReach(const std::string &metallibPath) {
     recorded.uses.clear();
     (void)backend.submit({"addressed_check_u32", {{0, outer}, {3, mismatches}},
                           {{1, &words, sizeof(words)}, {2, &seed, sizeof(seed)}}, {1, 1, 1}, {kWords, 1, 1}});
-    require(declaredOnce({"inner", "leaf"}),
-            "an encoder binding a table did not make the table it reaches and what that reaches resident once");
+    require(declaredOnce({"outer", "inner", "leaf"}),
+            "a command did not make its bound table and the tables it reaches resident once");
 
     // The kernel reads outer through the address table.
     struct TableParams {
@@ -1821,7 +1811,7 @@ void tablesBringWhatTheyReach(const std::string &metallibPath) {
     recorded.uses.clear();
     (void)backend.submitCommandAsync(graph.dispatches()).wait();
     require(declaredOnce({"outer", "inner", "leaf"}),
-            "an encoder listing a table in an address table did not make what it reaches resident once");
+            "a command listing a table in an address table did not make what it reaches resident once");
     // Listed bytes of outer past its entry reach nothing, as bound ones.
     CommandGraph past;
     past.add("address_table_check_u32", {mismatches}, TableParams{0, 0}, {1, 1, 1}, {1, 1, 1});
@@ -1829,7 +1819,7 @@ void tablesBringWhatTheyReach(const std::string &metallibPath) {
         1, backend.view(outer, sizeof(uint64_t), sizeof(uint64_t))));
     recorded.uses.clear();
     (void)backend.submitCommandAsync(past.dispatches()).wait();
-    require(declared("outer") == 1 && declared("inner") == 0 && declared("leaf") == 0,
+    require(recorded.count("outer") == 1 && recorded.count("inner") == 0 && recorded.count("leaf") == 0,
             "listed bytes of a table that hold none of its entries made what it reaches resident");
 
     const std::array<MetalBuffer, 2> itself{leaf, inner};
@@ -1837,7 +1827,7 @@ void tablesBringWhatTheyReach(const std::string &metallibPath) {
     recorded.uses.clear();
     (void)backend.submitCommandAsync(graph.dispatches()).wait();
     require(declaredOnce({"outer", "inner", "leaf"}),
-            "an encoder did not make what a table reaching itself reaches resident once");
+            "a command did not make what a table reaching itself reaches resident once");
 
     // Reached bytes of inner past its entry reach nothing in turn: each hop
     // brings what its bytes reach, as the first does.
@@ -1845,18 +1835,18 @@ void tablesBringWhatTheyReach(const std::string &metallibPath) {
     backend.setTableReach(backend.view(outer, 0, sizeof(uint64_t)), std::span(&innerPast, 1));
     recorded.uses.clear();
     (void)backend.submitCommandAsync(graph.dispatches()).wait();
-    require(declared("outer") == 1 && declared("inner") == 1 && declared("leaf") == 0,
+    require(recorded.count("outer") == 1 && recorded.count("inner") == 1 && recorded.count("leaf") == 0,
             "reached bytes of a table that hold none of its entries made what it reaches resident");
     std::cout << "PASS tables bring what they reach\n";
 }
 
-// An encoder declares each buffer once per usage, however many of its
+// A command buffer declares each allocation once, however many of its
 // dispatches list it or tables reach it: x listed by two tables, y listed
 // for writing and then for reading by one, l listed for writing and reached
 // by a bound table, and r, a table that reaches rleaf, listed first for
 // writing and then for reading.
-void encodersDeclareEachUseOnce(const std::string &metallibPath) {
-    EncoderUses recorded;
+void commandsDeclareEachAllocationOnce(const std::string &metallibPath) {
+    CommandUses recorded;
     MetalBackend backend(metallibPath);
     constexpr uint64_t kBytes = 256;
     const auto buffer = [&](const char *label, BufferReach reach = BufferReach::Bound) {
@@ -1868,10 +1858,10 @@ void encodersDeclareEachUseOnce(const std::string &metallibPath) {
     backend.setTableReach(backend.view(t, 0, sizeof(uint64_t)), std::span(&l, 1));
     *static_cast<uint64_t *>(r.contents()) = rleaf.gpuAddress();
     backend.setTableReach(backend.view(r, 0, sizeof(uint64_t)), std::span(&rleaf, 1));
-    MetalBuffer mismatches = sharedBuffer(backend, sizeof(uint32_t));
+    MetalBuffer mismatches = buffer("mismatches");
     const auto list = [](const MetalBuffer &buffer) { return std::make_shared<std::vector<MetalBuffer>>(1, buffer); };
 
-    // Kernels that touch no word: the test is what the encoder declares.
+    // Kernels that touch no word: the test is what the command declares.
     struct TableParams {
         uint32_t words;
         uint32_t seed;
@@ -1904,21 +1894,10 @@ void encodersDeclareEachUseOnce(const std::string &metallibPath) {
 
     recorded.uses.clear();
     (void)backend.submitCommandAsync(dispatches).wait();
-    // How many times the encoder declared each buffer for reading ("r") and
-    // for writing ("w").
-    using Uses = std::map<std::string, int>;
-    Uses declared;
-    for (const EncoderUses::Use &use : recorded.uses)
-        for (const std::string &label : use.labels)
-            ++declared[label + (use.usage & MTLResourceUsageWrite ? ":w" : ":r")];
-    const Uses expected{{"x:r", 1}, {"y:w", 1}, {"y:r", 1}, {"l:w", 1}, {"r:w", 1}, {"r:r", 1}, {"rleaf:w", 1}};
-    const auto describe = [](const Uses &uses) {
-        std::string text;
-        for (const auto &[use, count] : uses) text += " " + use + "=" + std::to_string(count);
-        return text;
-    };
-    require(declared == expected, "the encoder declared" + describe(declared) + " instead of" + describe(expected));
-    std::cout << "PASS encoders declare each use once\n";
+    require(recorded.uses.size() == 1, "the command did not declare one residency set");
+    for (const char *label : {"x", "y", "l", "t", "r", "rleaf", "mismatches"})
+        require(recorded.count(label) == 1, std::string("the command did not declare exactly once: ") + label);
+    std::cout << "PASS commands declare each allocation once\n";
 }
 
 // Bindings of consecutive entries reach Metal as one run, each buffer at its
@@ -1949,7 +1928,7 @@ void bindingRunsKeepOffsets(MetalBackend &backend) {
 // or past its buffer is refused.
 void indirectGridsRunTheWrittenGrid(MetalBackend &backend) {
     constexpr uint32_t kWords = 8, gridWords = 3, increment = 1;
-    MetalBuffer grid = sharedBuffer(backend, 8 * sizeof(uint32_t));
+    MetalBuffer grid = backend.allocateBuffer(8 * sizeof(uint32_t), BufferStorage::Shared, "indirect-grid");
     MetalBuffer written = sharedBuffer(backend, gridWords * sizeof(uint32_t));
     MetalBuffer values = sharedBuffer(backend, kWords * sizeof(uint32_t));
     auto *source = static_cast<uint32_t *>(written.contents());
@@ -1971,6 +1950,12 @@ void indirectGridsRunTheWrittenGrid(MetalBackend &backend) {
     for (uint32_t word = 0; word < kWords; ++word) {
         require(out[word] == (word < 3 ? increment : 0),
                 "an indirect dispatch ran another grid than the one written");
+    }
+    // The second command reads the grid without binding it as a kernel argument.
+    {
+        CommandUses recorded;
+        (void)backend.submit(add);
+        require(recorded.count("indirect-grid") == 1, "the command did not make its indirect grid resident once");
     }
     // Byte 8 of a view from byte 2 lies at byte 10 of the buffer.
     const MetalBuffer unaligned = backend.view(grid, 2, 6 * sizeof(uint32_t));
@@ -2156,6 +2141,59 @@ void sharedEventNotifies(const std::string &metallibPath) {
     std::cout << "PASS shared event notifies\n";
 }
 
+// Each dispatch binds two separately aligned constants. Cross two 64 KiB
+// chunk boundaries, then reuse the queue storage with different contents.
+void constantChunks(const std::string &path) {
+    MetalBackend backend(path);
+    const auto buffer = sharedBuffer(backend, sizeof(uint32_t));
+    auto *value = static_cast<uint32_t *>(buffer.contents());
+    constexpr uint32_t count = 1;
+    std::vector<uint32_t> increments(4103);
+    std::vector<ComputeDispatch> work;
+    for (const auto &increment : increments) work.push_back(addition(buffer, count, increment));
+    for (uint32_t round = 1; round <= 3; ++round) {
+        *value = 0;
+        uint32_t expected = 0;
+        for (size_t i = 0; i < increments.size(); ++i) {
+            increments[i] = (i + 1) * round;
+            expected += increments[i];
+        }
+        auto ticket = backend.submitCommandAsync(work);
+        std::ranges::fill(increments, 0);
+        (void)ticket.wait();
+        require(*value == expected, "constant data changed across chunks or storage reuse");
+    }
+}
+
+IMP originalFeedback = nullptr;
+std::atomic<bool> feedbackDelivered{false};
+
+void delayFeedback(id options, SEL selector, MTL4CommitFeedbackHandler handler) {
+    reinterpret_cast<void (*)(id, SEL, MTL4CommitFeedbackHandler)>(originalFeedback)(
+        options, selector, ^(id<MTL4CommitFeedback> feedback) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(30));
+            feedbackDelivered = true;
+            handler(feedback);
+        });
+}
+
+// The queue can raise the host event while Metal is still reporting whether
+// the preceding work succeeded. The host must not consume unverified data.
+void hostStepWaitsForFeedback(const std::string &path) {
+    MetalBackend backend(path);
+    const auto buffer = sharedBuffer(backend, sizeof(uint32_t));
+    const uint32_t one = 1;
+    const std::array work{addition(buffer, one, one), addition(buffer, one, one)};
+    bool ready = false;
+    const std::array steps{EventStep{1, {}, 0, EventStep::Kind::Host, [&] { ready = feedbackDelivered.load(); }}};
+    feedbackDelivered = false;
+    MethodReplacement feedback([MTL4CommitOptions new], @selector(addFeedbackHandler:),
+                               reinterpret_cast<IMP>(delayFeedback));
+    originalFeedback = feedback.original;
+    (void)backend.submitCommandAsync(Command{work, steps}).wait();
+    require(ready, "host step ran before Metal 4 feedback");
+}
+
 // Event steps order a command against another agent, the CPU here: the work
 // before a signal completes before the event rises, and the work after a wait
 // runs only once the agent raises the event to its value.
@@ -2180,6 +2218,16 @@ void eventSteps(const std::string &metallibPath) {
     event.signal(2);
     (void)ticket.wait();
     require(*value == 11, "the work after a wait did not run once the event reached it");
+    // A wait without a preceding signal still leaves the earlier dispatch
+    // free to run. Two waits at the same boundary share one continuation.
+    const std::array waits{EventStep{1, event, 3, EventStep::Kind::Wait},
+                           EventStep{1, event, 4, EventStep::Kind::Wait}};
+    auto split = backend.submitCommandAsync(Command{dispatches, waits});
+    const bool ran = waitFor([&] { return *value == 12; }, std::chrono::seconds(2));
+    event.signal(4);
+    (void)split.wait();
+    require(ran && *value == 22 && BackendInstrumentation::lastCommandBuffers(backend) == 2,
+            "a mid-command wait held earlier dispatches or split the buffer twice");
     std::cout << "PASS event steps\n";
 }
 
@@ -2387,13 +2435,13 @@ IMP originalCommandError = nullptr;
 // The command buffer that signals faultedEvent to 1 fails instead: it reports
 // a failure once it ends (terminalCommandStatus, failedCommandError) and never
 // signals.
-void failBeforeSignal(id command, SEL selector, id<MTLSharedEvent> event, uint64_t value) {
+void failBeforeSignal(MetalCommand command, SEL selector, id<MTLEvent> event, uint64_t value) {
     if (event != faultedEvent || value != 1) {
-        reinterpret_cast<void (*)(id, SEL, id<MTLSharedEvent>, uint64_t)>(
+        reinterpret_cast<void (*)(id, SEL, id<MTLEvent>, uint64_t)>(
             originalSignalEncoding)(command, selector, event, value);
         return;
     }
-    [command addCompletedHandler:^(id<MTLCommandBuffer> ended) {
+    [command addCompletedHandler:^(MetalCommand ended) {
         failedCommand.store((__bridge void *)ended);
     }];
 }
@@ -2426,8 +2474,7 @@ void failedBufferStillSignals(const std::string &metallibPath) {
                                         {1, event, 2, EventStep::Kind::Wait}};
     event.notify(1, [event] { event.signal(2); });
     faultedEvent = (__bridge id<MTLSharedEvent>)event.nativeHandle();
-    id<MTLCommandBuffer> command =
-        [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
+    Class command = SplashMetalCommand.class;
     std::string error;
     const auto start = std::chrono::steady_clock::now();
     {
@@ -2726,7 +2773,7 @@ void hostStepSpinFallsBack(const std::string &metallibPath) {
         MetalBackend backend(library.string());
         std::string warnings;
         {
-            id<MTLCommandBuffer> command = [[device newCommandQueue] commandBuffer];
+            Class command = SplashMetalCommand.class;
             MethodReplacement early(command, @selector(GPUStartTime), reinterpret_cast<IMP>(startedEarly));
             MethodReplacement late(command, @selector(GPUEndTime), reinterpret_cast<IMP>(endedLate));
             warnings = capturedStderr([&] { (void)BackendInstrumentation::awakeHostStepsSpin(backend); });
@@ -2735,14 +2782,14 @@ void hostStepSpinFallsBack(const std::string &metallibPath) {
     }
     {
         MetalBackend backend(metallibPath);
-        MethodReplacement noQueue(device, @selector(newCommandQueue), reinterpret_cast<IMP>(noCommandQueue));
+        MethodReplacement noQueue(device, @selector(newMTL4CommandQueue), reinterpret_cast<IMP>(noCommandQueue));
         fallsBack(backend, "unable to create Metal command queue");
     }
     MetalBackend backend(metallibPath);
     std::string warnings;
     std::optional<bool> decision;
     {
-        id<MTLCommandBuffer> command = [[device newCommandQueue] commandBuffer];
+        Class command = SplashMetalCommand.class;
         MethodReplacement late(command, @selector(GPUStartTime), reinterpret_cast<IMP>(startedLate));
         warnings = capturedStderr([&] { decision = BackendInstrumentation::awakeHostStepsSpin(backend); });
     }
@@ -2770,7 +2817,7 @@ void hostStepSpinEndedEarlyDecidesNothing(const std::string &metallibPath) {
     std::optional<bool> decision;
     std::string warnings;
     {
-        id<MTLCommandBuffer> command = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
+        Class command = SplashMetalCommand.class;
         MethodReplacement ended(command, @selector(GPUEndTime), reinterpret_cast<IMP>(endedEarly));
         warnings = capturedStderr([&] { decision = BackendInstrumentation::awakeHostStepsSpin(backend); });
     }
@@ -2812,7 +2859,7 @@ void pipelinesCreatedWhileServingAreCounted(const std::string &metallibPath) {
                 log.find("Metal created pipeline test_add_constant_u32(5) while serving") != std::string::npos,
             "a pipeline created while serving was not counted and logged once: " + log);
     {
-        id<MTLCommandBuffer> command = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
+        Class command = SplashMetalCommand.class;
         MethodReplacement late(command, @selector(GPUStartTime), reinterpret_cast<IMP>(startedLate));
         (void)capturedStderr([&] { (void)BackendInstrumentation::awakeHostStepsSpin(backend); });
     }
@@ -2828,7 +2875,7 @@ void pipelinesCreatedWhileServingAreCounted(const std::string &metallibPath) {
 constexpr double kFastestSpinLoadSeconds = 0.22e-6;
 
 // The spins of a spin check run on `checker`, recorded by the replacements
-// below: each spin's bound in loads, the release.y its encoder passes
+// below: each spin's bound in loads, the release.y its command passes
 // host_step_wait, and the seconds from its GPU start to its GPU end, which a
 // spin that sees its release reaches at it.
 std::atomic<std::thread::id> checker;
@@ -2836,10 +2883,10 @@ std::vector<uint32_t> spinBounds;
 std::vector<double> spinRuns;
 IMP originalSetBytes = nullptr, originalGPUStartTime = nullptr, originalGPUEndTime = nullptr;
 
-void recordSpinBound(id encoder, SEL selector, const void *bytes, NSUInteger length, NSUInteger index) {
+void recordSpinBound(id command, SEL selector, const void *bytes, NSUInteger length, NSUInteger index) {
     if (std::this_thread::get_id() == checker && index == 1 && length == 2 * sizeof(uint32_t))
         spinBounds.push_back(static_cast<const uint32_t *>(bytes)[1]);
-    reinterpret_cast<void (*)(id, SEL, const void *, NSUInteger, NSUInteger)>(originalSetBytes)(encoder, selector,
+    reinterpret_cast<void (*)(id, SEL, const void *, NSUInteger, NSUInteger)>(originalSetBytes)(command, selector,
                                                                                                bytes, length, index);
 }
 
@@ -2866,10 +2913,8 @@ void hostStepCheckSpinsOutlastTheirRelease(const std::string &metallibPath) {
     spinBounds.clear();
     spinRuns.clear();
     {
-        id<MTLCommandBuffer> command = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
-        id<MTLComputeCommandEncoder> encoder = [command computeCommandEncoder];
-        [encoder endEncoding];
-        MethodReplacement bytes(encoder, @selector(setBytes:length:atIndex:), reinterpret_cast<IMP>(recordSpinBound));
+        Class command = SplashMetalCommand.class;
+        MethodReplacement bytes(command, @selector(setBytes:length:atIndex:), reinterpret_cast<IMP>(recordSpinBound));
         MethodReplacement start(command, @selector(GPUStartTime), reinterpret_cast<IMP>(recordSpinRun));
         MethodReplacement end(command, @selector(GPUEndTime), reinterpret_cast<IMP>(endedEarly));
         originalSetBytes = bytes.original;
@@ -3027,7 +3072,7 @@ void continuationReadsTheHeldTail(const std::string &metallibPath) {
     hold[0].gpu = HostStepGpu::Idle;
     resumeCommits = false;
     resumedCommits = false;
-    id<MTLCommandBuffer> command = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
+    Class command = SplashMetalCommand.class;
     MethodReplacement pause(command, @selector(commit), reinterpret_cast<IMP>(pauseBetweenCommits));
     originalCommandCommit = pause.original;
     auto first = backend.submitCommandPartsAsync(Command{part, {}}, [&] { return Command{part, hold}; }, {},
@@ -3281,7 +3326,7 @@ void encodingFailureAfterACommit(const std::string &metallibPath) {
         const std::vector<ComputeDispatch> dispatches(2, addition(buffer, count, one));
         std::atomic<bool> ran{false};
         const std::vector<EventStep> steps{{1, {}, 0, EventStep::Kind::Host, [&] { ran = true; }}};
-        id<MTLCommandBuffer> command = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
+        Class command = SplashMetalCommand.class;
         {
             encodersLeft = 1;
             MethodReplacement encoders(command, @selector(computeCommandEncoder),
@@ -3300,7 +3345,7 @@ void encodingFailureAfterACommit(const std::string &metallibPath) {
                     waitFor([&] { return *value == 1; }, std::chrono::seconds(5)),
                 "the buffer committed before a failed encoding or the host step after it did not run");
     }
-    MethodReplacement limited([MTLCreateSystemDefaultDevice() newCommandQueue], @selector(commandBuffer),
+    MethodReplacement limited(SplashMetalQueue.class, @selector(commandBuffer),
                               reinterpret_cast<IMP>(limitedCommandBuffer));
     originalQueueCommandBuffer = limited.original;
     for (const int buffers : {0, 1}) {
@@ -3356,7 +3401,7 @@ void tailMetalCannotEncodeIsLeftOut(const std::string &metallibPath) {
     };
     // A command in two parts takes two buffers and two encoders before its
     // tail's.
-    id<MTLCommandBuffer> command = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
+    Class command = SplashMetalCommand.class;
     const std::string log = capturedStderr([&] {
         for (const bool noEncoder : {false, true}) {
             const uint32_t before = *value;
@@ -3367,7 +3412,7 @@ void tailMetalCannotEncodeIsLeftOut(const std::string &metallibPath) {
                 originalEncoderAfterCommit = encoders.original;
                 submit();
             } else {
-                MethodReplacement buffers([MTLCreateSystemDefaultDevice() newCommandQueue], @selector(commandBuffer),
+                MethodReplacement buffers(SplashMetalQueue.class, @selector(commandBuffer),
                                           reinterpret_cast<IMP>(limitedCommandBuffer));
                 originalQueueCommandBuffer = buffers.original;
                 commandBuffersLeft = 2;
@@ -3429,13 +3474,13 @@ std::atomic<bool> failFirstHostStep{false};
 
 // Once armed, the command buffer that raises a command's first host step's
 // event (its value 1) fails instead, as failBeforeSignal's does.
-void failBeforeFirstHostStep(id command, SEL selector, id<MTLSharedEvent> event, uint64_t value) {
+void failBeforeFirstHostStep(MetalCommand command, SEL selector, id<MTLEvent> event, uint64_t value) {
     if (value != 1 || !failFirstHostStep.exchange(false)) {
-        reinterpret_cast<void (*)(id, SEL, id<MTLSharedEvent>, uint64_t)>(
+        reinterpret_cast<void (*)(id, SEL, id<MTLEvent>, uint64_t)>(
             originalSignalEncoding)(command, selector, event, value);
         return;
     }
-    [command addCompletedHandler:^(id<MTLCommandBuffer> ended) {
+    [command addCompletedHandler:^(MetalCommand ended) {
         failedCommand.store((__bridge void *)ended);
     }];
 }
@@ -3466,7 +3511,7 @@ void failedCommandRunsNoLaterHostStep(const std::string &metallibPath) {
              },
              {}, gpu},
             {2, {}, 0, EventStep::Kind::Host, [&] { second = true; }, {}, gpu}};
-        id<MTLCommandBuffer> command = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
+        Class command = SplashMetalCommand.class;
         std::string error;
         double seconds = 0.0;
         {
@@ -3745,9 +3790,9 @@ IMP originalBesideCommit = nullptr;
 // Once armed (besideCommits at 1), the second command buffer committed, a
 // first host step's beside dispatches', fails once it ends
 // (terminalCommandStatus, failedCommandError).
-void failSecondCommit(id command, SEL selector) {
+void failSecondCommit(MetalCommand command, SEL selector) {
     if (besideCommits && ++besideCommits == 3)
-        [command addCompletedHandler:^(id<MTLCommandBuffer> ended) {
+        [command addCompletedHandler:^(MetalCommand ended) {
             failedCommand.store((__bridge void *)ended);
         }];
     reinterpret_cast<void (*)(id, SEL)>(originalBesideCommit)(command, selector);
@@ -3765,7 +3810,7 @@ void failedBesideBufferSkipsLaterSteps(const std::string &metallibPath) {
                     [] { (void)waitFor([] { return failedCommand.load() != nullptr; }, std::chrono::seconds(5)); }};
     first.beside = 1;
     const std::vector<EventStep> steps{first, {2, {}, 0, EventStep::Kind::Host, [&] { second = true; }}};
-    id<MTLCommandBuffer> command = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
+    Class command = SplashMetalCommand.class;
     std::string error;
     {
         MethodReplacement commit(command, @selector(commit), reinterpret_cast<IMP>(failSecondCommit));
@@ -4042,7 +4087,7 @@ double blockedHostStepRunnerStops(const std::string &metallibPath) {
         const std::vector<EventStep> steps{
             {0, hold, 1, EventStep::Kind::Wait},
             {1, {}, 0, EventStep::Kind::Host, [&] { ran = true; }, {}, gpu}};
-        id<MTLCommandBuffer> command = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
+        Class command = SplashMetalCommand.class;
         std::string error;
         double drainSeconds = 0.0;
         {
@@ -4375,11 +4420,18 @@ void run(const std::string &metallibPath) {
 }
 
 // A command buffer that failed for want of GPU memory says so in its error
-// (MTLCommandBufferErrorDomain, MTLCommandBufferErrorOutOfMemory), which the
+// (the queue or command buffer out-of-memory error), which the
 // error a ticket throws carries (MetalBackendError::outOfMemory) for the
 // engine's start failure and its failure code; no other error does.
 void testACommandOutOfMemoryIsClassed() {
     using splash::metal::commandOutOfMemory;
+    require(commandOutOfMemory([NSError errorWithDomain:MTL4CommandQueueErrorDomain
+                                                   code:MTL4CommandQueueErrorOutOfMemory
+                                               userInfo:nil]) &&
+                !commandOutOfMemory([NSError errorWithDomain:MTL4CommandQueueErrorDomain
+                                                        code:MTL4CommandQueueErrorTimeout
+                                                    userInfo:nil]),
+            "the Metal 4 queue did not distinguish out of memory from timeout");
     require(commandOutOfMemory([NSError errorWithDomain:MTLCommandBufferErrorDomain
                                                    code:MTLCommandBufferErrorOutOfMemory
                                                userInfo:nil]),
@@ -4433,6 +4485,8 @@ std::span<const splash::test::TestCase> behaviourTests() {
         {"wrappedMemory", [] { wrappedMemory(metallib); }},
         {"destroyedBufferLeavesTheDeviceCount", [] { destroyedBufferLeavesTheDeviceCount(metallib); }},
         {"sharedEventNotifies", [] { sharedEventNotifies(metallib); }},
+        {"constantChunks", [] { constantChunks(metallib); }},
+        {"hostStepWaitsForFeedback", [] { hostStepWaitsForFeedback(metallib); }},
         {"eventSteps", [] { eventSteps(metallib); }},
         {"eventPairsRunInOrder", [] { eventPairsRunInOrder(metallib); }},
         {"malformedEventStepsRefused", [] { malformedEventStepsRefused(metallib); }},
@@ -4473,7 +4527,7 @@ std::span<const splash::test::TestCase> behaviourTests() {
         {"buffersReachedThroughTables", [] { buffersReachedThroughTables(metallib); }},
         {"addressTables", [] { addressTables(metallib); }},
         {"tablesBringWhatTheyReach", [] { tablesBringWhatTheyReach(metallib); }},
-        {"encodersDeclareEachUseOnce", [] { encodersDeclareEachUseOnce(metallib); }},
+        {"commandsDeclareEachAllocationOnce", [] { commandsDeclareEachAllocationOnce(metallib); }},
         {"run", [] { run(metallib); }},
     };
     return kTests;

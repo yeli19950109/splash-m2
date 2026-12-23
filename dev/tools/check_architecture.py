@@ -40,10 +40,8 @@ SLEEP_COUNTING_CLOCK = re.compile(
     r"\b(?:steady_clock|high_resolution_clock|wait_for|try_lock_for"
     r"|try_acquire_for)\b"
 )
-# Residency sets attached to a command queue or a command buffer: Metal makes
-# all of one resident before each command buffer starts, so every command
-# would wait for memory it does not use. A command makes resident what its
-# encoders use (MetalBackend::setTableReach, AddressTable).
+# Never attach a backend-wide set. Metal 4 binds one command-local set
+# containing only its direct bindings, constants, grids and reached buffers.
 ATTACHED_RESIDENCY_SET = re.compile(r"\b(?:addResidencySets?|useResidencySets?)\b")
 # A GPU address written into a table: the backend declares the memory a table
 # reaches only as its writer names it (MetalBackend::setTableReach), so page
@@ -802,7 +800,10 @@ def check() -> list[str]:
         # server's time.monotonic() does.
         if SLEEP_COUNTING_CLOCK.search(text):
             errors.append(f"{name}: measures time on a clock that counts sleep")
-        if ATTACHED_RESIDENCY_SET.search(text):
+        residency_source = text
+        if name == "runtime/metal/MetalCommand.mm":
+            residency_source = text.replace("[buffer useResidencySet:_storage->resources]", "")
+        if ATTACHED_RESIDENCY_SET.search(residency_source):
             errors.append(
                 f"{name}: attaches a residency set to a queue or command buffer"
             )

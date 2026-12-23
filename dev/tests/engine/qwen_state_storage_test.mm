@@ -1,6 +1,7 @@
 #include "ChainRows.hpp"
 #include "Checked.hpp"
 #include "engine/MemoryGovernor.hpp"
+#include "metal/MetalCommand.h"
 #include "tests/engine/AllocationFailure.hpp"
 #include "tests/engine/ClaimScope.hpp"
 #include "model/ModelPools.hpp"
@@ -1232,7 +1233,7 @@ void testAccountingAcrossCapturesAndRestores(metal::MetalBackend &backend) {
 id<MTLSharedEvent> ringGate = nil;
 IMP makeRingBuffer = nullptr;
 id holdRingRead(id queue, SEL selector) {
-  id<MTLCommandBuffer> command = reinterpret_cast<id (*)(id, SEL)>(makeRingBuffer)(queue, selector);
+  MetalCommand command = reinterpret_cast<MetalCommand (*)(id, SEL)>(makeRingBuffer)(queue, selector);
   [command encodeWaitForEvent:ringGate value:1];
   return command;
 }
@@ -1245,13 +1246,12 @@ void clearAfterTail(metal::MetalBackend &backend, model::QwenStateStorage &stora
   ops::RowCopy::add(part, ring.values, {0, 2}, destination, {0, 2}, 1, 2);
   ops::RowCopy::add(tail, ring.keys, {0, 2}, destination, {0, 2}, 1, 2);
   id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-  id<MTLCommandQueue> queue = [device newCommandQueue];
   ringGate = [device newSharedEvent];
   {
     std::optional<test::MethodReplacement> gate;
     (void)backend.submitCommandPartsAsync(part.command(), [&] { return part.command(); }, {}, [&] {
       // The event precedes the copy, even if the GPU starts immediately.
-      gate.emplace(queue, @selector(commandBuffer), reinterpret_cast<IMP>(holdRingRead));
+      gate.emplace(SplashMetalQueue.class, @selector(commandBuffer), reinterpret_cast<IMP>(holdRingRead));
       makeRingBuffer = gate->original;
       return tail.command();
     }).wait();

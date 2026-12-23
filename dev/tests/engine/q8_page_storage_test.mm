@@ -18,6 +18,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace splash;
@@ -140,16 +141,16 @@ void entriesFollowAReallocatedExtent(metal::MetalBackend &backend, kv::PageStora
     }
 }
 
-// A command makes resident only the extents its tables reach, on the
-// encoders that bind them, and nothing for the command queue: an extent only
-// the cache holds costs commands nothing. A table reaches the extents its
+// Each command buffer makes resident only the extents its tables reach.
+// No set is attached to the queue, so an extent held solely by the cache
+// costs commands nothing. A table reaches the extents its
 // entries reach, the entries a partial rewrite keeps among them, and a kernel
 // reads through it what another wrote; after a compaction moves a page into
 // an extent only the cache held, the rewritten table reaches that extent
 // alone.
 void commandsDeclareTheExtentsTheirTablesReach(const std::string &metallib) {
     const test::QueueSets queue;
-    test::EncoderUses uses;
+    test::CommandUses recorded;
     metal::MetalBackend backend(metallib);
     MemoryGovernor governor(
         backend, backend.capabilities().recommendedMaxWorkingSetBytes, 1, 1, queryHostMemory, 0);
@@ -168,9 +169,11 @@ void commandsDeclareTheExtentsTheirTablesReach(const std::string &metallib) {
     const metal::ComputeDispatch check{"addressed_check_u32", {{0, table}, {3, mismatches}},
                                        {{1, &words, sizeof(words)}, {2, &seed, sizeof(seed)}},
                                        {words / 256, 1, 1}, {256, 1, 1}};
-    const auto declaresOnly = [&](std::initializer_list<NSString *> labels) {
-        for (NSString *label : {@"kv-extent-0", @"kv-extent-128"})
-            if (uses.declares(label) != (std::ranges::find(labels, label) != labels.end())) return false;
+    const auto declaresOnly = [&](std::initializer_list<std::string_view> labels) {
+        for (std::string_view label : {"kv-extent-0", "kv-extent-128"}) {
+            const size_t expected = std::ranges::find(labels, label) == labels.end() ? 0 : 1;
+            if (recorded.count(label) != expected) return false;
+        }
         return true;
     };
 
@@ -179,19 +182,19 @@ void commandsDeclareTheExtentsTheirTablesReach(const std::string &metallib) {
     // Extent 1 holds page 129 for the cache alone.
     pool.retainPage(129, true);
     storage.writeEntries(acquired.pages, 0, table);
-    uses.uses.clear();
+    recorded.uses.clear();
     (void)backend.submit(write);
     require(queue.added.empty(), "a residency set was attached to a command queue");
-    require(declaresOnly({@"kv-extent-0"}),
+    require(declaresOnly({"kv-extent-0"}),
             "a command did not declare exactly the extent its table reaches");
 
     // A table rewritten from its second entry still reaches its first page.
     const std::array<uint32_t, 2> pages{0, 128};
     storage.writeEntries(pages, 0, table);
     storage.writeEntries(pages, 1, table);
-    uses.uses.clear();
+    recorded.uses.clear();
     (void)backend.submit(check);
-    require(declaresOnly({@"kv-extent-0", @"kv-extent-128"}) &&
+    require(declaresOnly({"kv-extent-0", "kv-extent-128"}) &&
                 *static_cast<const uint32_t *>(mismatches.contents()) == 0,
             "a partially rewritten table did not reach the extents of all its pages");
 
@@ -199,9 +202,9 @@ void commandsDeclareTheExtentsTheirTablesReach(const std::string &metallib) {
     const KvPageMoves moves = pool.compactExtent({});
     require(moves.follow(0) == 128, "the compaction did not move page 0 to page 128");
     storage.writeEntries(std::array<uint32_t, 1>{128}, 0, table);
-    uses.uses.clear();
+    recorded.uses.clear();
     (void)backend.submit(check);
-    require(declaresOnly({@"kv-extent-128"}) && *static_cast<const uint32_t *>(mismatches.contents()) == 0,
+    require(declaresOnly({"kv-extent-128"}) && *static_cast<const uint32_t *>(mismatches.contents()) == 0,
             "a page a compaction moved was not reached through its rewritten table");
     require(queue.added.empty(), "a residency set was attached to a command queue");
 }
@@ -243,14 +246,14 @@ void indexPagesHoldOnlyTheirIndex(metal::MetalBackend &backend, MemoryGovernor &
         {
             // The page table reaches the Full extent only: its kernel reads
             // nothing of the Index extent.
-            const test::EncoderUses uses;
+            test::CommandUses recorded;
             const metal::MetalBuffer mismatches = test::sharedBuffer(backend, sizeof(uint32_t));
             const uint32_t words = 256, seed = 0;
             (void)backend.submit({"addressed_check_u32", {{0, table}, {3, mismatches}},
                                   {{1, &words, sizeof(words)}, {2, &seed, sizeof(seed)}},
                                   {1, 1, 1}, {words, 1, 1}});
-            require(uses.declares(@"kv-extent-0") &&
-                        !uses.declares(@(("kv-index-extent-" + std::to_string(extent)).c_str())),
+            require(recorded.count("kv-extent-0") == 1 &&
+                        recorded.count("kv-index-extent-" + std::to_string(extent)) == 0,
                     "a page table reached the extent of an Index page");
         }
         storage.writeIndexEntries(firsts, 0, table);
