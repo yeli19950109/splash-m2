@@ -1,8 +1,8 @@
 # Apple M2 Max 真实模型基准测试与第 0–4 项移植对比
 
-初测 2026-12-11 · 复测 2026-12-14 · Apple M2 Max (38-core Apple8 GPU, 12-core CPU, 64 GiB 统一内存) · Qwen4-35B-A3B · Splash `m2max`
+初测 2026-12-11 · 复测 2026-12-14、2026-12-23 · Apple M2 Max (38-core Apple8 GPU, 12-core CPU, 64 GiB 统一内存) · Qwen4-35B-A3B · Splash `m2max`
 
-**当前 `m2max` 保留 Apple7/8 的 1–8 行 MoE 直读，9–16 行恢复 gather。** [第 7 节](#7-单独复测-moe-原地读取上限)列出固定 16 行的交叉复测，[第 8 节](#8-列投影修复与单行解码)记录 #166 的输出修复与 #167 的单行测试。
+**1.9.1 的 MoE 仅在特定单行解码中配对，多行沿用上游，详见[第 9 节](#9-moe-单行配对复测)。** [第 7 节](#7-单独复测-moe-原地读取上限)列出固定 16 行的交叉复测，[第 8 节](#8-列投影修复与单行解码)记录 #166 的输出修复与 #167 的单行测试。
 
 第 1–6 节保留 12 月 11 日的[移植实验](./m2-max-porting-analysis.md)。下文 `m2max_new` 特指 `67d58c5a`。当时的服务级测试采用 A–B–C–C–B–A 六轮对称交叉顺序，串行执行以减小热态与频率漂移。
 
@@ -118,7 +118,7 @@
 
 ## 7. 单独复测 MoE 原地读取上限
 
-2026-12-14，`daff3adc` 将 Apple7/8 的 [MoE 直读上限](../runtime/ops/KernelCalibration.hpp) 恢复为 **8 行**。在当前分支上，16 行版比 8 行版少 40 次 gather，融合 GPU 耗时平均增加 0.35%，墙钟耗时每 token 减少 0.21%。两项差异的配对区间均包含零，尚无稳定加速证据。
+2026-12-14，`daff3adc` 将 Apple7/8 的 [MoE 直读上限](../runtime/ops/KernelCalibration.hpp) 恢复为 **8 行**。在当时的分支上，16 行版比 8 行版少 40 次 gather，融合 GPU 耗时平均增加 0.35%，墙钟耗时每 token 减少 0.21%。两项差异的配对区间均包含零，尚无稳定加速证据。
 
 ### 方法与版本
 
@@ -169,3 +169,35 @@ build/engine-tests/decode-profile build/splash.metallib "$MODEL_ROOT" \
 - **输出核对**。第 7 个计时 token 从 `60552` 恢复为上游的 `10776`。单行聊天、计数、双行聊天和 DFlash2 分别核对 48、128、48、34 个 token ID，共 258 个，全部与 `26030393` 相同。合入 [#167](https://github.com/paperniuk/splash/pull/167) 后的 `2b851e15` 也通过了这四组对照。该验证仅覆盖固定测试轨迹，`auto` 仍可能选择不同的验证行数。
 - **独立 #166**。38 核 M2 Max 上按 ABBA 复测，单行 GPU 吞吐从 52.83 提升至 56.71 tok/s（+7.3%），四次输出摘要均为 `757939e8e98e3185`。
 - **分支组合**。单行按 A–B–C–C–B–A 测量，每次 48 个周期。A 为 `fde4e64a`（57.01 tok/s），B 加入 #166（59.10 tok/s），C 再加入 #167（60.51 tok/s）。A 与 B 的输出摘要不同，B 和 C 均与上游一致。该组与独立 #166 的基线不同，不能叠加百分比或将单行吞吐变化直接用于预测 DFlash2 服务性能。
+
+## 9. MoE 单行配对复测
+
+2026-12-23，38 核 Apple M2 Max，64 GiB，macOS 27.4。比较上游 apple7-m1-1.9.1（`8f16763d`）、仅加入精简单行改动的上游版（`5f62c76d`），以及 `m2max` 调整前（`2df0440d`）和调整后的版本。两组对照分开测量。
+
+只在 38 核 Apple8 上为单行解码配对。路由专家的 Gate 和 Up 均须为 Q4_K，共享专家的两个格式须相同且为 Q4_K 或 Q8_0。按每层实际权重判断。SC117 的 UD-Q4_K_XL 在 40 个目标层中命中 24 层，另 16 层的 Q5_K 与 Q8_0 组合沿用上游分割归约。OpenUncensored 的 Q4_K_M 命中 40 层。多行和预填充沿用上游的 MoE 调度与着色器。
+
+### 与上游的单行对照
+
+| 模型 | 上游 ms/步 | 加入单行配对 ms/步 | 耗时变化 |
+|---|---:|---:|---:|
+| SC117 | 17.070 | 16.638 | -2.53% |
+| OpenUncensored | 16.204 | 15.669 | -3.30% |
+
+### 与原 m2max 的固定行数对照
+
+| 模型 | 模式 | 改动前 ms/步 | 改动后 ms/步 | 耗时变化 |
+|---|---|---:|---:|---:|
+| SC117 | 单行 | 16.873 | 16.605 | -1.59% |
+| SC117 | 两行复制 | 21.495 | 19.900 | -7.42% |
+| SC117 | 固定 8 行 | 29.295 | 28.810 | -1.66% |
+| OpenUncensored | 单行 | 15.212 | 15.175 | -0.25% |
+| OpenUncensored | 两行复制 | 20.845 | 19.062 | -8.55% |
+| OpenUncensored | 固定 8 行 | 28.720 | 28.043 | -2.36% |
+
+每组按 ABBA 顺序串行运行，每次 96 个解码周期，取后 88 步 GPU 时间中位数，再对每版各轮取均值。上游单行及 m2max 的 SC117 单行加跑 BAAB。固定行数时同一模型、模式的输出摘要均一致。两行复制用于触发内核，不能据此推算正常的生成吞吐。
+
+自动调度单独预热单行管线，并按上游分组采集验证成本，避免跳过单行采样点。自动模式会按实测成本改变验证行数，出现不同输出，不能将每个 token 的耗时差直接归因于单行优化。
+
+复测使用 `build/engine-tests/decode-profile build/splash.metallib MODEL_ROOT`，两个模型共用 Qwen4-35B-A3B-DFlash2 草稿。固定参数为 `--prompt chat --prompt-tokens 2048 --cycles 96 --answer-tokens 2048 --widths 1 --kv-format int8 --weights auto --activations bf16 --state-format fp32 --expert-memory auto --ple-memory auto --attribute off --census on --census-cycles 8 --step-log on`。固定模式加 `--verify-rows all`，分别配 `--plain 1`、`--plain 2` 或 `--step-rows 8`。自动模式加 `--verify-rows auto --warmups on --warmup-widths 1`。
+
+自动模式下，精简上游版与纯上游相比，OpenUncensored 的 GPU 单步耗时增加 0.15%，墙钟每 token 从 10.31 增至 10.65 ms（+3.2%）。八次中出现六种输出摘要，计时步骤均为多行，未直接调用单行配对。与原 m2max 相比，集成后的 OpenUncensored 墙钟每 token 从 12.90 降至 12.32 ms，SC117 从 11.50 降至 11.14 ms。自动模式的结果属于观察值，无法说明稳定提速或排除退化。

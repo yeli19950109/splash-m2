@@ -1,15 +1,17 @@
 # Apple M2 Max 推理优化移植与演进分析
 
-2026-12-16 · Apple M2 Max (38-core Apple8) · Qwen4-35B-A3B · Splash `m2max`
+2026-12-23 · Apple M2 Max (38-core Apple8) · Qwen4-35B-A3B · Splash `m2max`
+
+**12 月 23 日更新。** 已合入 1.9.1 的 Apple7/8 上游分支（`8f16763d`）。MoE 多行解码和预填充沿用上游。38 核 M2 Max 的专用单行条件和测量结果见[解码对照](./m2-max-benchmark-results.md#9-moe-单行配对复测)。
 
 **12 月 14 日更新。** `m2max` 已合入 [Shadow SAM（#168）](https://github.com/paperniuk/splash/pull/168) 的 `97e1ad57`，在自适应验证时为代码回写提供 JSON 转义和 diff 行前缀候选。升级时需同时更新 Python 服务端和原生引擎。详见[第 5.1 节的适用条件和实测限制](#51-strata-复查与-m2-max-实测2026-12-14)。
 
-**当前分支基于 1.8.2。** 合入 [apple7-m1-1.8.2 的 `9fbac1ee`](https://github.com/paperniuk/splash/commit/9fbac1eeda90a5836629f0e8c01a4c333bb0d211)，稀疏注意力沿用新版的 KV 布局与 NVFP4 加载方式，保留本地 INT8 查询分块暂存。oQh 的 trellis 专家使用上游专用路径。下文历史测量仍对应各自的版本。
+**1.8.2 历史记录。** 合入 [apple7-m1-1.8.2 的 `9fbac1ee`](https://github.com/paperniuk/splash/commit/9fbac1eeda90a5836629f0e8c01a4c333bb0d211)，稀疏注意力沿用新版的 KV 布局与 NVFP4 加载方式，保留本地 INT8 查询分块暂存。oQh 的 trellis 专家使用上游专用路径。下文历史测量仍对应各自的版本。
 
 在 1.8.1 上，`3ffb048b` 修复 HyperLow 输出差异，`2b851e15` 加入单行 MoE 专用内核。`67d58c5a` 的第 1–3 项保留，第 4 项在 12 月 14 日独立复测后撤回。详见[分支复测](./m2-max-benchmark-results.md#7-单独复测-moe-原地读取上限)。
 
 - **长上下文与预填充轨**：已完成 **Sparse Attention INT8 KV + Query 暂存**（Item 1，该内核解码 `-18.5%` ~ `-19.9%`、4K 预填充 `-11.4%`）、**Block Indexer XOR Swizzle + 零分 SIMD 归约**（Item 2，16K `score_tree` `-19.5%`）与 **MMA Prefill 128 线程 Split-K Staging**（Item 3，保留 `SplitStage = true`，经硬件归因剔除两项 38 核负收益改动）；后续面向超长上下文（`>= 64K`）推进 **QSA 历史分段 Top-K**（Item 7）及 **GDN Prefill v8 对照实测**（Item 8）。
-- **DFlash2 服务**。Apple7/8 保留 1–8 行原地读取。9–16 行恢复 gather。3–4 行专家独立寄存器列路径（第 6 项）在 8–16 行 `pooled` 测试中慢约 10.5%，已归档至 `exp/m2max-moe-column-3-4-rows`（`85e21579`）。代码回写使用第 5.1 节的变换查找，仍由目标模型验证。
+- **DFlash2 服务**。Apple7/8 的多行 MoE 采用上游输入收集和内核。3–4 行专家独立寄存器列路径（第 6 项）在 8–16 行 `pooled` 测试中慢约 10.5%，已归档至 `exp/m2max-moe-column-3-4-rows`（`85e21579`）。代码回写使用第 5.1 节的变换查找，仍由目标模型验证。
 - **单 token 解码**。已合入 [#166](https://github.com/paperniuk/splash/pull/166) 的有序下投影和 [#167](https://github.com/paperniuk/splash/pull/167) 的单行 Gate/Up。第 10 项的无分组静态网格仍是独立候选。
 
 本文基于源码对比与 38 核 M2 Max 硬件实测持续演进；所有新增内核与校准参数严格门控在 Apple7/8，保持 Apple9+ 执行计划零变更。
@@ -18,7 +20,7 @@
 
 | 来源 | 分支 / 固定提交 | 代码入口 / 链接 |
 |---|---|---|
-| Splash (`m2max`) | 1.8.2 / `9fbac1ee` + 本地 `b64b21f0`，历史基准 `67d58c5a` | [MoE 调度](../runtime/ops/MoE.cpp) · [内核校准](../runtime/ops/KernelCalibration.hpp) · [基准报告](./m2-max-benchmark-results.md) |
+| Splash (`m2max`) | 1.9.1 / `8f16763d`，本次调整前为 `2df0440d` | [MoE 调度](../runtime/ops/MoE.cpp) · [内核校准](../runtime/ops/KernelCalibration.hpp) · [基准报告](./m2-max-benchmark-results.md) |
 | Splash PR #144 | `perf/apple7-m1-qwen4-kernels` / `159d7a1a`（底座 `1.7.8-m1`） | [paperniuk/splash#144](https://github.com/paperniuk/splash/pull/144) |
 | Strata | `main` / [7db50583](https://github.com/Niko1221/Strata/tree/7db50583baa0cb355bcb156cd51651260c771546) → [68d642db](https://github.com/Niko1221/Strata/tree/68d642db54d4e41054f74ff09d9d173dbcaa446d) | `reference-only/Strata/engine/metal/` |
 | llama.cpp | `master` / [d521ac52](https://github.com/ggml-org/llama.cpp/tree/d521ac526c4ab4e6669b1ef66a8903282e026e21) | `reference-only/llama.cpp/ggml/src/ggml-metal/` |
@@ -29,7 +31,7 @@ Splash 源码链接指向本分支，历史测量按各节标注的提交复现�
 ### `m2max` 当前实现与来源
 
 1. **列投影与 Hyper-connection**。保留 `ec0a7e02` 的 `column_dot_live` 单行特化和每流一个 SIMD 组的融合上投影。`fde4e64a` 采用 1.8.1 的逐流归一化与小批量浮点投影。`3ffb048b` 恢复上游列分区策略，在符合条件的 1–2 行 HyperLow 下投影中使用[有序归约](../runtime/metal/kernels/decode/linear_gguf_ordered.metal)，修复旧 Split-K 改变 FP32 累加顺序导致的[输出分歧](./m2-max-benchmark-results.md#8-列投影修复与单行解码)。
-2. **MoE**。`4dc37fdc`、`46589146` 和 `ec0a7e02` 引入按有效行数选择的 lane pairing 与 8 行直读。`2b851e15` 为 38 核 Apple8 上符合条件的 Q4_K、Q6_K 和 IQ4_XS 单行解码加入专用 Gate/Up 内核。`daff3adc` 撤回 `67d58c5a` 的 9–16 行扩展，保留单行路径。[执行计划](../runtime/ops/MoE.hpp) · [内核选择](../runtime/ops/KernelSelection.cpp) · [MMA 内核](../runtime/metal/kernels/shared/moe_gguf_mma.metal)
+2. **MoE**。单行解码使用专用 Gate/Up 的条件是 38 核 Apple8、一个共享专家、路由 Gate 和 Up 均为 Q4_K、共享 Gate 和 Up 同为 Q4_K 或同为 Q8_0。其他格式与多行步骤沿用上游。单行管线单独预热，自动验证仍采用上游的成本分组。[执行计划](../runtime/ops/MoE.hpp) · [内核选择](../runtime/ops/KernelSelection.cpp) · [MMA 内核](../runtime/metal/kernels/shared/moe_gguf_mma.metal)
 3. **Prefill ANE Offload**（`609cd077`、`1a0a4528`）：合入 `ops::AneMixer`，默认在 `m2max` 开启 gates-only 模式将 GDN / Attention 门控投影卸载至 FP16 ANE。[ANE Mixer](../runtime/ops/AneMixer.cpp#L115)
 4. **Sparse Attention INT8 KV 暂存、Block Indexer 优化与 Split-K 128 线程暂存**（`67d58c5a`）：为 INT8 KV 稀疏注意力启用 Query 分块暂存与 32-token `K/V/scale` 协作暂存（省 1 次屏障与 8× 重复读 K）；为 Apple7/8 Block Indexer 加入 16-byte XOR Swizzle 与首轮零桶 `simd_sum` 归约；为 Split-K 预填充启用 128 线程 `stage_half_group` 减半寄存器负载。[Sparse Attention](../runtime/metal/kernels/common/sparse_attention_sgf.h) · [Block Indexer](../runtime/metal/kernels/shared/block_indexer.metal) · [MMA Tile](../runtime/metal/kernels/common/gguf_mma_tile.h)
 
@@ -46,7 +48,7 @@ Splash 源码链接指向本分支，历史测量按各节标注的提交复现�
 | **1** | ✅ 已完成 (`67d58c5a`) | 长上下文 / Prefill | Sparse Attention INT8 KV + Query 暂存 | PR #144 | **解码该内核 `-18.5%` ~ `-19.9%`**（16K: `2.162→1.738 ms`），**4K 预填充 `-11.4%`** | 已兼容 `SplashKvNvfp4` 并修复 `kValStride=36` 4 字节对齐读取 |
 | **2** | ✅ 已完成 (`67d58c5a`) | 长上下文 / Prefill | Block Indexer XOR Swizzle + 零分 SIMD 归约 | PR #144 | **16K `score_tree_sgf` `-19.5%`**（`0.174→0.140 ms`）；保留 `kSelectBits=11` | 已剔除 1024 线程下触发动态下标栈溢出的 `vals[8]` 局部缓存 |
 | **3** | ✅ 部分采用 (`67d58c5a`) | 长上下文 / Prefill | MMA Prefill 128 线程 Split-K Staging | PR #144 | **保留 `SplitStage=true`**（`split_bf16/bf16` 比值改善）；剔除两项退化子改动 | `kStride=kStep+4`（2-way bank conflict）与窄 N 分档（38 核尾波）实测退化已回退 |
-| **4** | 已撤回（`daff3adc`） | DFlash2 服务 | Apple7/8 MMA 直读上限 8 → 16 行 | `67d58c5a` | 强制 16 行时，扩展版每步少 40 次 gather，平均 GPU 耗时增加 0.35% | 保留 8 行上限，16 行版归档于 `codex/apple78-moe16-retest` |
+| **4** | 已撤回（`daff3adc`） | DFlash2 服务 | Apple7/8 MMA 直读上限 8 → 16 行 | `67d58c5a` | 强制 16 行时，扩展版每步少 40 次 gather，平均 GPU 耗时增加 0.35% | 1.9.1 多行沿用上游，16 行版归档于 `codex/apple78-moe16-retest` |
 | **5** | ⏳ 待推进 | DFlash2 服务 | 查找候选续写集中度信号（CPU 观测先行） | llama.cpp | 抑制发散前缀的无效复制链，把验证预算留给 DFlash2 | 纯 CPU、可并行实施；用有效 tok/s 而非接受率判优 |
 | **5.1** | 已合入（`97e1ad57`） | 代码回写 | JSON 转义与 diff 行前缀查找 | Strata | `auto` 下缩短了两组代码回写的请求时间 | `all` 不启用，普通写作尚无稳定收益证据 |
 | **6** | ❌ 实测归档 (`85e21579`) | DFlash2 服务 | 3–4 行专家独立寄存器列路径 | Strata、llama.cpp | 三种寄存器设计均通过验证但 8–16 行 `pooled` 慢于 8-row MMA **+10.5%** | Apple8 同 PSO 静态寄存器悬崖 + `8×8×8` 矩阵单元快于 96–128 条标量 FMA；已归档 `exp/m2max-moe-column-3-4-rows` |

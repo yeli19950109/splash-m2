@@ -835,7 +835,7 @@ void int8ExpertRoutings() {
   });
 }
 
-// On Apple7 through Apple9 a MoE step of at most MOE_NARROW_ROWS (8) rows reads them in place
+// On Apple9 a MoE step of at most MOE_NARROW_ROWS (8) rows reads them in place
 // (MoePlan::narrow), and one of 9 to 16 rows, a verify block or a short prefill
 // chunk, gathers them onto 8-row tiles, as its rows route at most once per
 // expert.
@@ -850,10 +850,11 @@ void narrowMoeSteps() {
         for (const StepKind step : {StepKind::Decode, StepKind::Prefill}) {
           const MoePlan plan = plans.moe(shape, QuantizedSegment::kFloat32, rows, step);
           const bool paired = family == 8 && cores == 38 && rows == 1 && step == StepKind::Decode &&
-                              shape.sharedSlices == 1 && !shape.gateSoftcap && shape.hiddenSize % 64 == 0;
+                              shape.sharedSlices == 1 && !shape.gateSoftcap && !shape.trellisExperts &&
+                              shape.hiddenSize % 64 == 0;
           test::require(plan.configuration().pairSingleRow == paired,
                         "paired gate/up must stay on single-row steps of the 38-core Apple8");
-          test::require(plan.narrow() == (rows <= MOE_NARROW_ROWS) && plan.tileRows() == 8,
+          test::require(plan.narrow() == (family == 9 && rows <= MOE_NARROW_ROWS) && plan.tileRows() == 8,
                         std::to_string(family) + "," + std::to_string(cores) + " " + std::string(f.family) + ": a " +
                             (step == StepKind::Decode ? "decode step" : "prefill chunk") + " of " +
                             std::to_string(rows) + " rows runs " + std::to_string(plan.tileRows()) + "-row tiles, " +

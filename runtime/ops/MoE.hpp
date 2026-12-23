@@ -463,9 +463,6 @@ struct MoeConfig final {
   // or the matrix tile (moe_expert_gguf_matrix_chained) and at most
   // MOE_CHAINED_MAX_DOWN_COLUMNS down column tiles (selectMoe).
   bool chainedPasses = false;
-  // Pair SIMD lanes over adjacent weight groups on the MMA column tile.
-  bool pairColumnLanes = false;
-  // Dedicated single-row pass, independent of the general per-tile lane pairing.
   bool pairSingleRow = false;
   // A trellis block's passes stage their decoded weights in threadgroup
   // memory (kernels/shared/trellis_moe.metal's `s` instances, ops::trellisStaged).
@@ -505,7 +502,7 @@ public:
   // (MoE::addRouted).
   [[nodiscard]] bool narrow() const noexcept {
     return rows_ <= MOE_NARROW_ROWS && !config_.matrixTile && !config_.int8Passes && !shape_.trellisExperts &&
-           (config_.ggufTile != MoeGgufTile::Mma || tileRows() == 8);
+           config_.ggufTile != MoeGgufTile::Mma;
   }
   // Whether the gate/up pass reads the step's rows in place, through the
   // grouped routes, and the step runs no gather: a narrow step's, and one on
@@ -516,7 +513,7 @@ public:
   // step's in-place matmul (moe_matmul_rows), past its rows those of no
   // route, whose sums it discards.
   [[nodiscard]] uint32_t inputRows() const noexcept {
-    return narrow() && config_.ggufTile != MoeGgufTile::Mma ? moe_matmul_rows(rows_, MOE_NARROW_ROWS) : rows_;
+    return narrow() ? moe_matmul_rows(rows_, MOE_NARROW_ROWS) : rows_;
   }
   [[nodiscard]] const MoeWorkspace &workspace() const noexcept {
     return workspace_;

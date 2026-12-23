@@ -247,10 +247,7 @@ bool inside(float got, double exact, double bound) {
 bool mmaTiles(const MetalBackend &backend) { return backend.capabilities().appleGpuFamily < 9; }
 MoeGgufTile moeTile(const MetalBackend &backend) { return mmaTiles(backend) ? MoeGgufTile::Mma : MoeGgufTile::Staged; }
 MoeConfig moeConfig(const MetalBackend &backend, MoeExpertTile tile) {
-  const auto calibration = splash::ops::KernelCalibration::of(backend.capabilities()).moe;
-  return MoeConfig{.expertTile = tile,
-                   .ggufTile = moeTile(backend),
-                   .pairColumnLanes = calibration.pairColumnLanes};
+  return MoeConfig{.expertTile = tile, .ggufTile = moeTile(backend)};
 }
 std::vector<FloatTile> floatTiles(const MetalBackend &backend) {
   return mmaTiles(backend) ? std::vector<FloatTile>{FloatTile::Simdgroup}
@@ -1050,14 +1047,6 @@ MoeRun runPlan(MetalBackend &backend, const Model &m, Buffers &b, const MoePlan 
   std::memset(b.moe.scratch.tileCount.contents(), 0xff, b.moe.scratch.tileCount.sizeBytes());
   CommandGraph graph;
   splash::test::addMoeStep(graph, b.moe, m.weights, plan);
-  if (plan.configuration().pairSingleRow) {
-    bool paired = false;
-    for (const ComputeDispatch &dispatch : graph.dispatches()) {
-      require(dispatch.pipelineName != "moe_gather_rows", label + ": single-row pass gathered its input");
-      paired |= dispatch.pipelineName.ends_with("_paired_gate_up");
-    }
-    require(paired, label + ": missing paired gate/up");
-  }
   for (const ComputeDispatch &dispatch : graph.dispatches()) {
     const std::string_view pass = withoutSlices(dispatch.pipelineName);
     const bool gateUp = pass.ends_with("_gate_up") || pass.ends_with("_gate_up_mixed");
@@ -1068,7 +1057,7 @@ MoeRun runPlan(MetalBackend &backend, const Model &m, Buffers &b, const MoePlan 
                      : specializedTo(dispatch.constants, {m.formats[2], shared(2)}),
               label + ": " + dispatch.pipelineName + " bound other formats than the block's as its constants");
     if (!gateUp) continue;
-    const uint32_t params = pass.ends_with("_paired_gate_up") ? 12 : 13;
+    const uint32_t params = pass.starts_with("moe_expert_gguf_mma_m") ? 12 : 13;
     require(dispatch.buffers.size() == params && dispatch.bytes.size() == 1 &&
                 dispatch.bytes[0].index == params && dispatch.addresses.index == params + 1,
             label + ": " + dispatch.pipelineName + " binds parameters or expert addresses at the wrong index");
@@ -1829,38 +1818,43 @@ int moe(MetalBackend &backend) {
       prefill32(m, products, formats);
     });
   }
-  // Compare the dedicated single-row pass with the general
-  // in-place pass, including a shared expert in a different format.
-  if (mmaTiles(backend) && kSharedSlices == 1 && kHidden >= 512 && kHidden % 256 == 0) {
-    for (const auto [routed, shared] : {std::pair{Q4K, Q4K}, {Q6K, Q4K}, {IQ4XS, IQ4XS}, {Q4K, IQ4XS}}) {
-      const Model m = makeModel(backend, shape, {routed, routed, Q40, shared, shared, Q40}, rng);
+  // Force the single-row option even on a two-row step to check that the dispatch guard keeps its gather.
+  if (mmaTiles(backend) && kSharedSlices == 1 && kHidden % 256 == 0) {
+    const auto check = [&](Fmt gate, Fmt up, Fmt shared, uint32_t rows, bool expectPair) {
+      const Model m = makeModel(backend, shape, {gate, up, Q40, shared, shared, Q40}, rng);
+      const std::string label = formatNames(m) + " paired rows=" + std::to_string(rows);
       std::map<std::pair<uint32_t, uint32_t>, GateUp> products;
       Stats stats;
       MoeConfig config = moeConfig(backend, MoeExpertTile::M8);
-      const auto run = [&](bool paired) {
-        config.pairSingleRow = paired;
-        return runPlan(backend, m, b, MoE::plan(shape, 1, config), products, stats, formatNames(m));
-      };
-      const MoeRun previous = run(false);
-      failures += compareRepeat(previous, run(true), formatNames(m) + " dedicated and general gate/up");
-    }
+      const MoeRun reference = runPlan(backend, m, b, MoE::plan(shape, rows, config), products, stats, label);
+      config.pairSingleRow = true;
+      const MoePlan plan = MoE::plan(shape, rows, config);
+      const MoeRun result = runPlan(backend, m, b, plan, products, stats, label);
+      failures += compareRepeat(reference, result, label);
+      CommandGraph graph;
+      splash::test::addMoeStep(graph, b.moe, m.weights, plan);
+      bool paired = false, gathered = false;
+      for (const ComputeDispatch &dispatch : graph.dispatches()) {
+        paired |= dispatch.pipelineName.ends_with("_paired_gate_up");
+        gathered |= dispatch.pipelineName == "moe_gather_rows";
+      }
+      require(paired == expectPair && gathered != expectPair, label + ": wrong gate/up or gather");
+    };
+    check(Q4K, Q4K, Q4K, 1, true);
+    check(Q4K, Q4K, Q80, 1, true);
+    check(Q4K, Q4K, Q80, 2, false);
+    check(Q4K, Q4K, Q4K, 8, false);
+    check(Q5K, Q5K, Q80, 1, false);
+    check(Q4K, IQ4XS, Q80, 1, false);
+    check(Q6K, Q6K, Q4K, 1, false);
+    check(IQ4XS, IQ4XS, IQ4XS, 1, false);
+    printf("single-row gate/up and upstream fallbacks checked against gathered rows\n");
   }
   const auto checkColumns = [&](Fmt gateUp, Fmt down) {
     const Model m = makeModel(backend, shape, {gateUp, gateUp, down, gateUp, gateUp, down}, rng);
     std::map<std::pair<uint32_t, uint32_t>, GateUp> products;
     Stats stats;
     failures += columnRuns(backend, b, m, formatNames(m), products, stats);
-    // A batch can put one row on routed experts and two on the shared expert.
-    // Pairing lanes on the one-row tiles must preserve every row of the batch.
-    MoeConfig config = moeConfig(backend, MoeExpertTile::M8);
-    if (config.pairColumnLanes) {
-      const auto run = [&] {
-        return runPlan(backend, m, b, MoE::plan(shape, 2, config), products, stats, formatNames(m));
-      };
-      const MoeRun paired = run();
-      config.pairColumnLanes = false;
-      failures += compareRepeat(paired, run(), formatNames(m) + " paired and unpaired columns");
-    }
   };
   // With Q4_0 gate/up on Apple7/8 only the down pass reaches the column tile.
   // Its 256-input superblocks need a whole number of blocks in each row.

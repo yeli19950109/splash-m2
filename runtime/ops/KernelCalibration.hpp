@@ -359,8 +359,6 @@ struct MoeCalibration final {
   // tiles while its routes average at most this many an expert: Apple7's
   // (kApple7Moe); one elsewhere.
   uint32_t softcapPrefillSmallTileRoutes = 1;
-  bool pairColumnLanes = false;
-  // Dedicated single-row pass, independent of the general per-tile lane pairing.
   bool pairSingleRow = false;
 };
 
@@ -1049,12 +1047,6 @@ inline constexpr AttentionCalibration kApple9SmallAttention = [] {
 
 // ---- MoE experts ------------------------------------------------------------
 
-// Wide Apple7/8 GPUs split one-row MoE gate/up column tiles across lane pairs
-// to double column threadgroups while keeping multi-row verify steps unsplit:
-// Qwen4-35B-A3B's one-row expert passes take 0.0778 ms against 0.0897 unsplit
-// on a 38-core M2 Max.
-inline constexpr uint32_t kApple7PairColumnFromCores = 24;
-
 // The most rows of a step that chains its two passes on the matrix tile
 // (MoeCalibration::matrixChainedRows, gridChainedRows). A layer of the 35B's
 // shape, its rows blocks of 8 of different texts as lanes hold them, chained
@@ -1208,15 +1200,15 @@ inline KernelCalibration KernelCalibration::of(const DeviceCapabilities &device)
   // Apple9's attention with relative attention's register decode tile, and no
   // accelerators (MatmulLanes::Pairs).
   if (gpu == GpuClass::Apple7) {
-    if (device.appleGpuFamily == 7) moe = kApple7Moe;
-    moe.pairColumnLanes = cores >= kApple7PairColumnFromCores;
+    // Only the 38-core Apple8 has measurements for the paired single-row pass.
+    // A missing core count must leave the original grid and kernel in place.
     moe.pairSingleRow = device.appleGpuFamily == 8 && device.gpuCoreCount == 38;
     attention = kApple9Attention;
     attention.cores = cores;
     attention.matmulLanes = lanes;
     attention.registerRelative = true;
     return {cores, lanes, kApple7Projection, kApple9FloatTile, kApple9DenseTile, attention,
-            moe, kApple10Draft, kApple7Gdn, kHyperNorm,
+            device.appleGpuFamily == 7 ? kApple7Moe : moe, kApple10Draft, kApple7Gdn, kHyperNorm,
             kApple9MessageGate, device.memoryBytesPerSecond, true};
   }
   if (gpu != GpuClass::Apple9)

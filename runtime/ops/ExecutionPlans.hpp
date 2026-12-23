@@ -35,6 +35,8 @@ struct DecodeRowKernels final {
   bool hyperNorms = false;
   bool decodeInt8 = false;
   bool trellis = false;
+  // Warm the one-row paired pipeline separately, but retain the upstream cost classes for verification.
+  bool pricing = false;
 };
 
 // The device's plans of every operator a model runs, at the runtime's
