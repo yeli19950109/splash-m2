@@ -564,12 +564,15 @@ void testPersistentCacheNamespace() {
   require(name.size() == 32 && name.find_first_not_of("0123456789abcdef") == std::string::npos,
           "a cache namespace is not 32 lowercase hex digits");
   auto mixer = identity('a', "build", kv::Format::Int8);
+  mixer.isolateGpuMixer = true;
+  const auto gpu = persistentCacheNamespace(mixer, model.stateLayout);
+  mixer.isolateGpuMixer = false;
   mixer.mixer = model::AneMixerSetting{true, 256};
   const auto split = persistentCacheNamespace(mixer, model.stateLayout);
   mixer.mixer->split = false;
   const auto gates = persistentCacheNamespace(mixer, model.stateLayout);
   mixer.mixer->minimumRows = 512;
-  require(split != name && gates != name && split != gates &&
+  require(gpu != name && gpu != split && gpu != gates && split != name && gates != name && split != gates &&
               gates != persistentCacheNamespace(mixer, model.stateLayout),
           "a mixer mode or row threshold shared a cache namespace");
   require(persistentCacheNamespace(identity('a', "another build", kv::Format::Int8),
@@ -1670,8 +1673,7 @@ void testStaleCachesGoAtEveryStart(const char *metallibPath) {
 
 // A start's persistent cache is its options' namespace: one with
 // --activations bf16 opens a directory of its own, which another bf16 start
-// takes again, and an auto start the namespace persistentCacheNamespace gives
-// without an activations line, 1.7.3's (testPersistentCacheNamespace pins it).
+// takes again. Both modes keep legacy hybrid prefixes out of GPU-only runs.
 void testActivationsKeepCachesApart(const char *metallibPath) {
   const test::TemporaryDirectory root("splash-activations-model"), caches("splash-activations");
   RuntimeResourcesConfig config = loadableConfig(metallibPath, root.path(), "activations-test");
@@ -1684,6 +1686,13 @@ void testActivationsKeepCachesApart(const char *metallibPath) {
     std::unique_ptr<RuntimeResources> resources;
     static_cast<void>(test::capturedStderr([&] { resources = RuntimeResources::create(config, 0); }));
     RuntimeCacheIdentity automatic = resources->cacheIdentity();
+    if (config.model.stateLayout.target.layers && !automatic.mixer) {
+      auto untagged = automatic;
+      untagged.isolateGpuMixer = false;
+      require(persistentCacheNamespace(automatic, config.model.stateLayout) !=
+                  persistentCacheNamespace(untagged, config.model.stateLayout),
+              "GPU-only prefill reused a hybrid cache with an unknown mixer mode");
+    }
     automatic.activations = ops::Int8Activations::On;
     std::set<std::string> names;
     for (const auto &entry : std::filesystem::directory_iterator(config.cacheRoot))
@@ -1695,7 +1704,7 @@ void testActivationsKeepCachesApart(const char *metallibPath) {
   const auto [third, again] = start(ops::Int8Activations::Off);
   require(first == std::set<std::string>{automatic} && second.size() == 2 && second.contains(automatic) &&
               third == second,
-          "an auto start did not open 1.7.3's namespace, or a bf16 start shared it or did not keep its own");
+          "auto and bf16 starts shared a namespace or did not keep their own");
 }
 
 // A cache root the engine makes for a persistent cache stays out of Time

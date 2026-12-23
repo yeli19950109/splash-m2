@@ -67,6 +67,8 @@ struct RuntimeCacheIdentity {
   std::string_view cachedStates = "int8";
   ops::Int8Activations activations = ops::Int8Activations::On;
   std::optional<model::AneMixerSetting> mixer = std::nullopt;
+  // Earlier m2max releases persisted FP16 hybrid prefixes without a mode tag.
+  bool isolateGpuMixer = false;
 };
 
 [[nodiscard]] RuntimeCacheIdentity makeRuntimeCacheIdentity(std::string_view combinedManifestSha256,

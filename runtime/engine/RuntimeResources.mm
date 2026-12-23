@@ -662,6 +662,8 @@ std::string persistentCacheNamespace(const RuntimeCacheIdentity &identity,
   // The projection set and threshold both change which values are computed in FP16.
   if (identity.mixer)
     canonical << "mixer fp16 " << identity.mixer->mode() << ' ' << identity.mixer->minimumRows << '\n';
+  else if (identity.isolateGpuMixer)
+    canonical << "mixer gpu\n";
   // 128 bits name it.
   return model::weightDigest(canonical.str()).substr(0, CacheDirectory::kNamespaceDigits);
 }
@@ -1252,6 +1254,7 @@ RuntimeResources::create(const RuntimeResourcesConfig &config,
     cacheIdentity.cachedStates = !states.target.layers ? "none" : states.target.cachedCodes ? "int8" : "exact";
     cacheIdentity.activations = operators.linear().int8Activations();
     cacheIdentity.mixer = mixer;
+    cacheIdentity.isolateGpuMixer = config.persistentCache && !mixer && states.target.layers;
   } catch (const std::exception &error) {
     throw RuntimeResourcesError(RuntimeResourceStage::ModelLoading, error.what(), memoryPlan.breakdown().describe());
   }

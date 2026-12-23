@@ -2618,6 +2618,8 @@ After a failed evaluation or a nonfinite result the runtime discards the
 chunk, replays it on the GPU and retires the mixer. The persistent prefix
 cache separates modes and cutoffs, and a GPU fallback changes the block
 keys so the engine cannot restore an accelerated prefix after retirement.
+For models with GDN layers the GPU-only path also gets a new persistent namespace.
+Earlier m2max builds could store FP16 prefixes without tagging the mode.
 
 With a host join, Metal has little time to wire the next layer's expert
 weights. On Apple7/8 the 1.9.1 residency heartbeat already renews the set
