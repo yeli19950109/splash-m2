@@ -1,3 +1,10 @@
+> **Archived M2 Max experiment · 2026-12-23**
+> This branch records two Qwen4 prefill changes on the Apple7/8 port at `8f16763d`.
+> On SC117, throughput increased by 2.15% with both changes. Across two checkpoints,
+> the first change altered logits in 12 of 25 comparisons. The experiment stopped here.
+> See the [report and data](docs/prefill-lastrow-191/README.md). Use
+> [m2max](https://github.com/yeli19950109/splash-m2/tree/m2max) for regular builds.
+
 > **Unofficial fork: Splash on M1/M2 Macs.**
 > Splash is built by [Inco](https://github.com/incoai/splash): the engine, the models and the draft
 > models are theirs. This fork only adds support for Apple7/8 GPUs (M1, M2), which upstream Splash

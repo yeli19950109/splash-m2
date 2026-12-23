@@ -1,0 +1,163 @@
+--- a/runtime/model/RuntimeInstrumentation.hpp
++++ b/runtime/model/RuntimeInstrumentation.hpp
+@@ -28,6 +28,8 @@
+   // a decode step's rows as its selector laid them out, or the row of the
+   // final position of the prefill chunk that ended a prompt.
+   [[nodiscard]] static std::span<const float> lastLogits(const Runtime &runtime, uint32_t lane);
++  // The completed prompt's final bf16 target row copied for its head.
++  [[nodiscard]] static std::span<const uint16_t> lastPromptHidden(const Runtime &runtime, uint32_t lane);
+   // The target rows the last prefill command captured for the draft in its
+   // chunk `chunk`'s buffer, until the next prefill: bf16 rows of each target
+   // layer id the draft reads (its target_layer_ids, hiddenSize values each,
+--- a/runtime/model/Runtime.cpp
++++ b/runtime/model/Runtime.cpp
+@@ -5559,6 +5559,14 @@
+           rows.rows * vocabulary};
+ }
+ 
++std::span<const uint16_t> RuntimeInstrumentation::lastPromptHidden(const Runtime &runtime, uint32_t lane) {
++  const auto &impl = *runtime.impl_;
++  if (impl.geometry.target.residualElement() != ops::FloatOutput::BFloat16)
++    throw std::invalid_argument("expected bf16 final row");
++  const MetalBuffer row = impl.decodeArena->rows(TargetTensor::Hidden0, {lane, 1});
++  return {contents<uint16_t>(row, "target final hidden source"), impl.geometry.target.hiddenSize};
++}
++
+ std::span<const uint16_t> RuntimeInstrumentation::lastCapturedRows(const Runtime &runtime, uint32_t chunk) {
+   const MetalBuffer captured = runtime.impl_->prefillArena->get(PrefillTensor::Captured, chunk);
+   return {contents<uint16_t>(captured, "captured target rows"), captured.sizeBytes() / sizeof(uint16_t)};
+--- a/dev/benchmarks/teacher_logits.mm
++++ b/dev/benchmarks/teacher_logits.mm
+@@ -46,6 +46,8 @@
+ // captured rows, so that Splash's draft and the reference's read the same.
+ 
+ #include "Bfloat16.hpp"
++#include "metal/abi/DraftAttention.h"
++#include <CommonCrypto/CommonDigest.h>
+ #include "engine/MemoryGovernor.hpp"
+ #include "engine/Types.hpp"
+ #include "metal/MetalBackend.hpp"
+@@ -184,10 +186,31 @@
+   require(static_cast<bool>(file), "cannot write " + path);
+ }
+ 
++// Hash persistent data, never the unused tail of the draft ring or captures.
++struct Digest {
++  CC_SHA256_CTX ctx;
++  uint64_t size = 0;
++  Digest() { CC_SHA256_Init(&ctx); }
++  void add(const void *bytes, uint64_t count) {
++    if (!count) return;
++    require(bytes && count <= UINT32_MAX, "unexpected digest span");
++    CC_SHA256_Update(&ctx, bytes, static_cast<CC_LONG>(count));
++    size += count;
++  }
++  void print(std::ostream &out, const char *name) {
++    unsigned char bytes[CC_SHA256_DIGEST_LENGTH];
++    CC_SHA256_Final(bytes, &ctx);
++    out << name << " " << std::dec << size << " " << std::hex << std::setfill('0');
++    for (unsigned char byte : bytes) out << std::setw(2) << unsigned(byte);
++    out << std::dec << '\n';
++  }
++};
++
+ // One window on state lane 0, which the request leaves free.
+ void runWindow(model::Runtime &executor, std::span<const uint32_t> tokens, Window window, uint64_t id,
+                std::span<const uint32_t> pages, std::span<const std::vector<uint32_t>> windowTables,
+-               uint32_t vocabulary, const std::string &output, uint32_t captureWidth, bool draft) {
++               uint32_t vocabulary, const std::string &output, uint32_t captureWidth, bool draft,
++               kv::PageStorage &storage, const model::QwenStateStorage &states, uint32_t rowWidth) {
+   const uint32_t start = window.end - window.rows;
+   const std::span<const uint32_t> prompt = tokens.first(start);
+   const std::span<const uint32_t> forced = tokens.subspan(start, window.rows + 1);
+@@ -202,11 +225,18 @@
+   budget.end.push_back(sentinel);
+   require(!budget.unusable(), "the forced ids cannot form a thinking end");
+   request.thinkingBudget = std::move(budget);
++  const auto activePages = pages.first((start + kv::kPageTokens - 1) / kv::kPageTokens);
++  require(windowTables.empty(), "expected Qwen4 base KV only");
++  storage.clearPages(activePages); // Hashes include the zero padding of the last page.
+   executor.beginColdRequest(request.modelView(), 0);
++  const auto capturePlan = planDraftContext(0, start, {});
++  Digest captureDigest;
++  model::RuntimeInstrumentation::captureTargetLogits(executor, true);
+ 
+   WindowLogits logits(window.rows + 1, vocabulary);
+   const auto started = std::chrono::steady_clock::now();
+-  const uint32_t chunk = executor.commandLimits().commandRows;
++  const uint32_t chunk = std::min(executor.commandLimits().commandRows,
++                                  model::ExecutionLimits::prefillTokenBudget);
+   for (uint32_t offset = 0; offset < start;) {
+     const uint32_t count = std::min(chunk, start - offset);
+     BatchPlan plan{.kind = WorkKind::Prefill, .items = {{id, count, offset}}, .decodeStage = DecodeStage::Regular};
+@@ -216,6 +246,13 @@
+     const std::vector<ModelStepResult> results = executor.prefill(plan, std::span(&item, 1));
+     require(results.size() == 1 && results[0].failure.empty() && results[0].consumedPromptTokens == count,
+             "prefill failed: " + (results.empty() ? std::string("no result") : results[0].failure));
++    const auto spans = draftCaptureSpansForDispatch(capturePlan, offset, offset + count);
++    for (const auto &span : spans) {
++      const auto captured = model::RuntimeInstrumentation::lastCapturedRows(executor, 0);
++      const auto rows = captured.subspan(uint64_t{rowWidth} * span.compactDestinationRow,
++                                         uint64_t{rowWidth} * (span.absoluteEnd - span.absoluteBegin));
++      captureDigest.add(rows.data(), rows.size_bytes());
++    }
+     offset += count;
+     if (offset == start)
+       require(results[0].firstToken == forced[0], "the prefill did not select the first forced id");
+@@ -231,7 +268,46 @@
+     file.write(reinterpret_cast<const char *>(rows.data()), static_cast<std::streamsize>(rows.size() * sizeof(float)));
+     require(static_cast<bool>(file), "cannot write " + path);
+   }
+-  logits.put(0, model::RuntimeInstrumentation::lastLogits(executor, 0).first(vocabulary), forced[0]);
++  model::RuntimeInstrumentation::captureTargetLogits(executor, false);
++  const auto raw = model::RuntimeInstrumentation::takeTargetLogits(executor);
++  require(raw.size() == 1 && raw.front().size() == vocabulary, "prefill did not capture its raw logits");
++  logits.put(0, raw.front(), forced[0]);
++  const std::string prefix = output + "-" + std::to_string(window.end);
++  const auto hidden = model::RuntimeInstrumentation::lastPromptHidden(executor, 0);
++  std::ofstream hiddenFile(prefix + ".hidden.bf16", std::ios::binary);
++  hiddenFile.write(reinterpret_cast<const char *>(hidden.data()), hidden.size_bytes());
++  hiddenFile.close();
++  require(bool(hiddenFile), "cannot write hidden row");
++  Digest kvDigest, cellDigest, ringDigest, windowDigest;
++  for (const uint32_t page : activePages)
++    for (const auto tensor : storage.spans(page)) kvDigest.add(tensor.data(), tensor.size_bytes());
++  const auto &cell = states.current(0).stateBase;
++  cellDigest.add(cell.contents(), cell.sizeBytes());
++  constexpr uint32_t slots = model::ExecutionLimits::draftContextTokens;
++  const uint32_t valid = std::min(slots, start);
++  const auto &layout = states.layout().draft;
++  require(captureDigest.size == uint64_t{valid} * rowWidth * 2, "unexpected draft captures");
++  for (const auto &layer : states.draft(0)) {
++    const auto *keys = static_cast<const uint16_t *>(layer.keys.contents());
++    const auto *values = static_cast<const uint16_t *>(layer.values.contents());
++    for (uint32_t head = 0; head < layout.kvHeads; ++head) {
++      ringDigest.add(keys + head * slots * layout.headDimension, valid * layout.headDimension * 2);
++      for (uint32_t d = 0; d < layout.headDimension; ++d)
++        ringDigest.add(values + (head * layout.headDimension + d) * slots, valid * 2);
++    }
++  }
++  const auto *data = static_cast<const unsigned char *>(states.window(0).contents());
++  windowDigest.add(data, uint64_t{valid} * layout.contextWidth / 2);
++  windowDigest.add(data + draft_context_codes_bytes(layout.contextWidth),
++                   uint64_t{valid} * layout.contextWidth / SPLASH_DRAFT_CONTEXT_GROUP * 4);
++  std::ofstream stateFile(prefix + ".state");
++  kvDigest.print(stateFile, "kv");
++  cellDigest.print(stateFile, "cell");
++  captureDigest.print(stateFile, "capture");
++  ringDigest.print(stateFile, "rings");
++  windowDigest.print(stateFile, "window");
++  stateFile.close();
++  require(bool(stateFile), "cannot write prefill digests");
+   const double prefillSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+ 
+   uint32_t position = start;
+@@ -409,7 +485,7 @@
+       model::RuntimeInstrumentation::replaceCapturedRows(executor, replacedRows);
+       for (size_t index = 0; index < windows.size(); ++index)
+         runWindow(executor, tokens, windows[index], index + 1, pageTable, windowTables, vocabulary, argv[4],
+-                  captures ? rowWidth : 0, draft);
++                  captures ? rowWidth : 0, draft, pages, states, rowWidth);
+       return 0;
+     } catch (const std::exception &error) {
+       std::cerr << "teacher-logits: " << error.what() << '\n';
