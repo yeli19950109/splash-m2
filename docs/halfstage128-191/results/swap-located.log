@@ -1,0 +1,27 @@
+device Apple M2 Max, one attention layer, Page32 int8 KV, median of 20 fused graphs (ms)
+
+qwen4-35b-a3b  (16 query heads, 2 KV heads, d=256, extents of 512 pages, QSA overlapping)
+8192 verify lanes=1 rows=1 variant=0 fused=0.0919167 ms digest=5d64b58d2c52908c list_entries=256.5 located
+8192 verify lanes=1 rows=1 variant=1 fused=0.101792 ms digest=5d64b58d2c52908c list_entries=256.5 located
+8192 verify lanes=1 rows=8 variant=0 fused=0.18975 ms digest=8410cc6c75013105 list_entries=1237 located
+8192 verify lanes=1 rows=8 variant=1 fused=0.228167 ms digest=8410cc6c75013105 list_entries=1237 located
+8192 verify lanes=1 rows=16 variant=0 fused=0.328208 ms digest=94c205114423d427 list_entries=1225 located
+8192 verify lanes=1 rows=16 variant=1 fused=0.391708 ms digest=94c205114423d427 list_entries=1225 located
+8192 verify lanes=4 rows=1 variant=0 fused=0.164333 ms digest=6fa3fe405af81909 list_entries=256.5 located
+8192 verify lanes=4 rows=1 variant=1 fused=0.181458 ms digest=6fa3fe405af81909 list_entries=256.5 located
+8192 verify lanes=4 rows=8 variant=0 fused=0.581792 ms digest=75a942e9ae238a73 list_entries=1235.25 located
+8192 verify lanes=4 rows=8 variant=1 fused=0.690375 ms digest=75a942e9ae238a73 list_entries=1235.25 located
+8192 verify lanes=4 rows=16 variant=0 fused=1.137 ms digest=6fc1b0a27c978255 list_entries=1232.56 located
+8192 verify lanes=4 rows=16 variant=1 fused=1.28038 ms digest=6fc1b0a27c978255 list_entries=1232.56 located
+32768 verify lanes=1 rows=1 variant=0 fused=0.097 ms digest=616bbcc515e07b66 list_entries=256.5 located
+32768 verify lanes=1 rows=1 variant=1 fused=0.105167 ms digest=616bbcc515e07b66 list_entries=256.5 located
+32768 verify lanes=1 rows=8 variant=0 fused=0.189875 ms digest=5cdf02f66e843f95 list_entries=1239.5 located
+32768 verify lanes=1 rows=8 variant=1 fused=0.228167 ms digest=5cdf02f66e843f95 list_entries=1239.5 located
+32768 verify lanes=1 rows=16 variant=0 fused=0.329625 ms digest=1befec16ce6ad7f5 list_entries=1240.25 located
+32768 verify lanes=1 rows=16 variant=1 fused=0.393958 ms digest=1befec16ce6ad7f5 list_entries=1240.25 located
+32768 verify lanes=4 rows=1 variant=0 fused=0.17075 ms digest=181b0eb60b78f34f list_entries=256.5 located
+32768 verify lanes=4 rows=1 variant=1 fused=0.187667 ms digest=181b0eb60b78f34f list_entries=256.5 located
+32768 verify lanes=4 rows=8 variant=0 fused=0.583 ms digest=2d40b8f65b2aa609 list_entries=1236.75 located
+32768 verify lanes=4 rows=8 variant=1 fused=0.681208 ms digest=2d40b8f65b2aa609 list_entries=1236.75 located
+32768 verify lanes=4 rows=16 variant=0 fused=1.15317 ms digest=bda59a2c520fc8eb list_entries=1238.25 located
+32768 verify lanes=4 rows=16 variant=1 fused=1.29075 ms digest=bda59a2c520fc8eb list_entries=1238.25 located

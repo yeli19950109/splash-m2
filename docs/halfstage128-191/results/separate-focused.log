@@ -1,0 +1,12 @@
+paged attention chunk: format=int8 q=16 history=33 rows=7 PASS
+paged attention chunk: format=int8 q=16 history=1023 rows=8 PASS
+paged attention chunk: format=int8 q=16 history=6145 rows=77 PASS
+paged attention last tiles: format=int8 q=16 lanes=1 (block lists) PASS
+gated rows: format=int8 q=16 lanes of 1, 16, 9, 6, 11, 3, 16 and 2 rows of 16, Table16 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=3 PASS
+paged sparse lanes through locations: format=int8 located=559 paged=388 PASS
+staged prefill: format=int8 q=16 history=6145 rows=77 PASS
+staged prefill: format=int8 q=16 history=6145 rows=77 lists PASS
+staged prefill: format=int8 q=16 history=4096 rows=130 PASS
+staged prefill: format=int8 q=16 history=4096 rows=130 lists PASS
+G8 INT8 reference subset PASS

@@ -1,0 +1,54 @@
+paged attention chunk: format=int8 q=16 history=0 rows=1 PASS
+paged attention chunk: format=int8 q=16 history=33 rows=7 PASS
+paged attention chunk: format=int8 q=16 history=255 rows=17 PASS
+paged attention chunk: format=int8 q=16 history=1023 rows=8 PASS
+paged attention chunk: format=int8 q=16 history=0 rows=2048 PASS
+paged attention chunk: format=int8 q=16 history=4093 rows=1057 PASS
+paged attention chunk: format=int8 q=16 history=16383 rows=257 PASS
+paged attention chunk: format=int8 q=16 history=100 rows=77 PASS
+paged attention chunk: format=int8 q=16 history=8064 rows=130 PASS
+paged attention chunk: format=int8 q=16 history=6145 rows=2048 PASS
+paged attention last tiles: format=int8 q=16 lanes=1 PASS
+paged attention last tiles: format=int8 q=16 lanes=1 PASS
+paged attention last tiles: format=int8 q=16 lanes=1 PASS
+paged attention last tiles: format=int8 q=16 lanes=1 PASS
+paged attention last tiles: format=int8 q=16 lanes=1 PASS
+paged attention last tiles: format=int8 q=16 lanes=8 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=1 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=1 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=2 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=2 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=3 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=3 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=4 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=4 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=5 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=5 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=6 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=6 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=7 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=7 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=8 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=8 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=9 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=9 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=16 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=16 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=17 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=17 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=24 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=24 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=25 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=25 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=32 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=32 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=33 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=33 PASS
+paged attention lanes: format=int8 q=16 history=0 lanes=64 PASS
+paged attention lanes: format=int8 q=16 history=1023 lanes=64 PASS
+paged attention lanes: format=int8 q=16 history=16384 lanes=2 PASS
+mixed sequences: format=int8 q=16 each as alone, in one dispatch and apart PASS
+packed lanes: format=int8 q=16 (chunk) lanes of 1-16 rows at bounds 8 and 16, spare tiles and slots untouched PASS
+gated rows: format=int8 q=16 lanes of 1, 16, 9, 6, 11, 3, 16 and 2 rows of 16 (chunk) PASS
+packed lanes: format=int8 q=16 lanes of 1-16 rows at bounds 8 and 16, spare tiles and slots untouched PASS
+paged attention plans: FAIL: missing Metal function: decode_linear_gguf_prepare

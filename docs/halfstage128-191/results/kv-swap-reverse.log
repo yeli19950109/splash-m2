@@ -1,0 +1,27 @@
+device Apple M2 Max, one attention layer, Page32 int8 KV, median of 24 fused graphs (ms)
+
+qwen4-35b-a3b  (16 query heads, 2 KV heads, d=256, extents of 512 pages, QSA overlapping)
+131072 prefill lanes=1 rows=2048 variant=0 fused=31.1956 ms digest=18e4d97f9aa24ef2 list_entries=1233.32
+131072 prefill lanes=1 rows=2048 variant=1 fused=32.0222 ms digest=18e4d97f9aa24ef2 list_entries=1233.32
+131072 verify lanes=1 rows=8 variant=0 fused=0.23125 ms digest=949562394b8a4eb2 list_entries=1239.5
+131072 verify lanes=1 rows=8 variant=1 fused=0.205042 ms digest=949562394b8a4eb2 list_entries=1239.5
+131072 verify lanes=1 rows=16 variant=0 fused=0.399 ms digest=0b48943e7369fa78 list_entries=1241.25
+131072 verify lanes=1 rows=16 variant=1 fused=0.363083 ms digest=0b48943e7369fa78 list_entries=1241.25
+32768 prefill lanes=1 rows=2048 variant=0 fused=32.0771 ms digest=66ce162e2c41b4f5 list_entries=1233.56
+32768 prefill lanes=1 rows=2048 variant=1 fused=32.8475 ms digest=66ce162e2c41b4f5 list_entries=1233.56
+32768 verify lanes=1 rows=8 variant=0 fused=0.227792 ms digest=5cdf02f66e843f95 list_entries=1239.5
+32768 verify lanes=1 rows=8 variant=1 fused=0.2 ms digest=5cdf02f66e843f95 list_entries=1239.5
+32768 verify lanes=1 rows=16 variant=0 fused=0.396208 ms digest=1befec16ce6ad7f5 list_entries=1240.25
+32768 verify lanes=1 rows=16 variant=1 fused=0.356833 ms digest=1befec16ce6ad7f5 list_entries=1240.25
+8192 prefill lanes=1 rows=2048 variant=0 fused=34.578 ms digest=aed5d0691a2583b4 list_entries=1234.1
+8192 prefill lanes=1 rows=2048 variant=1 fused=35.4173 ms digest=aed5d0691a2583b4 list_entries=1234.1
+8192 verify lanes=1 rows=8 variant=0 fused=0.308375 ms digest=8410cc6c75013105 list_entries=1237
+8192 verify lanes=1 rows=8 variant=1 fused=0.275625 ms digest=8410cc6c75013105 list_entries=1237
+8192 verify lanes=1 rows=16 variant=0 fused=0.507375 ms digest=94c205114423d427 list_entries=1225
+8192 verify lanes=1 rows=16 variant=1 fused=0.435833 ms digest=94c205114423d427 list_entries=1225
+2048 prefill lanes=1 rows=2048 variant=0 fused=17.7925 ms digest=c105fd0477d8058c list_entries=513
+2048 prefill lanes=1 rows=2048 variant=1 fused=18.0418 ms digest=c105fd0477d8058c list_entries=513
+2048 verify lanes=1 rows=8 variant=0 fused=0.137792 ms digest=d7b4498adbec317e list_entries=513
+2048 verify lanes=1 rows=8 variant=1 fused=0.124417 ms digest=d7b4498adbec317e list_entries=513
+2048 verify lanes=1 rows=16 variant=0 fused=0.265625 ms digest=1f464ee1d1adb12f list_entries=513
+2048 verify lanes=1 rows=16 variant=1 fused=0.236875 ms digest=1f464ee1d1adb12f list_entries=513

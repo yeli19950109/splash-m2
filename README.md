@@ -1,3 +1,10 @@
+> **Archived M2 Max HalfStage experiment · 2026-12-23**
+> This branch runs the 128-thread G8 INT8 K/V variant with reordered key loads
+> on top of [upstream 8f16763d](https://github.com/paperniuk/splash/commit/8f16763dc3132197ef78996775fc096e8059a009).
+> On SC117, median paired prefill throughput changed by −0.13% at 4K and −0.21% at 8K.
+> All 128 attention comparisons matched byte for byte. Use [m2max](https://github.com/yeli19950109/splash-m2/tree/m2max)
+> for regular builds. See the [report](docs/halfstage128-191/README.md) and [replay notes](docs/halfstage128-191/ARCHIVE.md).
+
 > **Unofficial fork: Splash on M1/M2 Macs.**
 > Splash is built by [Inco](https://github.com/incoai/splash): the engine, the models and the draft
 > models are theirs. This fork only adds support for Apple7/8 GPUs (M1, M2), which upstream Splash
