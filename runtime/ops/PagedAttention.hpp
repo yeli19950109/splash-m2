@@ -50,6 +50,10 @@ inline constexpr uint32_t kAttentionMaximumSplits = SPLASH_ATTENTION_MAXIMUM_SPL
 [[nodiscard]] constexpr uint32_t attentionTiles(uint32_t rows) noexcept {
   return (rows + kAttentionTileRows - 1) / kAttentionTileRows;
 }
+// First row of the final tile of a nonempty prompt sequence.
+[[nodiscard]] constexpr uint32_t lastTileBegin(uint32_t rows) noexcept {
+  return (rows - 1) / kAttentionTileRows * kAttentionTileRows;
+}
 // A sparse tile's parts read a block list each (SPLASH_SPARSE_PARTS), of
 // kAttentionListRows rows.
 inline constexpr uint32_t kAttentionListRows = SPLASH_ATTENTION_LIST_ROWS;
@@ -515,10 +519,12 @@ public:
   // (metal/abi/PagedAttention.h) that cover each sequence's history: each
   // sequence's lists of kAttentionListRows rows, a tile's part each, its list
   // i into list blocks.list + its list + i. A list holds at most
-  // blocks.stride entries, which the masks' rows must keep to.
+  // blocks.stride entries, which the masks' rows must keep to. Last takes
+  // one full prompt sequence and builds only its final tile's lists at
+  // their original offsets, for the plan from lastTiles.
   static void addBlockLists(metal::CommandGraph &graph, const metal::MetalBuffer &mask, uint32_t maskWords,
                             std::span<const BlockListRows> sequences, const AttentionRows &rows,
-                            const AttentionBlocks &blocks);
+                            const AttentionBlocks &blocks, AttentionOutput output = AttentionOutput::Every);
   // Stages one layer's history for a prefill that reads it apart from the
   // pool (SplashKvStageParams, kernels/shared/kv_stage.metal): copies the K/V
   // of pages [firstPage, firstPage + pages) of poolTable, in the pool's layer

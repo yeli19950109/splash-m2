@@ -1326,7 +1326,9 @@ std::vector<uint16_t> run(metal::MetalBackend &backend, Case &data, const Run &h
     for (uint32_t lane = 0; lane < data.lanes; ++lane)
       sequences.push_back(
           {lane, data.stores[lane].chunk_tokens, data.stores[lane].committed_tokens, data.firstList(lane)});
-    ops::PagedAttention::addBlockLists(graph, masks, data.maskWords, sequences, command, blocks);
+    ops::PagedAttention::addBlockLists(graph, masks, data.maskWords, sequences, command, blocks,
+                                       how.lastTiles && data.lanes == 1 ? ops::AttentionOutput::Last
+                                                                        : ops::AttentionOutput::Every);
   }
   if (how.locate) {
     (void)backend.submitCommandAsync(graph.dispatches()).wait();
@@ -2812,7 +2814,8 @@ void blockListsMatchMasks(metal::MetalBackend &backend) {
   };
   const auto buffer = [&](uint64_t bytes) { return test::sharedBuffer(backend, bytes); };
   for (Case c : {Case{4096, {{3, 8, 4095}, {11, 37, 100}, {48, 8, 4096}, {56, 12, 700}, {68, 4, 2001}}},
-                 Case{4096, {{0, 70, 9000}, {70, 5, 0}}}, Case{5, {{0, 8, 4096}}}, Case{4104, {{0, 8, 1'009'992}}}}) {
+                 Case{4096, {{0, 70, 9000}, {70, 5, 0}}}, Case{5, {{0, 8, 4096}}}, Case{4104, {{0, 8, 1'009'992}}},
+                 Case{4096, {{0, 73, 1023}}}, Case{4096, {{0, 77, 6145}}}, Case{4096, {{0, 80, 4097}}}}) {
     uint32_t maskRows = 0, words = 0, lists = 0;
     std::vector<ops::BlockListRows> sequences;
     const metal::MetalBuffer laneRows = buffer(c.rows.size() * sizeof(SplashLaneRows));
@@ -2877,6 +2880,25 @@ void blockListsMatchMasks(metal::MetalBackend &backend) {
                             listed + uint64_t{first + lists + 1} * c.stride,
                             [](uint32_t entry) { return entry == ~0U; }),
             "block lists were written past the dispatch's lists");
+    if (sequences.size() == 1) {
+      const auto tails = buffer(listBuffer.sizeBytes()), tailCounts = buffer(counts.sizeBytes());
+      std::memset(tails.contents(), 0xff, tails.sizeBytes());
+      std::memset(tailCounts.contents(), 0xff, tailCounts.sizeBytes());
+      metal::CommandGraph last;
+      ops::PagedAttention::addBlockLists(last, mask, words, sequences, command, {tails, tailCounts, c.stride, first},
+                                         ops::AttentionOutput::Last);
+      static_cast<void>(backend.submitCommandAsync(last.dispatches()).wait());
+      for (uint32_t i = 0; i <= first + lists; ++i) {
+        const auto *list = static_cast<const uint32_t *>(tails.contents()) + uint64_t{i} * c.stride;
+        const auto count = static_cast<const uint32_t *>(tailCounts.contents())[i];
+        if (i >= first + lists - SPLASH_SPARSE_PARTS && i < first + lists)
+          require(count == listCounts[i] && std::equal(list, list + c.stride, listed + uint64_t{i} * c.stride),
+                  "the last tile's block lists changed");
+        else
+          require(count == ~0U && std::all_of(list, list + c.stride, [](uint32_t x) { return x == ~0U; }),
+                  "a last-tile dispatch wrote outside its tile");
+      }
+    }
     test::requireExtent(backend, mask, uint64_t{maskRows} * words * 4, 4, "attention block mask",
                         [&](metal::CommandGraph &encoded, const metal::MetalBuffer &view) {
                           ops::PagedAttention::addBlockLists(encoded, view, words, sequences, command, blocks);

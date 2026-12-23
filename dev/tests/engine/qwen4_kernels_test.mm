@@ -1263,6 +1263,22 @@ void qsaTest(MetalBackend &backend, QsaCase c) {
   for (const uint16_t value : download<uint16_t>(extent, extents * extentBytes / 2)) gotP.push_back(f32(value));
   const auto gotKeys = download<uint16_t>(keys, uint64_t{laneRows} * D);
   const auto gotMask = download<uint32_t>(mask, uint64_t{laneRows} * words);
+  if (lanes == 1 && rows > splash::kv::kAttentionTileRows) {
+    // A compact query view may switch from the 64-row product to the
+    // 8-row one. Re-score the last tile alone and compare every mask bit.
+    const uint32_t skip = splash::kv::lastTileBegin(rows), count = rows - skip;
+    const auto tail = [&](const MetalBuffer &buffer, uint64_t rowBytes) {
+      return backend.view(buffer, skip * rowBytes, count * rowBytes);
+    };
+    const auto selected = upload(backend, std::vector<uint32_t>(uint64_t{count} * words, ~0u));
+    CommandGraph last;
+    ops::BlockIndexer::addSelect(last, tail(queries, H * D * 2), scores, scoreRows, selected,
+                                 {count, lane[0].first + skip, tables[0], indexOffset, top, words, stride, scoreTile});
+    run(backend, last);
+    const auto bitmap = download<uint32_t>(selected, uint64_t{count} * words);
+    check(std::equal(bitmap.begin(), bitmap.end(), gotMask.begin() + uint64_t{skip} * words),
+          "QSA selection changed on the final tile");
+  }
   bool okQ = true, okKeys = true, okP = true, okMask = true;
   for (uint32_t l = 0; l < lanes; ++l) {
     const QsaLane &x = lane[l];

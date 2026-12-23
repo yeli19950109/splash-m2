@@ -260,6 +260,11 @@ void Qwen4ExpTarget::addPrefillLayer(PrefillStep &step, uint32_t index) const {
     return rowsOf<uint16_t>(buffer, begin, count, width);
   };
   const Qwen4ExpLayerWeights &layer = *applications_[index];
+  // A single prompt can use views of the final row. Spilled history
+  // reads need the complete block lists, so crop only after the mixer
+  // in that case. planOutputRows keeps all rows when the draft needs them.
+  const bool one = step.sequences.size() == 1 && !layer.ffn.sharedLora && !layer.ffn.stream;
+  if (one && !step.spilled.active()) planOutputRows(step, index);
   // A prompt chunk's normalized, gate, PLE convolution and gated rows lie
   // over its QSA scores (Qwen4Steps::prefillScratch). That holds for the
   // order here: the loop's steps, the PLE through its captures' histories,
@@ -310,17 +315,17 @@ void Qwen4ExpTarget::addPrefillLayer(PrefillStep &step, uint32_t index) const {
                           step.decode ? addDecodeQsa(step, *layer.indexer) : addPrefillQsa(step, *layer.indexer));
       },
       layer.mixer);
-  // Wait for the full attention output. One sequence can use contiguous
-  // views of all three inputs to the FFN mix. planOutputRows also protects
-  // draft captures and gives the router a plan for exactly those rows.
-  if (step.sequences.size() == 1 && !layer.ffn.sharedLora && !layer.ffn.stream)
-    planOutputRows(step, index);
+  if (one && step.spilled.active()) planOutputRows(step, index);
   if (!step.readRows.empty()) {
     const uint32_t last = step.readRows.front();
     step.scratch.streams = f32Rows(h.streams, last, 1, geometry_.streamWidth());
     step.scratch.weights = f32Rows(h.weights, last, 1, geometry_.hyperConnections);
-    step.scratch.branch = u16Rows(h.branch, last, 1, geometry_.hiddenSize);
-    step.ffn.output = step.scratch.branch;
+    // lastTiles writes the final branch at row zero. A full mixer wrote
+    // it at its original position.
+    if (step.spilled.active()) {
+      step.scratch.branch = u16Rows(h.branch, last, 1, geometry_.hiddenSize);
+      step.ffn.output = step.scratch.branch;
+    }
     step.rows = 1;
   }
   addMix(step, layer.ffnHyper, b.normalized, true);
@@ -502,15 +507,24 @@ std::vector<ops::AttentionBlocks> Qwen4ExpTarget::addPrefillQsa(PrefillStep &ste
       ops::BlockIndexer::addPending(step.graph, keys, pending, steps_.qsaPending(capture.auxiliary, layer),
                                     rows.firstPosition, capture.row);
     if (!ops::BlockIndexer::sparse(rows.firstPosition, sequence.rows, topBlocks)) continue;
-    ops::BlockIndexer::addSelect(step.graph, u16Rows(h.qsaQueries, sequence, queryWidth), h.qsaScores, h.scoreRows,
-                                 rowsOf<uint32_t>(h.qsaMask, sequence.rowBegin, sequence.rows, h.maskWords), rows);
+    // All keys and captures are complete. The last tile alone needs
+    // query scores when the final layer reads one output row.
+    const uint32_t skip = step.readRows.empty() ? 0 : kv::lastTileBegin(sequence.rows);
+    const uint32_t begin = sequence.rowBegin + skip;
+    ops::IndexerSequence selected = rows;
+    selected.firstPosition += skip;
+    selected.rows -= skip;
+    ops::BlockIndexer::addSelect(step.graph, rowsOf<uint16_t>(h.qsaQueries, begin, selected.rows, queryWidth),
+                                 h.qsaScores, h.scoreRows, rowsOf<uint32_t>(h.qsaMask, begin, selected.rows, h.maskWords),
+                                 selected);
     blocks[index] = {h.qsaLists, h.qsaListCounts, h.listStride, lists};
     sparseRows.push_back({static_cast<uint32_t>(index), sequence.rows, rows.firstPosition, lists});
     lists += step.attention->sequences()[index].lists();
   }
   if (!sparseRows.empty())
     ops::PagedAttention::addBlockLists(step.graph, h.qsaMask, h.maskWords, sparseRows, {b.laneRows, step.rows},
-                                       {h.qsaLists, h.qsaListCounts, h.listStride, 0});
+                                       {h.qsaLists, h.qsaListCounts, h.listStride, 0},
+                                       step.readRows.empty() ? ops::AttentionOutput::Every : ops::AttentionOutput::Last);
   return blocks;
 }
 

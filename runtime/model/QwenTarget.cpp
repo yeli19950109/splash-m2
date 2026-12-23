@@ -381,8 +381,9 @@ void QwenTarget::addPrefillMixer(PrefillStep &step, const QwenAttentionWeights &
   // A layer that outputs its read rows alone adds its output to their
   // residual rows, which it gathers; a family whose sublayers add theirs
   // through a post norm (ffnEndsOnResidual false) passes none and gathers
-  // them itself (addReadResidual).
-  if (!step.readRows.empty() && !output.residual && geometry_.ffnEndsOnResidual)
+  // them itself (addReadResidual). A hyper-connection combines the output
+  // with its own residual streams in the next mix.
+  if (!step.readRows.empty() && !output.residual && geometry_.ffnEndsOnResidual && geometry_.mixersAddToHidden())
     throw std::logic_error("a Qwen prefill layer that outputs its read rows alone has no residual rows");
   const std::span<const kv::ChunkedPrefillParams> sequences = step.attentionSequences();
   const ops::AttentionRows rows = step.attentionRows(variant.windowTokens != 0);
