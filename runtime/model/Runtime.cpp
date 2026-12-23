@@ -905,6 +905,7 @@ struct Runtime::Impl {
     const bool trellis = std::ranges::any_of(geometry.target.decodeProjections, &ops::ProjectionShape::trellis);
     ops::DecodeRowKernels pricedKernels = rowKernels;
     pricedKernels.trellis = trellis;
+    pricedKernels.pricing = true;
     const std::vector<uint32_t> pricedClasses = operators.decodeRowClasses(mostStepRows, moe, pricedKernels);
     measuredLanes = ExecutionLimits::measuredLanes(geometry.target.lanes);
     prefillClasses = operators.prefillRowClasses(moe, geometry.target.hyperConnected());

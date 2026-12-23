@@ -359,6 +359,7 @@ struct MoeCalibration final {
   // tiles while its routes average at most this many an expert: Apple7's
   // (kApple7Moe); one elsewhere.
   uint32_t softcapPrefillSmallTileRoutes = 1;
+  bool pairSingleRow = false;
 };
 
 // The DFlash2 draft's decode kernels: the threadgroups every four cores keep
@@ -1199,6 +1200,9 @@ inline KernelCalibration KernelCalibration::of(const DeviceCapabilities &device)
   // Apple9's attention with relative attention's register decode tile, and no
   // accelerators (MatmulLanes::Pairs).
   if (gpu == GpuClass::Apple7) {
+    // Only the 38-core Apple8 has measurements for the paired single-row pass.
+    // A missing core count must leave the original grid and kernel in place.
+    moe.pairSingleRow = device.appleGpuFamily == 8 && device.gpuCoreCount == 38;
     attention = kApple9Attention;
     attention.cores = cores;
     attention.matmulLanes = lanes;

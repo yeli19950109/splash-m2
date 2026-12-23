@@ -344,6 +344,15 @@ void decodeStepsRoundNoActivations() {
 // 32-row tiles past that.
 void ggufMoePlans() {
   const MoeShape shape = routedShape;
+  // Warm the new pipeline at one row without removing the first cost sample from automatic verification.
+  DeviceCapabilities max = device(8);
+  max.gpuCoreCount = 38;
+  const ExecutionPlans wide(max, Int8Activations::On);
+  const auto block = std::pair{shape, kRouterFormat};
+  const auto warm = wide.decodeRowClasses(16, block);
+  const auto priced = wide.decodeRowClasses(16, block, {.pricing = true});
+  require(warm.size() > 1 && warm[1] == 2 && priced.size() > 1 && priced[1] == 3,
+          "one-row pairing must change warmup alone");
   // A GPU family, the cores its device reports (none: kAssumedGpuCores) and
   // its GGUF expert tile: Apple7/8's MMA passes, the staged tiles elsewhere.
   struct Device final {

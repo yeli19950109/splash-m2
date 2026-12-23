@@ -1308,6 +1308,7 @@ MoeRun runPlan(MetalBackend &backend, const Model &m, Buffers &b, const MoePlan 
 int columnRuns(MetalBackend &backend, Buffers &b, const Model &m, const std::string &formats,
                std::map<std::pair<uint32_t, uint32_t>, GateUp> &products, Stats &stats) {
   int failures = 0;
+  MoeRun single;
   for (const uint32_t rows : {1u, 2u}) {
     const MoePlan plan = MoE::plan(m.shape, rows, moeConfig(backend, MoeExpertTile::M8));
     const std::string label = formats + " column rows=" + std::to_string(rows);
@@ -1316,6 +1317,12 @@ int columnRuns(MetalBackend &backend, Buffers &b, const Model &m, const std::str
     printf("%-20s column rows=%u: column tile %s, against fp64 %s\n", formats.c_str(), rows,
            column ? "ran" : "did not run", column ? "ok" : "FAIL");
     if (!column) ++failures;
+    if (rows == 1) {
+      single = run;
+    } else {
+      const RowComparison first = compareRows(single, run, 1);
+      require(first.compared == 1 && !first.differ, label + ": the second row changed the first");
+    }
   }
   return failures;
 }
@@ -1811,24 +1818,57 @@ int moe(MetalBackend &backend) {
       prefill32(m, products, formats);
     });
   }
-  // A down projection of the formats whose superblocks span 256 of its inputs, Q4_K and Q6_K: Qwen's
-  // expert formats, spanning more than one of them. Rows of 512 inputs hold two, and a GGUF stores no such
-  // block in rows of fewer (MoeFixture.hpp fitting), which is why the biased cases, whose 320 inputs hold
-  // no whole two, give their column tiles to gate/up on a Q4_0 down. With Q4_0 gate and up, whose formats
-  // Apple7/8 keep off the column tile, the down is then the fixture's only pass that reaches the column
-  // tile: on a 14-core M1 Pro these formats took a one-row expert layer 0.237 ms rather than 0.343
-  // (gguf-moe-benchmark 35b, Q4_K gate/up and Q6_K down, 31% faster).
-  if (kIntermediate % 256 != 0 || kIntermediate < 512)
-    printf("column down of two blocks: skipped (%u inputs hold fewer than two of the formats' 256-input blocks)\n",
-           kIntermediate);
-  else
-    for (const Fmt down : {fmtNamed("q4k"), fmtNamed("q6k")}) {
-      const Model m = makeModel(backend, shape,
-                                {fmtNamed("q40"), fmtNamed("q40"), down, fmtNamed("q40"), fmtNamed("q40"), down}, rng);
+  // Force the single-row option even on a two-row step to check that the dispatch guard keeps its gather.
+  if (mmaTiles(backend) && kSharedSlices == 1 && kHidden % 256 == 0) {
+    const auto check = [&](Fmt gate, Fmt up, Fmt shared, uint32_t rows, bool expectPair) {
+      const Model m = makeModel(backend, shape, {gate, up, Q40, shared, shared, Q40}, rng);
+      const std::string label = formatNames(m) + " paired rows=" + std::to_string(rows);
       std::map<std::pair<uint32_t, uint32_t>, GateUp> products;
       Stats stats;
-      failures += columnRuns(backend, b, m, formatNames(m), products, stats);
+      MoeConfig config = moeConfig(backend, MoeExpertTile::M8);
+      const MoeRun reference = runPlan(backend, m, b, MoE::plan(shape, rows, config), products, stats, label);
+      config.pairSingleRow = true;
+      const MoePlan plan = MoE::plan(shape, rows, config);
+      const MoeRun result = runPlan(backend, m, b, plan, products, stats, label);
+      failures += compareRepeat(reference, result, label);
+      CommandGraph graph;
+      splash::test::addMoeStep(graph, b.moe, m.weights, plan);
+      bool paired = false, gathered = false;
+      for (const ComputeDispatch &dispatch : graph.dispatches()) {
+        paired |= dispatch.pipelineName.ends_with("_paired_gate_up");
+        gathered |= dispatch.pipelineName == "moe_gather_rows";
+      }
+      require(paired == expectPair && gathered != expectPair, label + ": wrong gate/up or gather");
+    };
+    check(Q4K, Q4K, Q4K, 1, true);
+    check(Q4K, Q4K, Q80, 1, true);
+    check(Q4K, Q4K, Q80, 2, false);
+    check(Q4K, Q4K, Q4K, 8, false);
+    check(Q5K, Q5K, Q80, 1, false);
+    check(Q4K, IQ4XS, Q80, 1, false);
+    check(Q6K, Q6K, Q4K, 1, false);
+    check(IQ4XS, IQ4XS, IQ4XS, 1, false);
+    printf("single-row gate/up and upstream fallbacks checked against gathered rows\n");
+  }
+  const auto checkColumns = [&](Fmt gateUp, Fmt down) {
+    const Model m = makeModel(backend, shape, {gateUp, gateUp, down, gateUp, gateUp, down}, rng);
+    std::map<std::pair<uint32_t, uint32_t>, GateUp> products;
+    Stats stats;
+    failures += columnRuns(backend, b, m, formatNames(m), products, stats);
+  };
+  // With Q4_0 gate/up on Apple7/8 only the down pass reaches the column tile.
+  // Its 256-input superblocks need a whole number of blocks in each row.
+  if (kIntermediate % 256 == 0 && kIntermediate >= 512) {
+    for (const Fmt down : {Q4K, Q6K}) checkColumns(Q40, down);
+    // The shared expert takes both rows. Cover paired lanes, the existing
+    // split pass, and a codebook that needs a threadgroup lookup table.
+    if (mmaTiles(backend) && kSharedSlices == 1) {
+      checkColumns(Q4K, Q6K);
+      checkColumns(Q6K, Q4K);
+      checkColumns(IQ4XS, IQ4XS);
+      checkColumns(Q80, Q80);
     }
+  }
   return failures;
 }
 
