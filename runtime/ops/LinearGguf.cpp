@@ -750,6 +750,29 @@ void Linear::addGgufPrefill(metal::CommandGraph &graph, const LinearBuffers &b,
   }
 }
 
+bool Linear::addQueryHeads(metal::CommandGraph &graph, const LinearBuffers &b, const Projection &packed,
+                           const LinearPlan &plan, uint32_t headDimension) const {
+  const LinearWorkload w = plan.workload();
+  const auto &segments = packed.blocks().segments;
+  if (step_ != StepKind::Prefill || !mma() || !plan.configuration().mmaPrefill || plan.configuration().splits != 1 ||
+      w.epilogue != LinearEpilogue::None || plan.destination() != FloatOutput::BFloat16 || !plan.passes().empty() ||
+      packed.lora || packed.rotation || packed.planeInputs() || headDimension != 256 || segments.size() != 3)
+    return false;
+  const QuantizedSegment &q = segments.front();
+  if (q.isFloat() || q.columnOffset || q.outputSize % (2 * headDimension) ||
+      (q.kernelFormat() != GGUF_FMT_Q4K && q.kernelFormat() != GGUF_FMT_Q80))
+    return false;
+  requireSegments(packed, w.matrix);
+  const uint32_t tiles = (w.rows + kMmaPrefillRows - 1) / kMmaPrefillRows;
+  graph.add(prefillKernel(q.name(), 'a', true) + "_query_heads",
+            {b.input, q.plane0, q.plane1Slot(), q.meta, b.output},
+            GgufPrefillMmaParams{w.matrix.inputSize, w.rows, w.matrix.outputSize, 0},
+            {tiles, q.outputSize / (2 * GGUF_TILE_COLUMNS), 1}, {kMmaPrefillThreads, 1, 1});
+  // K and V retain their original offsets and the full projection's plan.
+  add(graph, b, packed.segmentView(1, 2), plan);
+  return true;
+}
+
 // Apple7/8's prefill tile (kernels/shared/gguf_linear_mma.metal), as their MPP matmul2d, which the prefill tiles
 // above run, runs far below the simdgroup MMA rate: a dispatch per segment over 64-row tiles of the chunk that stop at
 // its last row (a 64-row tile past it would stream the weights for no row, which on an M1 Max made a 136-row chunk's

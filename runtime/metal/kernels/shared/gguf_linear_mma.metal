@@ -147,6 +147,23 @@ inline void gguf_prefill_mma(device bfloat *input, device uchar *w0, device ucha
 QUANT_FORMATS(GGUF_PREFILL_MMA_FORMAT)
 #undef GGUF_PREFILL_MMA_FORMAT
 
+// A query head occupies four 64-column tiles followed by four gate tiles.
+// When the Neural Engine writes the gates, each group visits its original
+// weight and output tile in one grid over all the heads.
+#define GGUF_PREFILL_QUERY_HEADS(F, f)                                                                             \
+  kernel void gguf_prefill_mma_##f##_a_query_heads(GGUF_PREFILL_MMA_BUFFERS(bfloat),                              \
+                                                   constant GgufPrefillMmaParams &p [[buffer(5)]],                 \
+                                                   GGUF_PREFILL_MMA_THREAD) {                                      \
+    GGUF_PREFILL_MMA_TABLES(F);                                                                                    \
+    constexpr uint tiles = 256 / GGUF_TILE_COLUMNS;                                                                \
+    group.y += (group.y / tiles) * tiles;                                                                         \
+    gguf_prefill_mma<F, EpNone>(input, w0, w1, meta, output, nullptr, p, group, simd_lane, simd_group, stage, tl); \
+  }
+GGUF_PREFILL_QUERY_HEADS(FmtQ4K, q4k)
+GGUF_PREFILL_QUERY_HEADS(FmtQ80, q80)
+#undef GGUF_PREFILL_QUERY_HEADS
+
+
 // The residual kernels over a view of the leading inputs of wider weight rows, for the Neural Engine FFN split's down
 // projection, one per format: the planes advance past the groups and meta units the view leaves unread in the rows of
 // the plane tiles before the column tile, as gguf_prefill_*_r_leading_inputs does for the MPP tile.

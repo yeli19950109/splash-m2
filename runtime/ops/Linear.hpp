@@ -669,6 +669,11 @@ public:
   PreparedInput add(metal::CommandGraph &graph, LinearBuffers buffers,
                     const Projection &projection, const LinearPlan &plan,
                     const Projection *gate = nullptr) const;
+  // For gates computed separately: visit the Q heads in the original
+  // interleaved planes on one grid and project K and V as usual. False
+  // leaves the graph untouched for the caller's per-head fallback.
+  [[nodiscard]] bool addQueryHeads(metal::CommandGraph &graph, const LinearBuffers &buffers,
+                                   const Projection &packed, const LinearPlan &plan, uint32_t headDimension) const;
   // A vocabulary head of `rows` rows of buffers.input into buffers.output:
   // one plan, or passes of headPassRows rows, each over views of `backend`
   // of its plan's storage rows, which read the input plain. Returns what the

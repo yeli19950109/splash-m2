@@ -405,11 +405,13 @@ void QwenTarget::addPrefillMixer(PrefillStep &step, const QwenAttentionWeights &
   const ops::AttentionRows rows = step.attentionRows(variant.windowTokens != 0);
   const ops::LaneTable &pageTables = step.pageTables[geometry_.kvLayout.blockPage(layer)];
   const bool mixerOnAne = step.aneMixer && step.aneMixer->active();
-  linear.add(step.graph,
-             {.input = b.normalized, .output = b.fullPacked, .scratch = b.linearScratch,
-              .prepared = std::move(normalized)},
-             mixerOnAne ? step.aneMixer->activeGpuProjection() : mixer.inputProjection,
-             linear.plan(mixer.inputProjection, step.rows));
+  const ops::LinearPlan inputPlan = linear.plan(mixer.inputProjection, step.rows);
+  ops::LinearBuffers buffers{.input = b.normalized, .output = b.fullPacked, .scratch = b.linearScratch,
+                             .prepared = std::move(normalized)};
+  if (!mixerOnAne || step.aneMixer->split() ||
+      !linear.addQueryHeads(step.graph, buffers, mixer.inputProjection, inputPlan, geometry_.attentionHeadDimension))
+    linear.add(step.graph, std::move(buffers),
+               mixerOnAne ? step.aneMixer->activeGpuProjection() : mixer.inputProjection, inputPlan);
   if (mixerOnAne) step.aneMixer->joinFirst(step.graph, b.fullPacked);
   // The q/k projection stores each row's key and value in its page slot.
   ops::PagedAttention::addProjection(step.graph, b.fullPacked, mixer.queryNorm, mixer.keyNorm, b.ropeCos, b.ropeSin,
