@@ -6,6 +6,7 @@
 
 | 实验 | 报告和原始材料 |
 |---|---|
+| Qwen4 合并 Q 投影 1.9.1 | [实测与结论](https://github.com/yeli19950109/splash-m2/blob/02e34e337639b3167eee7c6e18d6d2c24f6522ed/docs/q-projection-191/README.md) · [试验设计](https://github.com/yeli19950109/splash-m2/blob/02e34e337639b3167eee7c6e18d6d2c24f6522ed/docs/q-projection-191/METHODS.md) · [两轮汇总](https://github.com/yeli19950109/splash-m2/blob/02e34e337639b3167eee7c6e18d6d2c24f6522ed/docs/q-projection-191/summary.csv) · [856 条记录](https://github.com/yeli19950109/splash-m2/blob/02e34e337639b3167eee7c6e18d6d2c24f6522ed/docs/q-projection-191/samples.csv) · [还原补丁](patches/02e34e33-q-projection-191.patch) |
 | G8 INT8 KV 128 线程 HalfStage | [实验报告](https://github.com/yeli19950109/splash-m2/blob/4a2f520f1f9e9baeed3eb05d5b0a1af69f9c1ab0/docs/halfstage128-191/README.md) · [四份候选补丁](https://github.com/yeli19950109/splash-m2/blob/4a2f520f1f9e9baeed3eb05d5b0a1af69f9c1ab0/docs/halfstage128-191/ARCHIVE.md) · [128 对结果](https://github.com/yeli19950109/splash-m2/blob/4a2f520f1f9e9baeed3eb05d5b0a1af69f9c1ab0/docs/halfstage128-191/results/summary.csv) · [4K](https://github.com/yeli19950109/splash-m2/blob/4a2f520f1f9e9baeed3eb05d5b0a1af69f9c1ab0/docs/halfstage128-191/results/model.csv) · [8K](https://github.com/yeli19950109/splash-m2/blob/4a2f520f1f9e9baeed3eb05d5b0a1af69f9c1ab0/docs/halfstage128-191/results/long.csv) · [还原补丁](patches/4a2f520f-halfstage128-191.patch) |
 | Qwen4 末层预填充裁剪 1.9.1 | [结论与复测步骤](https://github.com/yeli19950109/splash-m2/blob/600f8e77e876cc37e5728a565f94f9bba4ecbaa1/docs/prefill-lastrow-191/README.md) · [计时记录](https://github.com/yeli19950109/splash-m2/blob/600f8e77e876cc37e5728a565f94f9bba4ecbaa1/docs/prefill-lastrow-191/samples.csv) · [数值对照](https://github.com/yeli19950109/splash-m2/blob/600f8e77e876cc37e5728a565f94f9bba4ecbaa1/docs/prefill-lastrow-191/parity.csv) · [还原补丁](patches/600f8e77-prefill-lastrow-191.patch) |
 | M2 Max ANE 预填充 #142 | [结论与复测步骤](https://github.com/yeli19950109/splash-m2/blob/494d4fdc976fb06ced73647227c9e41ac31e791b/docs/m2max-ane142.md) · [96 条主测](https://github.com/yeli19950109/splash-m2/blob/494d4fdc976fb06ced73647227c9e41ac31e791b/docs/m2max-ane142-samples.csv) · [36 条复测](https://github.com/yeli19950109/splash-m2/blob/494d4fdc976fb06ced73647227c9e41ac31e791b/docs/m2max-ane142-fixed.csv) · [还原补丁](patches/494d4fdc-ane142-m2max.patch) |
@@ -18,6 +19,12 @@
 | SC117 服务对照 | [交互报告](reports/sc117-2df0440d/index.html) · [样本](reports/sc117-2df0440d/samples.csv) · [运行记录](bench/sc117-abba-2df0440d/) |
 | 1.9.1 解码拆分 | [报告](reports/sc117-decode-8f16763d/README.md) · [六份独立补丁](bench/picks-191/patches/) |
 | SC117 与 OpenUncensored 的单行配对 | [最终报告](reports/moe-q4k-191/README.md) · [104 次测量](reports/moe-q4k-191/samples.csv) · [日志与脚本](bench/pair191/) |
+
+## Qwen4 合并 Q 投影
+
+**收益有限，停止推进，未合入 `m2max`。** 38 核 M2 Max 上，SC117 和 OpenUncensored 的预填充吞吐合计在首轮和复测都提升 0.72%，合成日志提示提升 0.89%。复测两套权重分别提升 0.85% 和 0.60%。上游原生 GPU 合并 Q/K/V 的复测合计基本持平。856 次冷请求含 768 次正式计时，同一计算模式下的首步全词表 logits 与后续 token 一致。
+
+[实验分支](https://github.com/yeli19950109/splash-m2/tree/archive/m2max-q-projection-191-20261223) 基于 `m2max` 的 `bc2cf783`，包含合并查询头的 `1b6c6a4b` 和记录三组对照的 `02e34e33`。在 `bc2cf783` 应用[完整补丁](patches/02e34e33-q-projection-191.patch)可还原归档文件树。上游 `8f16763d` 的原生 GPU 方案和移植门控方案均在[复现说明](https://github.com/yeli19950109/splash-m2/blob/02e34e337639b3167eee7c6e18d6d2c24f6522ed/docs/q-projection-191/METHODS.md)中，分开使用。
 
 ## G8 INT8 KV 128 线程 HalfStage
 
