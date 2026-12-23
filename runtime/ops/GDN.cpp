@@ -160,11 +160,13 @@ bool GdnPrefillPlan::inBlocks(const GdnShape &shape, uint32_t rows) const noexce
   return rows >= blockRows && BlockLayout(shape, rows, accelerators).fits();
 }
 
-void GDN::addPrefill(metal::CommandGraph &graph, const metal::MetalBackend &backend,
-                     GdnPrefillBuffers buffers, GdnShape shape, uint32_t tokens,
-                     GdnStateFormat state, GdnHeadOrder order,
-                     std::span<const GdnPrefillCapture> captures, bool codes, GdnPrefillPlan plan,
-                     const std::function<void()> &beforeGate) {
+namespace {
+
+void encodePrefill(metal::CommandGraph &graph, const metal::MetalBackend &backend,
+                   const GdnPrefillBuffers &buffers, GdnShape shape, uint32_t tokens,
+                   GdnStateFormat state, GdnHeadOrder order,
+                   std::span<const GdnPrefillCapture> captures, bool codes, GdnPrefillPlan plan,
+                   const auto &beforeGate) {
   if (!tokens || !validFormat(state))
     throw std::invalid_argument("invalid GDN prefill geometry");
   const CompiledGdn &kernel = compiledGdn(shape);
@@ -279,10 +281,27 @@ void GDN::addPrefill(metal::CommandGraph &graph, const metal::MetalBackend &back
     recurrent = recurrentOut;
     begin = end;
   }
-  if (beforeGate) beforeGate();
+  beforeGate();
   graph.add(gate, {buffers.recurrentRows, buffers.packed, buffers.mixerNorm.buffer, buffers.hidden},
             GDNGatePrefillParams{headFlags(shape, order)}, {uint64_t{tokens} * shape.valueHeads, 1, 1},
             {128, 1, 1});
+}
+
+} // namespace
+
+void GDN::addPrefill(metal::CommandGraph &graph, const metal::MetalBackend &backend,
+                     GdnPrefillBuffers buffers, GdnShape shape, uint32_t tokens,
+                     GdnStateFormat state, GdnHeadOrder order,
+                     std::span<const GdnPrefillCapture> captures, bool codes, GdnPrefillPlan plan) {
+  encodePrefill(graph, backend, buffers, shape, tokens, state, order, captures, codes, plan, [] {});
+}
+
+void GDN::addPrefillWithGateJoin(metal::CommandGraph &graph, const metal::MetalBackend &backend,
+                                 GdnPrefillBuffers buffers, GdnShape shape, uint32_t tokens,
+                                 GdnStateFormat state, GdnHeadOrder order,
+                                 std::span<const GdnPrefillCapture> captures, bool codes,
+                                 const std::function<void()> &join, GdnPrefillPlan plan) {
+  encodePrefill(graph, backend, buffers, shape, tokens, state, order, captures, codes, plan, join);
 }
 
 PreparedInput GDN::addDecode(metal::CommandGraph &graph, GdnDecodeBuffers buffers,

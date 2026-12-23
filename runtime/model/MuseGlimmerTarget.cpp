@@ -27,7 +27,7 @@ std::vector<metal::MetalBuffer> MuseGlimmerTarget::addPrefill(metal::CommandGrap
                                                               std::span<const QwenTargetPrefillChunk> chunks,
                                                               const kv::PageStorage &kv, SpilledKvReads &spilled,
                                                               QwenPrefillLayers layers, ops::AneFfn *aneFfn,
-                                                           ops::AneMixer *aneMixer) {
+                                                              ops::AneMixer *aneMixer) {
   std::vector<PrefillStep> steps = prefillSteps<PrefillStep>(graph, chunks, kv, spilled, layers, aneFfn, aneMixer);
   for (PrefillStep &step : steps) {
     planAttention(step);

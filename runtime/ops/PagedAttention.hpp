@@ -509,8 +509,15 @@ public:
                                     const metal::MetalBuffer &statistics,
                                     std::span<const kv::ChunkedPrefillParams> sequences, const LaneTable &pageTables,
                                     std::span<const AttentionHistory> histories, const AttentionRows &rows,
-                                    const AttentionOutputRows &output, metal::MetalBuffer sinks = {},
-                                    std::function<void()> beforeReduce = {});
+                                    const AttentionOutputRows &output, metal::MetalBuffer sinks = {});
+  // Join once before the first dispatch that reads gates. A chunk's split
+  // may apply its gates directly, while the ordinary split leaves them to the reduce.
+  static PreparedInput addAttentionWithGateJoin(
+      metal::CommandGraph &graph, const AttentionPlan &plan, metal::MetalBuffer queries,
+      const metal::MetalBuffer &partials, const metal::MetalBuffer &statistics,
+      std::span<const kv::ChunkedPrefillParams> sequences, const LaneTable &pageTables,
+      std::span<const AttentionHistory> histories, const AttentionRows &rows, const AttentionOutputRows &output,
+      metal::MetalBuffer sinks, const std::function<void()> &join);
   // One dispatch of the block lists of up to a batch of sequences of a
   // command's rows (`rows`, whose tree it does not read), whose block masks
   // are rows of `mask`, one a packed row, `maskWords` words each

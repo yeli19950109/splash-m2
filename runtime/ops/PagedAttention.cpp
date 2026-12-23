@@ -668,13 +668,14 @@ void PagedAttention::addStepSplits(metal::CommandGraph &graph, const AttentionPl
             {SPLASH_ATTENTION_MAXIMUM_SPLITS, 1, 1});
 }
 
-PreparedInput PagedAttention::addAttention(metal::CommandGraph &graph, const AttentionPlan &plan,
-                                           metal::MetalBuffer queries, const metal::MetalBuffer &partials,
-                                           const metal::MetalBuffer &statistics,
-                                           std::span<const kv::ChunkedPrefillParams> sequences,
-                                           const LaneTable &pageTables, std::span<const AttentionHistory> histories,
-                                           const AttentionRows &rows, const AttentionOutputRows &output,
-                                           metal::MetalBuffer sinks, std::function<void()> beforeReduce) {
+namespace {
+
+PreparedInput encodeAttention(metal::CommandGraph &graph, const AttentionPlan &plan,
+                               const metal::MetalBuffer &queries, const metal::MetalBuffer &partials,
+                               const metal::MetalBuffer &statistics,
+                               std::span<const kv::ChunkedPrefillParams> sequences, const LaneTable &pageTables,
+                               std::span<const AttentionHistory> histories, const AttentionRows &rows,
+                               const AttentionOutputRows &output, const metal::MetalBuffer &sinks, auto beforeReduce) {
   const CommandRows command = commandRows(sequences, plan.layout);
   const std::span<const AttentionPlan::Sequence> planned = plan.sequences();
   if (planned.size() != sequences.size() || histories.size() != sequences.size())
@@ -753,14 +754,6 @@ PreparedInput PagedAttention::addAttention(metal::CommandGraph &graph, const Att
   // partial slots. Every split reaches the command's page tables.
   // A piece of an Apple7/8 sequence's tiles, from `pieceTile` on, is a
   // dispatch's alone.
-  // A chunk can gate its output in the split itself. Join before the first
-  // dispatch that consumes gates, once across all sequences and passes.
-  const auto joinGates = [&] {
-    if (beforeReduce) {
-      beforeReduce();
-      beforeReduce = {};
-    }
-  };
   const auto encode = [&](const AttentionPlan::Dispatch &dispatch, SplashKvLayer layer, uint32_t firstSlot,
                           std::optional<uint32_t> pieceTile = std::nullopt) {
     kv::AttentionParams params{.sequences = dispatch.sequences,
@@ -818,7 +811,7 @@ PreparedInput PagedAttention::addAttention(metal::CommandGraph &graph, const Att
                 metal::IndirectGrid{rows.splits, offsetof(SplashAttentionSplits, threadgroups)}, threads);
       graph.alsoBind(rows.splits);
       graph.addresses(pageTables);
-      joinGates();
+      beforeReduce();
       graph.add(reducePipeline, std::move(reduce), params, plan.reduceGroups(dispatch), headThreads(plan.layout));
       graph.alsoBind(rows.splits);
       return slot;
@@ -829,7 +822,7 @@ PreparedInput PagedAttention::addAttention(metal::CommandGraph &graph, const Att
     graph.add(splitPipeline, std::move(split), params, plan.splitGroups(dispatch), threads);
     if (!plan.sparse) graph.alsoBind(listed);
     graph.addresses(pageTables);
-    joinGates();
+    beforeReduce();
     graph.add(reducePipeline, std::move(reduce), params, plan.reduceGroups(dispatch), headThreads(plan.layout));
     if (!plan.sparse) graph.alsoBind(listed);
     return slot;
@@ -889,7 +882,8 @@ PreparedInput PagedAttention::addAttention(metal::CommandGraph &graph, const Att
       split.push_back(sinks);
       reduce.push_back(sinks);
     }
-    joinGates();
+    // The split itself gates the output of single-split sequences.
+    beforeReduce();
     for (; params.pass < passes; ++params.pass) {
       graph.add(std::string(plan.splitPipeline()), split, params, plan.splitGroups(dispatch), headThreads(plan.layout));
       graph.addresses(pageTables);
@@ -940,6 +934,31 @@ PreparedInput PagedAttention::addAttention(metal::CommandGraph &graph, const Att
     }
   }
   return table ? PreparedInput{output.hidden, output.input} : PreparedInput{};
+}
+
+} // namespace
+
+PreparedInput PagedAttention::addAttention(metal::CommandGraph &graph, const AttentionPlan &plan,
+                                           metal::MetalBuffer queries, const metal::MetalBuffer &partials,
+                                           const metal::MetalBuffer &statistics,
+                                           std::span<const kv::ChunkedPrefillParams> sequences,
+                                           const LaneTable &pageTables, std::span<const AttentionHistory> histories,
+                                           const AttentionRows &rows, const AttentionOutputRows &output,
+                                           metal::MetalBuffer sinks) {
+  return encodeAttention(graph, plan, queries, partials, statistics, sequences, pageTables, histories, rows, output,
+                         sinks, [] {});
+}
+
+PreparedInput PagedAttention::addAttentionWithGateJoin(
+    metal::CommandGraph &graph, const AttentionPlan &plan, metal::MetalBuffer queries,
+    const metal::MetalBuffer &partials, const metal::MetalBuffer &statistics,
+    std::span<const kv::ChunkedPrefillParams> sequences, const LaneTable &pageTables,
+    std::span<const AttentionHistory> histories, const AttentionRows &rows, const AttentionOutputRows &output,
+    metal::MetalBuffer sinks, const std::function<void()> &join) {
+  return encodeAttention(graph, plan, queries, partials, statistics, sequences, pageTables, histories, rows, output, sinks,
+                         [&join, joined = false]() mutable {
+                           if (!std::exchange(joined, true)) join();
+                         });
 }
 
 void PagedAttention::addBlockLists(metal::CommandGraph &graph, const metal::MetalBuffer &mask, uint32_t maskWords,

@@ -2442,6 +2442,32 @@ void bufferExtents(metal::MetalBackend &backend, uint32_t queryHeads, kv::Layout
   const ops::AttentionWorkspace every = plan.workspace(), last = tails.workspace();
   const metal::MetalBuffer partials = allocate(backend, std::max(every.partialsBytes, last.partialsBytes)),
                            statistics = allocate(backend, std::max(every.statisticsBytes, last.statisticsBytes));
+  // Different layer placements force separate dispatches. In the tiled
+  // plan the first reduce reads the gates. In a chunk the split can read
+  // them directly. Both sequences share one join in either plan.
+  const auto checkGateJoin = [&](const ops::AttentionPlan &attention) {
+    auto separate = histories;
+    separate[1].kv.offset = 4096;
+    const auto workspace = attention.workspace();
+    const auto sums = allocate(backend, workspace.partialsBytes), stats = allocate(backend, workspace.statisticsBytes);
+    const ops::AttentionOutputRows output{packed, allocate(backend, uint64_t{rows} * width * 2)};
+    metal::CommandGraph plain, graph;
+    (void)ops::PagedAttention::addAttention(plain, attention, staging, sums, stats, sequences, tables, separate,
+                                            command, output);
+    uint32_t joins = 0;
+    (void)ops::PagedAttention::addAttentionWithGateJoin(
+        graph, attention, staging, sums, stats, sequences, tables, separate, command, output, {}, [&] {
+          ++joins;
+          require(attention.chunk ? graph.dispatches().empty()
+                                  : graph.dispatches().size() == 1 &&
+                                        graph.dispatches().front().pipelineName == attention.splitPipeline(),
+                  "attention mixer did not join before the first gate reader");
+        });
+    require(joins == 1 && graph.dispatches().size() == plain.dispatches().size() &&
+                graph.dispatches().size() >= 2, "attention mixer must join once for both sequences");
+  };
+  checkGateJoin(plan);
+  checkGateJoin(planOf(sequences, ops::StepKind::Prefill, queryHeads, layout));
   test::requireExtents(backend,
                        Extents{{0, gateRows(rows), 2, "attention gate"}, {1, uint64_t{2} * width * 2, 2, "attention hidden"}},
                        [&](metal::CommandGraph &graph, const Buffers &b) {

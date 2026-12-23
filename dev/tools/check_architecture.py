@@ -233,8 +233,8 @@ NOTE_ALLOWANCE: dict[str, int] = {
 # them; why each raise was made is in the git log of this line.
 # The Apple7/8 port adds 296 over upstream's 37,316 (counted on the 1.9.0
 # base: 37,246 -> 37,542, first 278 at 1.8.2, 18 more in the port to 1.9.0).
-# The M2 Max branch adds 47 lines for ANE mixer startup, idle release and restore.
-ENGINE_LINE_BUDGET = 37_661
+# FP16 mixer startup, cache separation, status and memory accounting add 61.
+ENGINE_LINE_BUDGET = 37_675
 C_LIKE_SUFFIXES = SOURCE_SUFFIXES | {".swift"}
 HASH_COMMENT_SUFFIXES = {"", ".sh", ".bash", ".fish", ".mk", ".yml", ".yaml", ".toml"}
 C_LIKE_COMMENT = re.compile(

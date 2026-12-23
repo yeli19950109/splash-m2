@@ -136,6 +136,8 @@ struct ModelMemoryFootprint final {
   // restore warmup caches beside the lanes its decodes warmed
   // (EngineMemoryPlan::warmup).
   uint64_t restoreStateBytes = 0;
+  // The prefill mixer's Neural Engine surfaces, separate from the FFN split.
+  uint64_t aneMixerBytes = 0;
 };
 
 // What a spill-capable target plans for long requests' K/V on the SSD cache
@@ -320,6 +322,7 @@ struct EngineMemoryBreakdown {
   uint64_t pipelineReserveBytes = 0;
   uint64_t runtimeOverheadReserveBytes = 0;
   uint64_t aneFfnBytes = 0;
+  uint64_t aneMixerBytes = 0;
   uint64_t stateStagingBytes = 0;
   uint64_t streamedTableBytes = 0;
   uint64_t hostHeldBackBytes = 0;

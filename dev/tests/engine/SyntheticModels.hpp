@@ -118,7 +118,7 @@ inline constexpr uint32_t kMoeLayers = 8;
 // The start sizes streamed stores before deciding whether the optional
 // Neural Engine buffers fit. A roomy start's final plan includes them.
 inline uint64_t minimumBeforeAne(const engine::EngineMemoryBreakdown &budget) {
-  return budget.minimumRequiredBytes - budget.aneFfnBytes;
+  return budget.minimumRequiredBytes - budget.aneFfnBytes - budget.aneMixerBytes;
 }
 
 // A MoE model under root whose weights load: the planned model's draft and
