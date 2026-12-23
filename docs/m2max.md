@@ -1,5 +1,7 @@
 # m2max · M2 Max 实机对照
 
+> 本页记录原 `m2max` 的测试。实验分支移植了新版 #142，默认关闭 Mixer。配置和对照数据见 [ANE 预填充实验](m2max-ane142.md)。
+
 2026-12-23，Apple M2 Max，38 核 GPU、64 GiB 统一内存，macOS 27.4。基线为 paperniuk/splash 的 `apple7-m1-1.9.1`（`8f16763d`）。[逐请求数据](m2max-samples.csv)只记录计时与摘要，不含模型、用户数据目录或推理输出正文。
 
 ## 分支保留的改动

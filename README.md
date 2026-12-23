@@ -1,9 +1,11 @@
-> **Splash for M1/M2 Macs · M2 Max branch**
+> **Splash for M1/M2 Macs · M2 Max ANE experiment**
 > This community build of [Inco's Splash](https://github.com/incoai/splash) follows
 > [paperniuk's Apple7/8 port](https://github.com/paperniuk/splash/tree/apple7-m1-1.9.1).
-> It adds selective single-row MoE pairing, Neural Engine prefill gates and code lookup
-> for JSON and diffs. Keep the server and engine together for native protocol 21.
-> See the [M2 Max measurements](docs/m2max.md) for the tested configurations.
+> This branch tests the revised Qwen prefill mixer from [#142](https://github.com/paperniuk/splash/pull/142).
+> It defaults to GPU mixer projections. Set `SPLASH_ANE_MIXER=1` for V/Q and gates.
+> See the [comparison with m2max](docs/m2max-ane142.md) for settings and measurements.
+> Single-row MoE pairing and JSON and diff lookup are unchanged. Keep the server
+> and engine together for native protocol 21.
 >
 > - The base release is [Splash 1.9.1](docs/release-notes/1.9.1.md) for Apple7/8 GPUs.
 >   [Upstream M1/M2 packages](https://github.com/paperniuk/splash/releases) follow the base port.

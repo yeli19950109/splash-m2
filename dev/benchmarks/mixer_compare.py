@@ -15,9 +15,8 @@ import os
 import subprocess
 from pathlib import Path
 
-from tokenizers import Tokenizer
-
 from dev.benchmarks.logit_compare import compare
+from tokenizers import Tokenizer
 
 ROOT = Path(__file__).resolve().parents[2]
 TEXTS = [ROOT / "docs" / name for name in ("models.md", "server.md", "internals.md")]
