@@ -1,6 +1,6 @@
-# m2max-clean · M2 Max 实机对照
+# m2max · M2 Max 实机对照
 
-2026-12-23，Apple M2 Max，38 核 GPU、64 GiB 统一内存，macOS 27.4。基线为 paperniuk/splash 的 `apple7-m1-1.9.1`（`8f16763d`）。[逐请求数据](m2max-clean-samples.csv)只记录计时与摘要，不含模型、用户数据目录或推理输出正文。
+2026-12-23，Apple M2 Max，38 核 GPU、64 GiB 统一内存，macOS 27.4。基线为 paperniuk/splash 的 `apple7-m1-1.9.1`（`8f16763d`）。[逐请求数据](m2max-samples.csv)只记录计时与摘要，不含模型、用户数据目录或推理输出正文。
 
 ## 分支保留的改动
 
@@ -32,9 +32,9 @@ SC117 UD-Q4_K_XL，固定 `--verify-rows all`，数字序列输出 64 个 token�
 | 标记 | 版本 |
 |---|---|
 | U | 上游 `8f16763d` |
-| O | 现有安装的 `m2max` 原生二进制及配套协议，`3bf845df` |
+| O | 测试时安装的旧版，现为 `m2max-legacy`，`3bf845df` |
 | W | 原工作区版本，`3bf845df` 替换为 `8f16763d` 的 `paged_attention_sgf.h`、`sparse_attention_sgf.h` 和 `sparse_attention.metal` |
-| C | `m2max-clean` 的运行时代码，`d119477d` |
+| C | `m2max` 的运行时代码，`d119477d` |
 
 SC117 以 U、O、W、C、C、W、O、U 运行，OpenUncensored 以 C、W、O、U、U、O、W、C 运行。两个模型各测约 512、4K 输入的数字序列和代码生成，SC117 增加约 16K 输入的数字序列。每次生成 256 个 token。另测将同一段 Python 源码写入 JSON，单列耗时并校验内容。不同模型的请求组合不同，只在同一模型内比较。
 

@@ -3,6 +3,11 @@
 Release archives contain no Hugging Face credentials.
 Users accessing private models supply their own `HF_TOKEN` or Hugging Face login.
 
+On the `m2max` branch, `make package` uses the base M1 port's version and
+the short Git commit ID, giving `1.9.1-m2max-<commit>` for the current port.
+If the checkout has no M1 tag, the base defaults to 1.9.1. Set
+`RELEASE_VERSION` explicitly for a tagged release.
+
 Release versions are three-part, `x.y.z`, with no `v` prefix: after `1.5.0`
 comes `1.5.1` for a fix or `1.6.0` for a feature. Use the same version in all
 three commands:

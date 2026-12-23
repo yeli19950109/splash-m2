@@ -1,6 +1,12 @@
 # Holds the hash of the development requirements last installed.
 DEV_STAMP = $(VENV)/.dev-requirements-installed
+# Use the base port's version and this checkout's commit for local M2 Max builds.
+ifeq ($(shell git branch --show-current 2>/dev/null),m2max)
+M2MAX_BASE_TAG = $(shell git describe --tags --abbrev=0 --match '*-m1*' 2>/dev/null)
+RELEASE_VERSION ?= $(firstword $(subst -, ,$(M2MAX_BASE_TAG)) 1.9.1)-m2max-$(shell git rev-parse --short=8 HEAD)
+else
 RELEASE_VERSION ?= $(shell git describe --tags --always)
+endif
 # The release archive's name holds both (package.archive_name).
 PACKAGE_ARGS = --version "$(RELEASE_VERSION)" --macos-min "$(MACOS_MIN_VERSION)"
 
