@@ -1,0 +1,52 @@
+diff --git a/dev/tests/engine/gguf_moe_test.mm b/dev/tests/engine/gguf_moe_test.mm
+index 8878f04860127b97a01aa71cf32708c5aaf57cfe..b03fb459a4e5639023a46b3f6ffb1129a66f28a2 100644
+--- a/dev/tests/engine/gguf_moe_test.mm
++++ b/dev/tests/engine/gguf_moe_test.mm
+@@ -1822,18 +1822,16 @@ int moe(MetalBackend &backend) {
+   // Exercise the direct single-row pass and the gathered fallback on
+   // identical expert selections. A shared expert can have another format.
+   if (mmaTiles(backend) && kSharedSlices == 1 && kHidden >= 512 && kHidden % 256 == 0) {
+-    for (const auto [routed, shared] : {std::pair{Q4K, Q4K}, {Q6K, Q4K}, {IQ4XS, IQ4XS}, {Q4K, IQ4XS}}) {
+-      const Model m = makeModel(backend, shape, {routed, routed, Q40, shared, shared, Q40}, rng);
+-      std::map<std::pair<uint32_t, uint32_t>, GateUp> products;
+-      Stats stats;
+-      MoeConfig config = moeConfig(backend, MoeExpertTile::M8);
+-      const auto run = [&](bool paired) {
+-        config.pairSingleRow = paired;
+-        return runPlan(backend, m, b, MoE::plan(shape, 1, config), products, stats, formatNames(m));
+-      };
+-      const MoeRun gathered = run(false);
+-      failures += compareRepeat(gathered, run(true), formatNames(m) + " paired and gathered");
+-    }
++    const Model m = makeModel(backend, shape, {Q4K, Q4K, Q40, Q80, Q80, Q40}, rng);
++    std::map<std::pair<uint32_t, uint32_t>, GateUp> products;
++    Stats stats;
++    MoeConfig config = moeConfig(backend, MoeExpertTile::M8);
++    const auto run = [&](bool paired) {
++      config.pairSingleRow = paired;
++      return runPlan(backend, m, b, MoE::plan(shape, 1, config), products, stats, formatNames(m));
++    };
++    const MoeRun gathered = run(false);
++    failures += compareRepeat(gathered, run(true), formatNames(m) + " paired and gathered");
+   }
+   // A down projection of the formats whose superblocks span 256 of its inputs, Q4_K and Q6_K: Qwen's
+   // expert formats, spanning more than one of them. Rows of 512 inputs hold two, and a GGUF stores no such
+diff --git a/runtime/ops/MoE.cpp b/runtime/ops/MoE.cpp
+index d63450fe9fd158fd8a38008a08c70a8c2578f581..a58dce15b82aac3d746b14535988761147c76af5 100644
+--- a/runtime/ops/MoE.cpp
++++ b/runtime/ops/MoE.cpp
+@@ -166,12 +166,8 @@ bool pairedInput(const MoePlan &plan, const BlockMoeWeights &weights) {
+       plan.configuration().ggufTile != MoeGgufTile::Mma || shape.sharedSlices != 1 || shape.gateSoftcap ||
+       shape.hiddenSize % 64 != 0)
+     return false;
+-  const auto supported = [](uint32_t f) {
+-    return f == GGUF_FMT_Q4K || f == GGUF_FMT_Q6K || f == GGUF_FMT_IQ4XS;
+-  };
+-  return weights.gate.routed.formatId == weights.up.routed.formatId &&
+-         weights.gate.shared.formatId == weights.up.shared.formatId &&
+-         supported(weights.gate.routed.formatId) && supported(weights.gate.shared.formatId);
++  return weights.gate.routed.formatId == GGUF_FMT_Q4K && weights.up.routed.formatId == GGUF_FMT_Q4K &&
++         weights.gate.shared.formatId == GGUF_FMT_Q80 && weights.up.shared.formatId == GGUF_FMT_Q80;
+ }
+ 
+ // The expert passes over the grouped tiles `range` names (MOE_TILES_*), each

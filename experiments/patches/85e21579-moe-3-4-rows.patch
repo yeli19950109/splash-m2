@@ -1,0 +1,450 @@
+diff --git a/dev/benchmarks/gguf_moe_benchmark.mm b/dev/benchmarks/gguf_moe_benchmark.mm
+index bfdac0ff2d8edaabb57a94e2bcf5b5325643f79f..300cf425e3b77bebd9d58421b4b3d92c67d031e2 100644
+--- a/dev/benchmarks/gguf_moe_benchmark.mm
++++ b/dev/benchmarks/gguf_moe_benchmark.mm
+@@ -177,14 +177,16 @@ int timing(MetalBackend &backend, const MoeShape &shape, uint32_t rounds, bool i
+     std::sort(samples.begin(), samples.end());
+     return samples[samples.size() / 2];
+   };
+-  const auto columnShare = [&](const Layers &l) {
++  const auto columnShare = [&](const Layers &l, const MoePlan &plan) {
+     uint64_t tiles = 0, column = 0;
++    const bool mma = plan.configuration().ggufTile == splash::ops::MoeGgufTile::Mma;
++    const uint32_t tileRows = plan.tileRows();
+     for (const MoeBuffers &b : l.buffers) {
+       const uint32_t count = *static_cast<const uint32_t *>(b.scratch.tileCount.contents());
+       const auto *descriptors = static_cast<const MoeTileDescriptor *>(b.scratch.tileDescriptors.contents());
+       tiles += count;
+       for (uint32_t t = 0; t < count; ++t)
+-        column += moe_column_tile(descriptors, t);
++        column += mma ? moe_mma_column_tile(descriptors, t, tileRows) : moe_column_tile(descriptors, t);
+     }
+     return 100.0 * column / tiles;
+   };
+@@ -223,9 +225,10 @@ int timing(MetalBackend &backend, const MoeShape &shape, uint32_t rounds, bool i
+         ms[0] = (ms[0] + time(one)) / 2;
+         const double live = liveTiles(one);
+         const splash::ops::MoeConfig plan = plans.moe(shape, routerFormat, rows, splash::ops::StepKind::Decode).configuration();
++        const MoePlan decodePlan = plans.moe(shape, routerFormat, rows, splash::ops::StepKind::Decode);
+         printf("  %4u | %s | %5.1f | %5.1f, %5.1f | %3.0f%% | %.4f | %.4f | %.4f | %.4f | %.3f, %.3f, %.3f | %u/%u\n", rows,
+                routing == Routing::Random ? "random" : "pooled", live, I / GGUF_STAGED_COLUMNS * live / cores,
+-               H / GGUF_TILE_COLUMNS * live / cores, columnShare(one), ms[0], ms[1], ms[2], ms[3], ms[1] / ms[0],
++               H / GGUF_TILE_COLUMNS * live / cores, columnShare(one, decodePlan), ms[0], ms[1], ms[2], ms[3], ms[1] / ms[0],
+                ms[2] / ms[0], ms[3] / ms[0], unsigned(plan.gateUpPartitions), unsigned(plan.downPartitions));
+       }
+     return 0;
+@@ -341,10 +344,11 @@ int timing(MetalBackend &backend, const MoeShape &shape, uint32_t rounds, bool i
+   for (const uint32_t rows : {1u, 2u, 4u, 8u, 16u, 24u, 32u}) {
+     printf("  decode %2u rows:", rows);
+     for (const Routing routing : {Routing::Random, Routing::Pooled}) {
+-      const Layers l = layers(plans.moe(shape, routerFormat, rows, splash::ops::StepKind::Decode), routing);
++      const MoePlan decodePlan = plans.moe(shape, routerFormat, rows, splash::ops::StepKind::Decode);
++      const Layers l = layers(decodePlan, routing);
+       const double ms = time(l), passes = passesTime(l), bytes = streamedBytes(l, rows);
+       printf(" | %s %.4f (%2.0f%% column, %3.0f GB/s; passes %.4f, %3.0f GB/s)",
+-             routing == Routing::Random ? "random" : "pooled", ms, columnShare(l), bytes / (ms * 1e6), passes,
++             routing == Routing::Random ? "random" : "pooled", ms, columnShare(l, decodePlan), bytes / (ms * 1e6), passes,
+              bytes / (passes * 1e6));
+     }
+     printf("\n");
+diff --git a/dev/tests/engine/gguf_moe_test.mm b/dev/tests/engine/gguf_moe_test.mm
+index 34a5f42389fb25fe577c708ded4507b473bc50bf..edc4be6823b684b805a9d8f4dc142db0455347f2 100644
+--- a/dev/tests/engine/gguf_moe_test.mm
++++ b/dev/tests/engine/gguf_moe_test.mm
+@@ -877,8 +877,8 @@ void checkGrouping(const MoeScratch &scratch, const MoePlan &plan, const std::st
+ // expert, routed or shared, has a projection in a format they run there apart from their MMA tiles
+ // (moe_mma_column_format).
+ bool columnTile(const MoeTileDescriptor *tiles, uint32_t t, uint32_t tileRows, MoeGgufTile tile, const Model &m) {
+-  if (!moe_column_tile(tiles, t)) return false;
+-  if (tile == MoeGgufTile::Staged) return true;
++  if (tile == MoeGgufTile::Staged) return moe_column_tile(tiles, t);
++  if (!moe_mma_column_tile(tiles, t, tileRows)) return false;
+   const auto first = m.formats.begin() + (tiles[t].expert == kExperts ? 3 : 0);
+   return std::any_of(first, first + 3, [&](gguf_reference::Fmt f) { return moe_mma_column_format(f, tileRows); });
+ }
+diff --git a/runtime/metal/abi/MoE.h b/runtime/metal/abi/MoE.h
+index 02c7161fd01c3d1cdf938eebacb1dae8550d6018..4282e7b4bc869a8b0788d77948277a8799b74c9b 100644
+--- a/runtime/metal/abi/MoE.h
++++ b/runtime/metal/abi/MoE.h
+@@ -83,6 +83,19 @@ inline bool moe_column_tile(Tiles tiles, uint32_t t) {
+   return tiles[t].rows <= GGUF_COLUMN_ROWS && (t == 0 || tiles[t - 1].expert != tiles[t].expert);
+ }
+ 
++// Apple7/8's 8-row MMA expert passes run an expert's only tile of at most
++// MOE_MMA_COLUMN_ROWS live rows on their compact register column path
++// (kernels/shared/moe_gguf_mma.metal), avoiding padded 8-row staged MMAs and
++// per-step threadgroup barriers on 3- and 4-row tiles while keeping 32-row
++// prefill passes and Apple9+ staged passes on GGUF_COLUMN_ROWS.
++#define MOE_MMA_COLUMN_ROWS 4u
++
++template <typename Tiles>
++inline bool moe_mma_column_tile(Tiles tiles, uint32_t t, uint32_t tile_rows) {
++  const uint32_t limit = tile_rows == 8 ? MOE_MMA_COLUMN_ROWS : GGUF_COLUMN_ROWS;
++  return tiles[t].rows <= limit && (t == 0 || tiles[t - 1].expert != tiles[t].expert);
++}
++
+ // Whether Apple7/8's MMA expert passes (kernels/shared/moe_gguf_mma.metal) of `tile_rows`-row tiles run a projection
+ // in `format` on the column tile of a moe_column_tile tile, rather than the 8-row MMA: Q2_0 in every pass, IQ2_XXS,
+ // IQ2_S, MLX affine 4-bit (group 64), NVFP4 (either block size), IQ4_NL, Q4_K, IQ4_XS and Q6_K in the 8-row (decode)
+diff --git a/runtime/metal/kernels/shared/moe_gguf_mma.metal b/runtime/metal/kernels/shared/moe_gguf_mma.metal
+index babb3d3ae6f54768f67d3952d1e58599ccce1223..ac05e12fbd3cd330fb67ca675e8a766b2f085976 100644
+--- a/runtime/metal/kernels/shared/moe_gguf_mma.metal
++++ b/runtime/metal/kernels/shared/moe_gguf_mma.metal
+@@ -115,26 +115,185 @@ template <ushort Rows, uint Count> inline bool moe_mma_split_pass() {
+     all = all && moe_mma_split_format(kMmaMoeFormat2, Rows) && moe_mma_split_format(kMmaMoeFormat3, Rows);
+   return all;
+ }
+-template <class F, class RowInput>
+-inline void moe_mma_column_dot(RowInput row_input, uint rows, uint K, MoeGgufSegment s, uint column,
+-                               threadgroup half2 *table, thread float (&sums)[GGUF_COLUMN_ROWS]) {
+-  column_dot_rows_independent<F, GGUF_COLUMN_ROWS, true>(row_input, rows, K, s.w0, s.w1, s.meta,
+-                                                        column, 0, K / 32, table, sums);
++template <ushort Rows>
++constant constexpr ushort kMmaColumnRows = Rows == 8 ? MOE_MMA_COLUMN_ROWS : GGUF_COLUMN_ROWS;
++
++template <ushort MaxRows, class Store>
++inline void moe_store_column_sums(thread const float (&sums)[MaxRows], uint rows, Store store) {
++#pragma unroll
++  for (ushort row = 0; row < MaxRows; ++row)
++    if (row < rows) store(row, sums[row]);
++}
++
++// Low-register multi-row column GEMV (BcastRows = 2 or 4) for Apple7/8 MoE tiles:
++// 1. Coalesces activation reads across the simdgroup (one scalar bfloat per lane when !SplitHalf, one bfloat2 per lane
++//    when SplitHalf) and broadcasts elements via SIMD shuffle/broadcast, cutting live activation registers from 16*R to
++//    R (or 2*R) scalars.
++// 2. Consumes each chunk's `lo` half4 immediately while parking only `hi_v[4]` (8 regs instead of 16), then issues the
++//    software-pipelined next-group payload load once `w` dies, keeping total kernel registers below Apple8's cliff while
++//    preserving column_dot's exact per-row summation order bit for bit.
++template <class F, ushort BcastRows, bool Fp4Raw, bool SplitHalf>
++inline void moe_column_dot_bcast(device const bfloat *input_base, uint4 row_offsets, uint input_size, device uchar *w0,
++                                 device uchar *w1, device uchar *meta, uint column, uint lane, uint g_begin, uint g_end,
++                                 threadgroup half2 *tl, thread float (&sums)[BcastRows]) {
++  const uint groups = input_size / 32, units = groups / F::MetaGroups;
++  const uint plane_tile = column / QUANT_TILE_ROWS, plane_row = column % QUANT_TILE_ROWS;
++  device uchar *tw0 = w0 + (ulong(plane_tile) * groups * QUANT_TILE_ROWS + plane_row) * F::P0;
++  device uchar *tw1 = w1 + (ulong(plane_tile) * groups * QUANT_TILE_ROWS + plane_row) * F::P1;
++  device uchar *tmeta = meta + (ulong(plane_tile) * units * QUANT_TILE_ROWS + plane_row) * F::MetaBytes;
++#pragma unroll
++  for (ushort r = 0; r < BcastRows; ++r) sums[r] = 0.0f;
++  if (g_begin >= g_end) return;
++  const uint offs[4] = {row_offsets.x, row_offsets.y, row_offsets.z, row_offsets.w};
++  typename F::Payload w =
++      F::load(tw0 + ulong(g_begin) * QUANT_TILE_ROWS * F::P0, tw1 + ulong(g_begin) * QUANT_TILE_ROWS * F::P1);
++  typename F::Meta m = F::loadMeta(tmeta + ulong(g_begin / F::MetaGroups) * QUANT_TILE_ROWS * F::MetaBytes);
++  const ushort half_base = ushort(lane & 16u), half_sub = ushort(lane & 15u);
++  for (uint g = g_begin; g < g_end; ++g) {
++    float x_one[BcastRows];
++    float2 x_pair[BcastRows];
++#pragma unroll
++    for (ushort r = 0; r < BcastRows; ++r) {
++      device const bfloat *xr = input_base + ulong(offs[r]) + g * 32;
++      if constexpr (SplitHalf)
++        x_pair[r] = float2(*reinterpret_cast<device const bfloat2 *>(xr + half_sub * 2));
++      else
++        x_one[r] = float(xr[lane]);
++    }
++    const auto x_at = [&](ushort r, ushort k) __attribute__((always_inline)) -> float {
++      if constexpr (SplitHalf) {
++        const float2 p = simd_shuffle(x_pair[r], ushort(half_base | (k >> 1)));
++        return (k & 1) ? p.y : p.x;
++      } else {
++        return simd_broadcast(x_one[r], k);
++      }
++    };
++    float group_sum[BcastRows];
++#pragma unroll
++    for (ushort r = 0; r < BcastRows; ++r) group_sum[r] = 0.0f;
++    half4 hi_v[4];
++    float2 scale = float2(0.0f);
++    if constexpr (kFp4Raw<F, Fp4Raw>) {
++      scale = F::coef(m, ushort(g % F::MetaGroups)).s;
++#pragma unroll
++      for (ushort c = 0; c < 4; ++c) {
++        const uchar4 b = as_type<uchar4>(F::indices(F::chunk(w, c)));
++        const float4 wv = float4(half4(tl[b.x], tl[b.y]));
++        hi_v[c] = half4(tl[b.z], tl[b.w]);
++#pragma unroll
++        for (ushort r = 0; r < BcastRows; ++r) {
++          group_sum[r] = group_sum[r] + wv.x * x_at(r, 4 * c + 0);
++          group_sum[r] = group_sum[r] + wv.y * x_at(r, 4 * c + 1);
++          group_sum[r] = group_sum[r] + wv.z * x_at(r, 4 * c + 2);
++          group_sum[r] = group_sum[r] + wv.w * x_at(r, 4 * c + 3);
++        }
++      }
++    } else {
++      QuantCoef k_coef;
++      if constexpr (F::ScaleInChunk) k_coef = F::coef(m, F::chunk(w, 0));
++      else k_coef = F::coef(m, ushort(g % F::MetaGroups));
++#pragma unroll
++      for (ushort c = 0; c < 4; ++c) {
++        half4 lo, hi;
++        dequant_chunk<F>(F::chunk(w, c), k_coef, tl, lo, hi);
++        hi_v[c] = hi;
++        const float4 wv = float4(lo);
++#pragma unroll
++        for (ushort r = 0; r < BcastRows; ++r) {
++          group_sum[r] = group_sum[r] + wv.x * x_at(r, 4 * c + 0);
++          group_sum[r] = group_sum[r] + wv.y * x_at(r, 4 * c + 1);
++          group_sum[r] = group_sum[r] + wv.z * x_at(r, 4 * c + 2);
++          group_sum[r] = group_sum[r] + wv.w * x_at(r, 4 * c + 3);
++        }
++      }
++    }
++    const uint next = g + 1;
++    if (next < g_end) {
++      w = F::load(tw0 + ulong(next) * QUANT_TILE_ROWS * F::P0, tw1 + ulong(next) * QUANT_TILE_ROWS * F::P1);
++      if (next / F::MetaGroups != g / F::MetaGroups)
++        m = F::loadMeta(tmeta + ulong(next / F::MetaGroups) * QUANT_TILE_ROWS * F::MetaBytes);
++    }
++    float hi_sum[BcastRows];
++    if constexpr (kFp4Raw<F, Fp4Raw>) {
++#pragma unroll
++      for (ushort r = 0; r < BcastRows; ++r) hi_sum[r] = 0.0f;
++    }
++#pragma unroll
++    for (ushort c = 0; c < 4; ++c) {
++      const float4 wv = float4(hi_v[c]);
++#pragma unroll
++      for (ushort r = 0; r < BcastRows; ++r) {
++        if constexpr (kFp4Raw<F, Fp4Raw>) {
++          hi_sum[r] = hi_sum[r] + wv.x * x_at(r, 16 + 4 * c + 0);
++          hi_sum[r] = hi_sum[r] + wv.y * x_at(r, 16 + 4 * c + 1);
++          hi_sum[r] = hi_sum[r] + wv.z * x_at(r, 16 + 4 * c + 2);
++          hi_sum[r] = hi_sum[r] + wv.w * x_at(r, 16 + 4 * c + 3);
++        } else {
++          group_sum[r] = group_sum[r] + wv.x * x_at(r, 16 + 4 * c + 0);
++          group_sum[r] = group_sum[r] + wv.y * x_at(r, 16 + 4 * c + 1);
++          group_sum[r] = group_sum[r] + wv.z * x_at(r, 16 + 4 * c + 2);
++          group_sum[r] = group_sum[r] + wv.w * x_at(r, 16 + 4 * c + 3);
++        }
++      }
++    }
++#pragma unroll
++    for (ushort r = 0; r < BcastRows; ++r) {
++      if constexpr (kFp4Raw<F, Fp4Raw>)
++        sums[r] += group_sum[r] * scale.x + hi_sum[r] * scale.y;
++      else
++        sums[r] += group_sum[r];
++    }
++  }
++}
++
++template <class F, ushort MaxRows, bool Fp4Raw = true, bool SplitHalf = false>
++inline void moe_mma_column_dot(device const bfloat *input_base, uint4 row_offsets, uint rows, uint K, MoeGgufSegment s,
++                               uint column, uint lane, uint g_begin, uint g_end, threadgroup half2 *table,
++                               thread float (&sums)[MaxRows]) {
++  static_assert(MaxRows <= 4, "moe_column_dot_bcast supports up to 4 rows");
++  if (rows == 1) {
++    float s1[1];
++    column_dot<F, 1, Fp4Raw>(input_base + ulong(row_offsets.x), 1, K, s.w0, s.w1, s.meta, column, g_begin, g_end, table,
++                             s1);
++    sums[0] = s1[0];
++    return;
++  }
++  if constexpr (MaxRows >= 2) {
++    if (rows == 2 || MaxRows == 2) {
++      float s2[2];
++      moe_column_dot_bcast<F, 2, Fp4Raw, SplitHalf>(input_base, row_offsets, K, s.w0, s.w1, s.meta, column, lane,
++                                                    g_begin, g_end, table, s2);
++      sums[0] = s2[0];
++      sums[1] = s2[1];
++      return;
++    }
++  }
++  if constexpr (MaxRows >= 4) {
++    float s4[4];
++    moe_column_dot_bcast<F, 4, Fp4Raw, SplitHalf>(input_base, row_offsets, K, s.w0, s.w1, s.meta, column, lane, g_begin,
++                                                  g_end, table, s4);
++    sums[0] = s4[0];
++    sums[1] = s4[1];
++    sums[2] = s4[2];
++    sums[3] = s4[3];
++  }
+ }
+ 
+ // A split pass's column tile: lane l sums column `column + l % W` (W = 32 / MOE_MMA_SPLIT) over part l / W of K's
+ // groups, and the lanes add the other parts' down to the first W, which hold the W columns' sums.
+ constant constexpr uint kSplitWidth = 32 / MOE_MMA_SPLIT;
+-template <ushort Rows, uint Count, class RowInput>
+-inline void moe_mma_split_column(uint format, RowInput row_input, uint rows, uint K, MoeGgufSegment s, uint column,
+-                                 uint lane, threadgroup half2 *table, thread float (&sums)[GGUF_COLUMN_ROWS]) {
++template <ushort Rows, uint Count>
++inline void moe_mma_split_column(uint format, device const bfloat *input_base, uint4 row_offsets, uint rows, uint K,
++                                 MoeGgufSegment s, uint column, uint lane, threadgroup half2 *table,
++                                 thread float (&sums)[kMmaColumnRows<Rows>]) {
+   const uint groups = K / 32, which = lane / kSplitWidth;
+   moe_mma_grid_column<Rows, Count>(format, [&](auto f) {
+-    column_dot_rows_independent<decltype(f), GGUF_COLUMN_ROWS, true>(row_input, rows, K, s.w0, s.w1, s.meta,
+-                                                        column + lane % kSplitWidth, which * groups / MOE_MMA_SPLIT,
+-                                                        (which + 1) * groups / MOE_MMA_SPLIT, table, sums);
++    moe_mma_column_dot<decltype(f), kMmaColumnRows<Rows>, true, true>(
++        input_base, row_offsets, rows, K, s, column + lane % kSplitWidth, lane, which * groups / MOE_MMA_SPLIT,
++        (which + 1) * groups / MOE_MMA_SPLIT, table, sums);
+   });
+-  for (uint r = 0; r < GGUF_COLUMN_ROWS; ++r)
++#pragma unroll
++  for (ushort r = 0; r < kMmaColumnRows<Rows>; ++r)
+     for (uint width = 16; width >= kSplitWidth; width /= 2) sums[r] += simd_shuffle_down(sums[r], width);
+ }
+ 
+@@ -179,26 +338,30 @@ kernel void moe_expert_gguf_mma_down(device bfloat *input [[buffer(0)]], device
+   // measured on M1 Max, the column tile halves these tiles' time on Q2_0 but runs ~11% slower than the staged MMA
+   // on IQ3_XXS, whose heavier weights and dequant outweigh the stage it skips; formats not measured stay on the
+   // staged MMA.
+-  if (moe_column_tile(tiles, t) && s.format == FmtQ20::Id) {
+-    float sums[GGUF_COLUMN_ROWS];
+-    column_dot<FmtQ20, GGUF_COLUMN_ROWS>(x, tile.rows, p.input_size, s.w0, s.w1, s.meta, origin + simd_lane, 0,
+-                                             p.input_size / 32, tl, sums);
+-    for (uint row = 0; row < tile.rows; ++row)
+-      output[out + ulong(row) * p.output_size + origin + simd_lane] = bfloat(sums[row] * scale);
++  constexpr ushort MaxColumnRows = kMmaColumnRows<Rows>;
++  const uint4 down_offsets = uint4(0u, p.input_size, 2u * p.input_size, 3u * p.input_size);
++  if (moe_mma_column_tile(tiles, t, Rows) && s.format == FmtQ20::Id) {
++    float sums[MaxColumnRows];
++    moe_mma_column_dot<FmtQ20, MaxColumnRows, false>(x, down_offsets, tile.rows, p.input_size, s, origin + simd_lane,
++                                                     simd_lane, 0, p.input_size / 32, tl, sums);
++    moe_store_column_sums(sums, tile.rows, [&](ushort row, float v) {
++      output[out + ulong(row) * p.output_size + origin + simd_lane] = bfloat(v * scale);
++    });
+     return;
+   }
+-  if (moe_mma_grid_column_pass<Rows, 2>() && moe_column_tile(tiles, t) &&
++  if (moe_mma_grid_column_pass<Rows, 2>() && moe_mma_column_tile(tiles, t, Rows) &&
+       moe_mma_grid_column_format<Rows>(s.format)) {
+     // The column formats but Q2_0 (moe_mma_grid_column_pass): the grids' constant tables, or NVFP4's and IQ4_NL's
+     // pair tables, which every thread fills first.
+-    float sums[GGUF_COLUMN_ROWS];
++    float sums[MaxColumnRows];
+     moe_mma_grid_column<Rows, 2>(s.format, [&](auto f) {
+       quant_pair_table<decltype(f)>(tl, thread_index, GGUF_STAGED_THREADS);
+-      moe_mma_column_dot<decltype(f)>([&](uint r) { return x + ulong(r) * p.input_size; },
+-                                      tile.rows, p.input_size, s, origin + simd_lane, tl, sums);
++      moe_mma_column_dot<decltype(f), MaxColumnRows>(x, down_offsets, tile.rows, p.input_size, s, origin + simd_lane,
++                                                     simd_lane, 0, p.input_size / 32, tl, sums);
++    });
++    moe_store_column_sums(sums, tile.rows, [&](ushort row, float v) {
++      output[out + ulong(row) * p.output_size + origin + simd_lane] = bfloat(v * scale);
+     });
+-    for (uint row = 0; row < tile.rows; ++row)
+-      output[out + ulong(row) * p.output_size + origin + simd_lane] = bfloat(sums[row] * scale);
+     return;
+   }
+   moe_mma_live_rows<Rows>(tile.rows, [&](auto fragments) {
+@@ -298,10 +461,11 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+     else
+       return x + ulong(r) * K;
+   };
+-  const bool column = moe_column_tile(tiles, t) &&
++  constexpr ushort MaxColumnRows = kMmaColumnRows<Rows>;
++  const bool column = moe_mma_column_tile(tiles, t, Rows) &&
+                       (!Routes || (moe_mma_grid_column_format<Rows>(gs.format) &&
+                                    moe_mma_grid_column_format<Rows>(us.format)));
+-  const bool splitTile = split && column && (splitPass || tile.rows < GGUF_COLUMN_ROWS);
++  const bool splitTile = split && column && (splitPass || tile.rows == 1);
+   if (part && !splitTile) return;
+   const bool gate_column = column && gs.format == FmtQ20::Id, up_column = column && us.format == FmtQ20::Id;
+   const bool grid = moe_mma_grid_column_pass<Rows, 4>() && column;
+@@ -313,7 +477,7 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+     if constexpr (Softcap) return bfloat(SoftcappedSwiglu<4, 25>::value(u, float(g)));
+     return bfloat(u * splash_silu(float(g)));
+   };
+-  if (gate_column && up_column) {
++  if (gate_column && up_column && tile.rows <= GGUF_COLUMN_ROWS) {
+     // As many simdgroups as the two passes' column tiles run: the even threadgroup's two take the odd one's columns
+     // (N is a multiple of the passes' 64 columns, so every odd threadgroup has an even one).
+     if (group.x % 2) return;
+@@ -343,12 +507,26 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+   threadgroup half *my = stage + simd_group * kSimdgroupStage;
+   const sgmatrix::Lane l = sgmatrix::lane_map(simd_lane);
+   static_assert(Rows * kColumns * sizeof(bfloat) <= kSimdgroupStage * sizeof(half), "the gate fits a stage");
++  const auto make_row_offsets = [&]() -> uint4 {
++    const auto off = [&](uint r) -> uint {
++      if (r >= tile.rows) return 0u;
++      if constexpr (Routes)
++        return (reinterpret_cast<device const uint *>(gsw0)[tile.first_row + r] / Routes) * K;
++      else if (p.input_rows)
++        return (grouped_routes[tile.first_row + r] / p.routes_per_row) * K;
++      else
++        return r * K;
++    };
++    return uint4(off(0), off(1), off(2), off(3));
++  };
++  device const bfloat *column_base = (Routes || p.input_rows) ? input : x;
+   if (splitTile) {
+     // Each simdgroup its projection's columns of the threadgroup's part; the gate parks bf16(gate) for the up.
+-    float sums[GGUF_COLUMN_ROWS] = {};
++    float sums[MaxColumnRows] = {};
+     const uint first = origin + part * kSplitWidth;
+     if (splitPass) {
+-      moe_mma_split_column<Rows, 4>(s.format, row_input, tile.rows, K, s, first, simd_lane, table, sums);
++      const uint4 row_offsets = make_row_offsets();
++      moe_mma_split_column<Rows, 4>(s.format, column_base, row_offsets, tile.rows, K, s, first, simd_lane, table, sums);
+     } else {
+       // The partial tile has one live row. Add adjacent groups in order.
+       static_assert(MOE_MMA_SPLIT == 2 && GGUF_COLUMN_ROWS == 2);
+@@ -361,28 +539,34 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+       });
+     }
+     if (!up && simd_lane < kSplitWidth)
+-      for (uint row = 0; row < tile.rows; ++row) gate[row * kColumns + simd_lane] = bfloat(sums[row] * scale);
++      moe_store_column_sums(sums, tile.rows, [&](ushort row, float v) {
++        gate[row * kColumns + simd_lane] = bfloat(v * scale);
++      });
+     threadgroup_barrier(mem_flags::mem_threadgroup);
+     if (up && simd_lane < kSplitWidth)
+-      for (uint row = 0; row < tile.rows; ++row)
+-        output[out + ulong(row) * N + first + simd_lane] = product(sums[row] * scale, gate[row * kColumns + simd_lane]);
++      moe_store_column_sums(sums, tile.rows, [&](ushort row, float v) {
++        output[out + ulong(row) * N + first + simd_lane] = product(v * scale, gate[row * kColumns + simd_lane]);
++      });
+     return;
+   }
+   if (column) {
+-    // At most GGUF_COLUMN_ROWS live rows, one fragment. Each simdgroup sums its projection on its own tile, the
++    // At most MaxColumnRows live rows, one fragment. Each simdgroup sums its projection on its own tile, the
+     // gate parks bf16(gate) in its stage, and both meet at the one barrier before the up writes the products: the
+     // simdgroups may take different tiles (a shared expert of Q2_0 gate and another up format), so neither tile's
+     // branch holds a barrier of its own.
+     const bool on_column = up ? up_column : gate_column;
+-    float sums[GGUF_COLUMN_ROWS];
++    float sums[MaxColumnRows];
+     float2 acc[FN][1];
+     const bool on_grid = up ? up_grid : gate_grid, on_dot = on_column || on_grid;
+     if (on_column) {
+-      column_dot_rows<FmtQ20, GGUF_COLUMN_ROWS>(row_input, tile.rows, K, s.w0, s.w1, s.meta, origin + simd_lane, 0,
+-                                                K / 32, table, sums);
++      const uint4 row_offsets = make_row_offsets();
++      moe_mma_column_dot<FmtQ20, MaxColumnRows, false>(column_base, row_offsets, tile.rows, K, s, origin + simd_lane,
++                                                       simd_lane, 0, K / 32, table, sums);
+     } else if (on_grid) {
++      const uint4 row_offsets = make_row_offsets();
+       moe_mma_grid_column<Rows, 4>(s.format, [&](auto f) {
+-        moe_mma_column_dot<decltype(f)>(row_input, tile.rows, K, s, origin + simd_lane, table, sums);
++        moe_mma_column_dot<decltype(f), MaxColumnRows>(column_base, row_offsets, tile.rows, K, s, origin + simd_lane,
++                                                       simd_lane, 0, K / 32, table, sums);
+       });
+     } else {
+       const auto inputs = moe_mma_inputs<Rows, Routes>(input, gsw0, grouped_routes, tile, K, p.input_rows,
+@@ -394,15 +578,18 @@ kernel void moe_expert_gguf_mma_gate_up(device bfloat *input [[buffer(0)]],
+     }
+     if (!up) {
+       if (on_dot)
+-        for (uint row = 0; row < tile.rows; ++row) gate[row * kColumns + simd_lane] = bfloat(sums[row] * scale);
++        moe_store_column_sums(sums, tile.rows, [&](ushort row, float v) {
++          gate[row * kColumns + simd_lane] = bfloat(v * scale);
++        });
+       else
+         elements(acc, l, [&](uint row, uint column, float v) { gate[row * kColumns + column] = bfloat(v * scale); });
+     }
+     threadgroup_barrier(mem_flags::mem_threadgroup);
+     if (!up) return;
+     if (on_dot)
+-      for (uint row = 0; row < tile.rows; ++row)
+-        output[out + ulong(row) * N + origin + simd_lane] = product(sums[row] * scale, gate[row * kColumns + simd_lane]);
++      moe_store_column_sums(sums, tile.rows, [&](ushort row, float v) {
++        output[out + ulong(row) * N + origin + simd_lane] = product(v * scale, gate[row * kColumns + simd_lane]);
++      });
+     else
+       moe_mma_store<1, false>(acc, l, tile.rows, [&](uint row, uint column, float v) {
+         output[out + ulong(row) * N + origin + column] = product(v * scale, gate[row * kColumns + column]);
