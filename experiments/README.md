@@ -6,6 +6,7 @@
 
 | 实验 | 报告和原始材料 |
 |---|---|
+| M2 Max ANE 预填充 #142 | [结论与复测步骤](https://github.com/yeli19950109/splash-m2/blob/494d4fdc976fb06ced73647227c9e41ac31e791b/docs/m2max-ane142.md) · [96 条主测](https://github.com/yeli19950109/splash-m2/blob/494d4fdc976fb06ced73647227c9e41ac31e791b/docs/m2max-ane142-samples.csv) · [36 条复测](https://github.com/yeli19950109/splash-m2/blob/494d4fdc976fb06ced73647227c9e41ac31e791b/docs/m2max-ane142-fixed.csv) · [还原补丁](patches/494d4fdc-ane142-m2max.patch) |
 | 1.8.2 有序列投影 | [原始补丁](patches/ordered-182.patch) · [复测](bench/pr166-182/report.md) · [对照](bench/ordered/README.md) |
 | 1.8.1 MoE 原地读取 | [16 行复测](worktrees/splash-181-moe16/retest/report.md) · [脚本与原始结果](worktrees/splash-181-moe16/retest/) · [空闲复测](bench/moe16-idle/report.md) |
 | Shadow 查找 | [上游工作树的测试日志](worktrees/splash-upstream-shadow/) · [m2max 结果](bench/shadow-m2max/) |
@@ -15,6 +16,12 @@
 | SC117 服务对照 | [交互报告](reports/sc117-2df0440d/index.html) · [样本](reports/sc117-2df0440d/samples.csv) · [运行记录](bench/sc117-abba-2df0440d/) |
 | 1.9.1 解码拆分 | [报告](reports/sc117-decode-8f16763d/README.md) · [六份独立补丁](bench/picks-191/patches/) |
 | SC117 与 OpenUncensored 的单行配对 | [最终报告](reports/moe-q4k-191/README.md) · [104 次测量](reports/moe-q4k-191/samples.csv) · [日志与脚本](bench/pair191/) |
+
+## #142 的 ANE 预填充对照
+
+**保留 `m2max` 默认的仅门控配置。** 在 38 核 M2 Max 上，完整卸载 V/Q 和门控多占 656 MiB，SC117 和 OpenUncensored 的预填充吞吐在自动验证下分别下降 12.99% 和 8.24%，固定验证行数后分别下降 8.76% 和 7.73%。新版仅门控在两组对照中与原版的合计差异都不到 1%。
+
+[实验分支](https://github.com/yeli19950109/splash-m2/tree/archive/m2max-ane-142-20261223)保留从 `dd51ffcc` 到 [`494d4fdc`](https://github.com/yeli19950109/splash-m2/commit/494d4fdc976fb06ced73647227c9e41ac31e791b) 的四个提交。要单独恢复实验，请在 `dd51ffcc` 的干净工作树上应用 [完整补丁](patches/494d4fdc-ane142-m2max.patch)。补丁含代码、测试、复测脚本、报告和 132 条计时数据。应用后的完整 Git 树与实验分支一致。
 
 ## 恢复补丁
 
