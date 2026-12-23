@@ -26,8 +26,9 @@ MuseGlimmerTarget::MuseGlimmerTarget(const MuseGlimmerWeights &weights, const Qw
 std::vector<metal::MetalBuffer> MuseGlimmerTarget::addPrefill(metal::CommandGraph &graph,
                                                               std::span<const QwenTargetPrefillChunk> chunks,
                                                               const kv::PageStorage &kv, SpilledKvReads &spilled,
-                                                              QwenPrefillLayers layers, ops::AneFfn *aneFfn) {
-  std::vector<PrefillStep> steps = prefillSteps<PrefillStep>(graph, chunks, kv, spilled, layers, aneFfn);
+                                                              QwenPrefillLayers layers, ops::AneFfn *aneFfn,
+                                                           ops::AneMixer *aneMixer) {
+  std::vector<PrefillStep> steps = prefillSteps<PrefillStep>(graph, chunks, kv, spilled, layers, aneFfn, aneMixer);
   for (PrefillStep &step : steps) {
     planAttention(step);
     // A command that begins past the first layer, which the Neural Engine's

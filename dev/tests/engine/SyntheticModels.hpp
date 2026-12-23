@@ -115,6 +115,12 @@ reading(std::optional<engine::DiskVolume> volume) {
 inline constexpr uint32_t kMoeExperts = 128;
 inline constexpr uint32_t kMoeLayers = 8;
 
+// The start sizes streamed stores before deciding whether the optional
+// Neural Engine buffers fit. A roomy start's final plan includes them.
+inline uint64_t minimumBeforeAne(const engine::EngineMemoryBreakdown &budget) {
+  return budget.minimumRequiredBytes - budget.aneFfnBytes;
+}
+
 // A MoE model under root whose weights load: the planned model's draft and
 // vision tower beside kMoeLayers layers of Qwen3.6-35B-A3B's geometry, each
 // with kMoeExperts routed experts, eight a token. Its experts above their
