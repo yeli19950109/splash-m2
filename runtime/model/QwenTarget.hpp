@@ -27,6 +27,7 @@
 
 namespace splash::ops {
 class AneFfn;
+class AneMixer;
 } // namespace splash::ops
 
 namespace splash::kv {
@@ -572,7 +573,8 @@ public:
                                                                    std::span<const QwenTargetPrefillChunk> chunks,
                                                                    const kv::PageStorage &kv, SpilledKvReads &spilled,
                                                                    QwenPrefillLayers layers,
-                                                                   ops::AneFfn *aneFfn = nullptr) = 0;
+                                                                   ops::AneFfn *aneFfn = nullptr,
+                                                                   ops::AneMixer *aneMixer = nullptr) = 0;
   // Adds what only a state captured inside a prefill sequence's rows runs:
   // for a sequence of the first chunk from auxiliary state `auxiliaryIn`,
   // capturing after its first row into `captured`. That is Flash-Next's PLE
@@ -707,6 +709,7 @@ protected:
     // layer's load and its routed work (addPrefillExperts) share.
     ops::MoeBuffers ffn{};
     ops::AneFfn *aneFfn = nullptr;
+    ops::AneMixer *aneMixer = nullptr;
     uint32_t gdnLayer = 0;
     uint32_t attentionLayer = 0;
     // The rows of the layer being added that something reads, ascending, when
@@ -736,13 +739,15 @@ protected:
   [[nodiscard]] std::vector<Step> prefillSteps(metal::CommandGraph &graph,
                                                std::span<const QwenTargetPrefillChunk> chunks,
                                                const kv::PageStorage &kv, SpilledKvReads &spilled,
-                                               QwenPrefillLayers layers, ops::AneFfn *aneFfn) const {
+                                               QwenPrefillLayers layers, ops::AneFfn *aneFfn,
+                                               ops::AneMixer *aneMixer = nullptr) const {
     ops::AneFfn *split = splitOf(chunks, layers, aneFfn);
+    ops::AneMixer *mixer = mixerOf(chunks, layers, aneMixer);
     requirePrefill(chunks, kv, layers);
     std::vector<Step> steps;
     steps.reserve(chunks.size());
     for (const QwenTargetPrefillChunk &chunk : chunks)
-      steps.push_back(Step{prefillStep(graph, chunk, kv, spilled, split)});
+      steps.push_back(Step{prefillStep(graph, chunk, kv, spilled, split, mixer)});
     if (steps.size() == 1) steps.front().singleStep = true;
     return steps;
   }
@@ -794,7 +799,9 @@ protected:
         layers.addPrefillExperts(steps[at], index);
       }
       // Leave space for display work between long prefill layers on Apple7/8.
-      if (operators_.calibration().simdgroupMma && index + 1 < range.end) steps.front().graph.split();
+      // When AneMixer runs, its per-layer signal already splits the command buffer.
+      if (operators_.calibration().simdgroupMma && index + 1 < range.end && !steps.front().aneMixer)
+        steps.front().graph.split();
     }
     std::vector<metal::MetalBuffer> outputs;
     if (range.end != geometry_.layers) return outputs;
@@ -960,9 +967,11 @@ private:
   // whole and cut as its first step's rows say; null where it does not.
   [[nodiscard]] ops::AneFfn *splitOf(std::span<const QwenTargetPrefillChunk> chunks, QwenPrefillLayers layers,
                                      ops::AneFfn *aneFfn) const;
+  [[nodiscard]] ops::AneMixer *mixerOf(std::span<const QwenTargetPrefillChunk> chunks, QwenPrefillLayers layers,
+                                       ops::AneMixer *aneMixer) const;
   [[nodiscard]] PrefillStep prefillStep(metal::CommandGraph &graph, const QwenTargetPrefillChunk &chunk,
                                         const kv::PageStorage &kv, SpilledKvReads &spilled,
-                                        ops::AneFfn *aneFfn) const;
+                                        ops::AneFfn *aneFfn, ops::AneMixer *aneMixer) const;
 };
 
 // The target of a Qwen3.5-architecture family's weights (Qwen3.8-27B,

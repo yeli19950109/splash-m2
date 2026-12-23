@@ -674,7 +674,7 @@ PreparedInput PagedAttention::addAttention(metal::CommandGraph &graph, const Att
                                            std::span<const kv::ChunkedPrefillParams> sequences,
                                            const LaneTable &pageTables, std::span<const AttentionHistory> histories,
                                            const AttentionRows &rows, const AttentionOutputRows &output,
-                                           metal::MetalBuffer sinks) {
+                                           metal::MetalBuffer sinks, std::function<void()> beforeReduce) {
   const CommandRows command = commandRows(sequences, plan.layout);
   const std::span<const AttentionPlan::Sequence> planned = plan.sequences();
   if (planned.size() != sequences.size() || histories.size() != sequences.size())
@@ -753,6 +753,14 @@ PreparedInput PagedAttention::addAttention(metal::CommandGraph &graph, const Att
   // partial slots. Every split reaches the command's page tables.
   // A piece of an Apple7/8 sequence's tiles, from `pieceTile` on, is a
   // dispatch's alone.
+  // A chunk can gate its output in the split itself. Join before the first
+  // dispatch that consumes gates, once across all sequences and passes.
+  const auto joinGates = [&] {
+    if (beforeReduce) {
+      beforeReduce();
+      beforeReduce = {};
+    }
+  };
   const auto encode = [&](const AttentionPlan::Dispatch &dispatch, SplashKvLayer layer, uint32_t firstSlot,
                           std::optional<uint32_t> pieceTile = std::nullopt) {
     kv::AttentionParams params{.sequences = dispatch.sequences,
@@ -810,6 +818,7 @@ PreparedInput PagedAttention::addAttention(metal::CommandGraph &graph, const Att
                 metal::IndirectGrid{rows.splits, offsetof(SplashAttentionSplits, threadgroups)}, threads);
       graph.alsoBind(rows.splits);
       graph.addresses(pageTables);
+      joinGates();
       graph.add(reducePipeline, std::move(reduce), params, plan.reduceGroups(dispatch), headThreads(plan.layout));
       graph.alsoBind(rows.splits);
       return slot;
@@ -820,6 +829,7 @@ PreparedInput PagedAttention::addAttention(metal::CommandGraph &graph, const Att
     graph.add(splitPipeline, std::move(split), params, plan.splitGroups(dispatch), threads);
     if (!plan.sparse) graph.alsoBind(listed);
     graph.addresses(pageTables);
+    joinGates();
     graph.add(reducePipeline, std::move(reduce), params, plan.reduceGroups(dispatch), headThreads(plan.layout));
     if (!plan.sparse) graph.alsoBind(listed);
     return slot;
@@ -879,6 +889,7 @@ PreparedInput PagedAttention::addAttention(metal::CommandGraph &graph, const Att
       split.push_back(sinks);
       reduce.push_back(sinks);
     }
+    joinGates();
     for (; params.pass < passes; ++params.pass) {
       graph.add(std::string(plan.splitPipeline()), split, params, plan.splitGroups(dispatch), headThreads(plan.layout));
       graph.addresses(pageTables);

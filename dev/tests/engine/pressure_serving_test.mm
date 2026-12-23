@@ -68,7 +68,7 @@ struct Served final {
     config.resources = test::moeConfig(gMetallib, root);
     uint64_t whole = 0;
     static_cast<void>(test::capturedStderr([&] {
-      whole = RuntimeResources::create(config.resources, 0)->memoryPlan().breakdown().minimumRequiredBytes;
+      whole = test::minimumBeforeAne(RuntimeResources::create(config.resources, 0)->memoryPlan().breakdown());
     }));
     config.resources.maximumMemoryBytes = whole - 1;
     config.resources.hostMemory = [host = host] {

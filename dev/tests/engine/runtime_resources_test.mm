@@ -70,7 +70,7 @@ void writeModel(const std::filesystem::path &root, const model::ModelDescriptor 
              model.target);
 }
 
-// What a start sized: its context, the least memory its plan needs, its
+// What a start sized: its context, the least memory before ANE offload, its
 // arenas, the budget of states and KV, its streamed table's row cache and
 // what the host held back of the streamed stores, its routed experts' store,
 // whether its SSD cache started and what that cache measured free on its
@@ -102,7 +102,7 @@ StreamedStart startStreamed(const RuntimeResourcesConfig &config, uint32_t reque
     auto resources = RuntimeResources::create(config, requestedContextTokens);
     const EngineMemoryBreakdown &budget = resources->memoryPlan().breakdown();
     started.context = resources->memoryPlan().maximumContextTokens();
-    started.minimumRequired = budget.minimumRequiredBytes;
+    started.minimumRequired = test::minimumBeforeAne(budget);
     started.arenaBytes = budget.sharedPrefillBytes + budget.sharedDecodeBytes;
     started.dynamicBudget = budget.dynamicBudgetBytes;
     started.table = budget.streamedTableBytes;
@@ -319,6 +319,9 @@ void testAToolsStoresAreTheStarts(RuntimeResourcesConfig moe, const char *metall
   const StreamedStart whole = requireAToolsStoresAreTheStarts(moe, "no limit");
   require(!whole.experts, "the MoE model's experts did not load whole under a roomy budget");
   const uint64_t holdsEvery = whole.minimumRequired + residentAllowanceBytes(moe);
+  moe.maximumMemoryBytes = holdsEvery;
+  require(!requireAToolsStoresAreTheStarts(moe, std::to_string(holdsEvery) + " bytes").experts,
+          "the MoE model's experts streamed at the exact budget for all experts and resident KV");
   for (const uint64_t limit : {holdsEvery - 1, holdsEvery - whole.arenaBytes - 1}) {
     moe.maximumMemoryBytes = limit;
     require(requireAToolsStoresAreTheStarts(moe, std::to_string(limit) + " bytes").experts.has_value(),
