@@ -18,7 +18,7 @@
 // pins the bytes both sides agree on.
 namespace splash::protocol {
 
-inline constexpr uint16_t kProtocolVersion = 20;
+inline constexpr uint16_t kProtocolVersion = 21;
 // A frame is its header, the magic "SPLH", the u16 protocol version, the
 // u16 FrameType and the u64 payload length, then the payload.
 inline constexpr size_t kFrameHeaderBytes = 16;
@@ -147,15 +147,17 @@ validateLimits(const ProtocolLimits &limits);
 //      without a budget
 //  114 u32 headTokens
 //  118 u32 thinking start token count, zero without a self-opening budget
+//  122 u32 lookup word count, zero without alternative prompt views
 // then the prompt tokens, the 40-byte image spans (u32 offset, tokens, grid
 // height and width in patches, content height and width in pixels, u64 digest
 // low and high halves), the score tokens, the thinking end tokens, the
-// thinking start tokens and, with kSpanFramesFlag, a u32 frame count for each
+// thinking start tokens, lookup words (UINT32_MAX separates views)
+// and, with kSpanFramesFlag, a u32 frame count for each
 // image span (ImageSpan::frames; without it, each span holds one frame). A
 // request carries no pixels: the engine asks for the pixels of the images its
 // start encodes (PixelsRequestEvent), which the client sends one image a
 // frame (ImagePixelsFrame), a video group's two frames in one.
-inline constexpr uint64_t kRequestFixedBytes = 122;
+inline constexpr uint64_t kRequestFixedBytes = 126;
 inline constexpr uint32_t kNoThinkingBudget = 0xFFFFFFFFU;
 // A thinking budget's end holds 1 to kMaximumThinkingEndTokens tokens, and
 // its start, where the model opens its thinking itself, at most
@@ -173,6 +175,7 @@ static_assert(kMaximumThinkingStartTokens - 2 <= SPLASH_EXCLUSION_CONTEXT_TOKENS
 // the request ends with its image spans' frame counts. Bit 4 is left to the
 // RequestFlag bits.
 inline constexpr uint32_t kReturnProgressFlag = 1U << 1;
+inline constexpr uint32_t kMaxLookupWords = 8192;
 inline constexpr uint32_t kSpanFramesFlag = 1U << 5;
 static_assert(!((kReturnProgressFlag | kSpanFramesFlag) & kRequestFlagBits));
 
@@ -199,6 +202,7 @@ struct RequestFrame {
   // 2..255 distinct token ids, logicalMaxOutputTokens must be zero, and the
   // request must be text-only, unconstrained, and greedy.
   std::vector<uint32_t> scoreTokens{};
+  std::vector<uint32_t> lookupTokens{};
   // Trailing prompt tokens of the chat template's generation prompt; zero
   // when unknown. It must leave at least one prompt token.
   uint32_t generationPromptTokens = 0;
