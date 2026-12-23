@@ -6,6 +6,7 @@
 
 | 实验 | 报告和原始材料 |
 |---|---|
+| Qwen4 末层预填充裁剪 1.9.1 | [结论与复测步骤](https://github.com/yeli19950109/splash-m2/blob/600f8e77e876cc37e5728a565f94f9bba4ecbaa1/docs/prefill-lastrow-191/README.md) · [计时记录](https://github.com/yeli19950109/splash-m2/blob/600f8e77e876cc37e5728a565f94f9bba4ecbaa1/docs/prefill-lastrow-191/samples.csv) · [数值对照](https://github.com/yeli19950109/splash-m2/blob/600f8e77e876cc37e5728a565f94f9bba4ecbaa1/docs/prefill-lastrow-191/parity.csv) · [还原补丁](patches/600f8e77-prefill-lastrow-191.patch) |
 | M2 Max ANE 预填充 #142 | [结论与复测步骤](https://github.com/yeli19950109/splash-m2/blob/494d4fdc976fb06ced73647227c9e41ac31e791b/docs/m2max-ane142.md) · [96 条主测](https://github.com/yeli19950109/splash-m2/blob/494d4fdc976fb06ced73647227c9e41ac31e791b/docs/m2max-ane142-samples.csv) · [36 条复测](https://github.com/yeli19950109/splash-m2/blob/494d4fdc976fb06ced73647227c9e41ac31e791b/docs/m2max-ane142-fixed.csv) · [还原补丁](patches/494d4fdc-ane142-m2max.patch) |
 | 1.8.2 有序列投影 | [原始补丁](patches/ordered-182.patch) · [复测](bench/pr166-182/report.md) · [对照](bench/ordered/README.md) |
 | 1.8.1 MoE 原地读取 | [16 行复测](worktrees/splash-181-moe16/retest/report.md) · [脚本与原始结果](worktrees/splash-181-moe16/retest/) · [空闲复测](bench/moe16-idle/report.md) |
@@ -16,6 +17,12 @@
 | SC117 服务对照 | [交互报告](reports/sc117-2df0440d/index.html) · [样本](reports/sc117-2df0440d/samples.csv) · [运行记录](bench/sc117-abba-2df0440d/) |
 | 1.9.1 解码拆分 | [报告](reports/sc117-decode-8f16763d/README.md) · [六份独立补丁](bench/picks-191/patches/) |
 | SC117 与 OpenUncensored 的单行配对 | [最终报告](reports/moe-q4k-191/README.md) · [104 次测量](reports/moe-q4k-191/samples.csv) · [日志与脚本](bench/pair191/) |
+
+## Qwen4 末层预填充裁剪
+
+**停止推进，未并入 `m2max`。** SC117 的 21 组对照中，保留完整注意力并裁剪 HC 和 MoE 后，吞吐提升 2.28%。再裁剪注意力后，相对原版提升 2.15%。两套权重的 25 个数值样本中，第一步有 12 个出现浮点差异，第二步没有引入额外差异。OpenUncensored 的计时中途停止。
+
+[实验分支](https://github.com/yeli19950109/splash-m2/tree/archive/m2max-prefill-lastrow-191-20261223)直接基于上游 `apple7-m1-1.9.1` 的 `8f16763d`。两个实验提交依次为 `2fa8df49` 和 `51b6701e`。从 `8f16763d` 应用[完整补丁](patches/600f8e77-prefill-lastrow-191.patch)可还原归档提交 `600f8e77` 的完整文件树。
 
 ## #142 的 ANE 预填充对照
 
