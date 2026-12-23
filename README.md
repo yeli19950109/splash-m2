@@ -1,11 +1,12 @@
-> **Unofficial fork: Splash on M1/M2 Macs.**
-> Splash is built by [Inco](https://github.com/incoai/splash): the engine, the models and the draft
-> models are theirs. This fork only adds support for Apple7/8 GPUs (M1, M2), which upstream Splash
-> does not run on: a kernel policy for those GPUs and Metal kernels written for them.
-> This is a community port, not an official Inco release.
+> **Splash for M1/M2 Macs · M2 Max branch**
+> This community build of [Inco's Splash](https://github.com/incoai/splash) follows
+> [paperniuk's Apple7/8 port](https://github.com/paperniuk/splash/tree/apple7-m1-1.9.1).
+> It adds selective single-row MoE pairing, Neural Engine prefill gates and code lookup
+> for JSON and diffs. Keep the server and engine together for native protocol 21.
+> See the [M2 Max measurements](docs/m2max-clean.md) for the tested configurations.
 >
-> - **M1/M2:** this branch ports [Splash 1.8.1](docs/release-notes/1.8.1.md) to Apple7/8 GPUs.
->   Packaged builds are listed on [the fork’s releases page](https://github.com/paperniuk/splash/releases).
+> - The base release is [Splash 1.9.1](docs/release-notes/1.9.1.md) for Apple7/8 GPUs.
+>   [Upstream M1/M2 packages](https://github.com/paperniuk/splash/releases) follow the base port.
 >   Models you already downloaded run from their folder with `--model-dir`.
 > - **Neural Engine prefill** runs on M1/M2 too: the 27B processes long prompts about 1.5x faster
 >   on an M1 Max. `--disable-ane` keeps everything on the GPU.
