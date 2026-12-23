@@ -2,6 +2,8 @@
 
 2026-12-23，Apple M2 Max，38 核 GPU、64 GiB 统一内存，macOS 27.4。基线为 paperniuk/splash 的 `apple7-m1-1.9.1`（`8f16763d`）。[逐请求数据](m2max-samples.csv)只记录计时与摘要，不含模型、用户数据目录或推理输出正文。
 
+[Metal 4 命令调度对照测试](m2max-metal4.md)记录了独立实验分支的推理吞吐、CPU 提交开销和正确性验证。实验代码未合入 `m2max`。
+
 ## 分支保留的改动
 
 | 提交 | 适用范围 | 取舍 |
