@@ -6,6 +6,7 @@
 
 | 实验 | 报告和原始材料 |
 |---|---|
+| G8 INT8 KV 128 线程 HalfStage | [实验报告](https://github.com/yeli19950109/splash-m2/blob/4a2f520f1f9e9baeed3eb05d5b0a1af69f9c1ab0/docs/halfstage128-191/README.md) · [四份候选补丁](https://github.com/yeli19950109/splash-m2/blob/4a2f520f1f9e9baeed3eb05d5b0a1af69f9c1ab0/docs/halfstage128-191/ARCHIVE.md) · [128 对结果](https://github.com/yeli19950109/splash-m2/blob/4a2f520f1f9e9baeed3eb05d5b0a1af69f9c1ab0/docs/halfstage128-191/results/summary.csv) · [4K](https://github.com/yeli19950109/splash-m2/blob/4a2f520f1f9e9baeed3eb05d5b0a1af69f9c1ab0/docs/halfstage128-191/results/model.csv) · [8K](https://github.com/yeli19950109/splash-m2/blob/4a2f520f1f9e9baeed3eb05d5b0a1af69f9c1ab0/docs/halfstage128-191/results/long.csv) · [还原补丁](patches/4a2f520f-halfstage128-191.patch) |
 | Qwen4 末层预填充裁剪 1.9.1 | [结论与复测步骤](https://github.com/yeli19950109/splash-m2/blob/600f8e77e876cc37e5728a565f94f9bba4ecbaa1/docs/prefill-lastrow-191/README.md) · [计时记录](https://github.com/yeli19950109/splash-m2/blob/600f8e77e876cc37e5728a565f94f9bba4ecbaa1/docs/prefill-lastrow-191/samples.csv) · [数值对照](https://github.com/yeli19950109/splash-m2/blob/600f8e77e876cc37e5728a565f94f9bba4ecbaa1/docs/prefill-lastrow-191/parity.csv) · [还原补丁](patches/600f8e77-prefill-lastrow-191.patch) |
 | M2 Max ANE 预填充 #142 | [结论与复测步骤](https://github.com/yeli19950109/splash-m2/blob/494d4fdc976fb06ced73647227c9e41ac31e791b/docs/m2max-ane142.md) · [96 条主测](https://github.com/yeli19950109/splash-m2/blob/494d4fdc976fb06ced73647227c9e41ac31e791b/docs/m2max-ane142-samples.csv) · [36 条复测](https://github.com/yeli19950109/splash-m2/blob/494d4fdc976fb06ced73647227c9e41ac31e791b/docs/m2max-ane142-fixed.csv) · [还原补丁](patches/494d4fdc-ane142-m2max.patch) |
 | 1.8.2 有序列投影 | [原始补丁](patches/ordered-182.patch) · [复测](bench/pr166-182/report.md) · [对照](bench/ordered/README.md) |
@@ -17,6 +18,12 @@
 | SC117 服务对照 | [交互报告](reports/sc117-2df0440d/index.html) · [样本](reports/sc117-2df0440d/samples.csv) · [运行记录](bench/sc117-abba-2df0440d/) |
 | 1.9.1 解码拆分 | [报告](reports/sc117-decode-8f16763d/README.md) · [六份独立补丁](bench/picks-191/patches/) |
 | SC117 与 OpenUncensored 的单行配对 | [最终报告](reports/moe-q4k-191/README.md) · [104 次测量](reports/moe-q4k-191/samples.csv) · [日志与脚本](bench/pair191/) |
+
+## G8 INT8 KV 128 线程 HalfStage
+
+**保留上游实现，未合入 `m2max`。** 128 对单层注意力输出逐字节一致。K/V 交错加载版在含 QSA 索引器的单层测试中，预填充耗时下降 1.16%，验证耗时增加 7.98%。SC117 实测的 4K 和 8K 预填充配对吞吐中位数分别变化 −0.13% 和 −0.21%，没有稳定收益。
+
+[实验分支](https://github.com/yeli19950109/splash-m2/tree/archive/m2max-halfstage128-191-20261223)保留了实测候选 `becf0f68` 和归档资料 `4a2f520f`。在上游 `apple7-m1-1.9.1` 的 `8f16763d` 上应用[完整补丁](patches/4a2f520f-halfstage128-191.patch)可恢复归档文件树。四种方案的单独补丁也都基于该上游版本，独立使用。
 
 ## Qwen4 末层预填充裁剪
 
