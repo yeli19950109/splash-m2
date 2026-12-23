@@ -66,6 +66,13 @@ struct RuntimeCacheIdentity {
   // every cached page and state was computed at.
   std::string_view cachedStates = "int8";
   ops::Int8Activations activations = ops::Int8Activations::On;
+  // Older hybrid caches did not distinguish GPU and FP16 mixer prefixes.
+  // A zero cutoff marks an explicitly GPU-only persistent namespace.
+  struct Mixer {
+    bool split;
+    uint32_t minimumRows;
+  };
+  std::optional<Mixer> mixer = std::nullopt;
 };
 
 [[nodiscard]] RuntimeCacheIdentity makeRuntimeCacheIdentity(std::string_view combinedManifestSha256,

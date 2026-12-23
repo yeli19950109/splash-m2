@@ -546,6 +546,15 @@ void testPersistentCacheNamespace() {
       persistentCacheNamespace(identity('a', "build", kv::Format::Int8), model.stateLayout);
   require(name.size() == 32 && name.find_first_not_of("0123456789abcdef") == std::string::npos,
           "a cache namespace is not 32 lowercase hex digits");
+  auto hybrid = identity('a', "build", kv::Format::Int8);
+  std::set<std::string> modes{name};
+  for (auto setting : {RuntimeCacheIdentity::Mixer{false, 0}, {false, 256}, {true, 256}, {false, 640}}) {
+    hybrid.mixer = setting;
+    const auto key = persistentCacheNamespace(hybrid, model.stateLayout);
+    require(modes.insert(key).second, "a prefill mode or cutoff shared a persistent prefix namespace");
+    hybrid.buildId = "rebuilt";
+    require(persistentCacheNamespace(hybrid, model.stateLayout) == key, "a rebuild lost this mixer's cache");
+  }
   require(persistentCacheNamespace(identity('a', "another build", kv::Format::Int8),
                                    model.stateLayout) == name,
           "the build changed the cache namespace");
@@ -1644,8 +1653,7 @@ void testStaleCachesGoAtEveryStart(const char *metallibPath) {
 
 // A start's persistent cache is its options' namespace: one with
 // --activations bf16 opens a directory of its own, which another bf16 start
-// takes again, and an auto start the namespace persistentCacheNamespace gives
-// without an activations line, 1.7.3's (testPersistentCacheNamespace pins it).
+// takes again. Neither mode can reuse an untagged hybrid cache.
 void testActivationsKeepCachesApart(const char *metallibPath) {
   const test::TemporaryDirectory root("splash-activations-model"), caches("splash-activations");
   RuntimeResourcesConfig config = loadableConfig(metallibPath, root.path(), "activations-test");
@@ -1658,6 +1666,13 @@ void testActivationsKeepCachesApart(const char *metallibPath) {
     std::unique_ptr<RuntimeResources> resources;
     static_cast<void>(test::capturedStderr([&] { resources = RuntimeResources::create(config, 0); }));
     RuntimeCacheIdentity automatic = resources->cacheIdentity();
+    if (config.model.stateLayout.target.layers) {
+      auto old = automatic;
+      old.mixer.reset();
+      require(persistentCacheNamespace(automatic, config.model.stateLayout) !=
+                  persistentCacheNamespace(old, config.model.stateLayout),
+              "a persistent hybrid cache could restore old untagged prefill states");
+    }
     automatic.activations = ops::Int8Activations::On;
     std::set<std::string> names;
     for (const auto &entry : std::filesystem::directory_iterator(config.cacheRoot))
@@ -1669,7 +1684,7 @@ void testActivationsKeepCachesApart(const char *metallibPath) {
   const auto [third, again] = start(ops::Int8Activations::Off);
   require(first == std::set<std::string>{automatic} && second.size() == 2 && second.contains(automatic) &&
               third == second,
-          "an auto start did not open 1.7.3's namespace, or a bf16 start shared it or did not keep its own");
+          "auto and bf16 starts shared a namespace or did not keep their own");
 }
 
 // A cache root the engine makes for a persistent cache stays out of Time

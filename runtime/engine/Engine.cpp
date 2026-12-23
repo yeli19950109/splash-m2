@@ -1378,19 +1378,21 @@ bool Engine::pollRestores() {
       continue;
     }
     const bool stateRestored = !restore.ticket || restore.ticket->finish();
-    if (stateRestored && kv == KvRestoreStatus::None) {
+    const bool readOk = stateRestored && kv == KvRestoreStatus::None;
+    if (readOk && !cache_.prefillPathChanged(id)) {
       if (restore.ticket)
         cache_.promoteState(restore.lookup, [&] { return promotedCopy(active, *restore.ticket); }, id);
       completeAdmission(active, restore.lookup, std::move(restore.draft));
       continue;
     }
-    // The prefix could not be brought back. What failed is gone from the
-    // cache, so the next attempt matches the prefix that remains.
+    // A mixer retirement during the read also retries admission. The old
+    // state is still valid in its own path and this is not a disk failure.
     if (!stateRestored) {
       cache_.discardState(restore.lookup.state->kvBlock(),
                           restore.lookup.state->state().get());
     }
-    active.failedRestoreTokens = std::max(active.failedRestoreTokens, restore.lookup.resumeBoundary());
+    if (!readOk)
+      active.failedRestoreTokens = std::max(active.failedRestoreTokens, restore.lookup.resumeBoundary());
     restore.ticket.reset();
     restore.lookup = {};
     vacateLane(active, scheduler_.suspended(id));
