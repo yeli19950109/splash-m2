@@ -87,7 +87,8 @@ constexpr size_t cacheSalt = flags + 4;
 constexpr size_t thinkingBudget = cacheSalt + 16;
 constexpr size_t headTokens = thinkingBudget + 12;
 constexpr size_t thinkingStart = headTokens + 4;
-static_assert(thinkingStart + 4 == kRequestFixedBytes);
+constexpr size_t lookup = thinkingStart + 4;
+static_assert(lookup + 4 == kRequestFixedBytes);
 } // namespace request_offset
 
 uint32_t loadU32(const std::vector<uint8_t> &bytes, size_t offset) {
@@ -242,6 +243,12 @@ RequestFrame exampleIgnoreEosRequest() {
   return request;
 }
 
+RequestFrame exampleLookupRequest() {
+  RequestFrame request = exampleIgnoreEosRequest();
+  request.lookupTokens = {12, 42, UINT32_MAX, 56, 87};
+  return request;
+}
+
 RequestFrame exampleProgressRequest() {
   RequestFrame request = exampleRequest();
   request.flags = kReturnProgressFlag;
@@ -280,6 +287,7 @@ const std::vector<std::pair<std::string, ClientMessage>> &clientMessages() {
       {"request_score", exampleScoreRequest()},
       {"request_ignore_eos", exampleIgnoreEosRequest()},
       {"request_progress", exampleProgressRequest()},
+      {"request_lookup", exampleLookupRequest()},
       {"request_video", exampleVideoRequest()},
       {"cancel", CancelFrame{91}},
       // Mask row 1 forces two tokens after its path, row 2 one.
@@ -428,11 +436,14 @@ void testRequestRoundTrip() {
   constexpr std::string_view test = "request round trip";
   RequestFrame request = exampleRequest();
   CHECK(test, roundTrip(request) == request);
+  CHECK(test, roundTrip(exampleLookupRequest()) == exampleLookupRequest());
   RequestFrame withImage = exampleImageRequest();
   CHECK(test, roundTrip(withImage) == withImage);
   RequestFrame progress = exampleProgressRequest();
   CHECK(test, roundTrip(progress) == progress);
   RequestFrame video = exampleVideoRequest();
+  CHECK(test, roundTrip(video, kVideoLimits) == video);
+  video.lookupTokens = exampleLookupRequest().lookupTokens;
   CHECK(test, roundTrip(video, kVideoLimits) == video);
   for (uint64_t id : {uint64_t{0}, uint64_t{1} << 32, std::numeric_limits<uint64_t>::max()}) {
     CHECK(test, roundTrip(StatusRequestFrame{id}) == StatusRequestFrame{id});
@@ -898,6 +909,11 @@ void testMalformedPayloadClassification() {
   auto shortScores = peer::serialize(exampleScoreRequest());
   storeU32(shortScores, kFrameHeaderBytes + request_offset::scoreCount, 2);
   expect(shortScores, IssueCode::InvalidPayloadLength);
+  auto shortLookup = valid;
+  storeU32(shortLookup, kFrameHeaderBytes + request_offset::lookup, 1);
+  expect(shortLookup, IssueCode::InvalidPayloadLength);
+  storeU32(shortLookup, kFrameHeaderBytes + request_offset::lookup, kMaxLookupWords + 1);
+  expect(shortLookup, IssueCode::LimitExceeded);
 
   auto zeroDeadline = valid;
   storeU64(zeroDeadline, kFrameHeaderBytes + request_offset::absoluteDeadline,
