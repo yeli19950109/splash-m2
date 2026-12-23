@@ -1,0 +1,97 @@
+diff --git a/runtime/ops/Linear.hpp b/runtime/ops/Linear.hpp
+--- a/runtime/ops/Linear.hpp
++++ b/runtime/ops/Linear.hpp
+@@ -669,6 +669,11 @@
+   PreparedInput add(metal::CommandGraph &graph, LinearBuffers buffers,
+                     const Projection &projection, const LinearPlan &plan,
+                     const Projection *gate = nullptr) const;
++  // For gates computed separately: visit the Q heads in the original
++  // interleaved planes on one grid and project K and V as usual. False
++  // leaves the graph untouched for the caller's per-head fallback.
++  [[nodiscard]] bool addQueryHeads(metal::CommandGraph &graph, const LinearBuffers &buffers,
++                                   const Projection &packed, const LinearPlan &plan, uint32_t headDimension) const;
+   // A vocabulary head of `rows` rows of buffers.input into buffers.output:
+   // one plan, or passes of headPassRows rows, each over views of `backend`
+   // of its plan's storage rows, which read the input plain. Returns what the
+diff --git a/runtime/ops/LinearGguf.cpp b/runtime/ops/LinearGguf.cpp
+--- a/runtime/ops/LinearGguf.cpp
++++ b/runtime/ops/LinearGguf.cpp
+@@ -748,6 +748,29 @@
+     // Fewer rows run on stages of their own, a kernel that a graph that never runs names too.
+     graph.alternate(own);
+   }
++}
++
++bool Linear::addQueryHeads(metal::CommandGraph &graph, const LinearBuffers &b, const Projection &packed,
++                           const LinearPlan &plan, uint32_t headDimension) const {
++  const LinearWorkload w = plan.workload();
++  const auto &segments = packed.blocks().segments;
++  if (step_ != StepKind::Prefill || !mma() || !plan.configuration().mmaPrefill || plan.configuration().splits != 1 ||
++      w.epilogue != LinearEpilogue::None || plan.destination() != FloatOutput::BFloat16 || !plan.passes().empty() ||
++      packed.lora || packed.rotation || packed.planeInputs() || headDimension != 256 || segments.size() != 3)
++    return false;
++  const QuantizedSegment &q = segments.front();
++  if (q.isFloat() || q.columnOffset || q.outputSize % (2 * headDimension) ||
++      (q.kernelFormat() != GGUF_FMT_Q4K && q.kernelFormat() != GGUF_FMT_Q80))
++    return false;
++  requireSegments(packed, w.matrix);
++  const uint32_t tiles = (w.rows + kMmaPrefillRows - 1) / kMmaPrefillRows;
++  graph.add(prefillKernel(q.name(), 'a', true) + "_query_heads",
++            {b.input, q.plane0, q.plane1Slot(), q.meta, b.output},
++            GgufPrefillMmaParams{w.matrix.inputSize, w.rows, w.matrix.outputSize, 0},
++            {tiles, q.outputSize / (2 * GGUF_TILE_COLUMNS), 1}, {kMmaPrefillThreads, 1, 1});
++  // K and V retain their original offsets and the full projection's plan.
++  add(graph, b, packed.segmentView(1, 2), plan);
++  return true;
+ }
+ 
+ // Apple7/8's prefill tile (kernels/shared/gguf_linear_mma.metal), as their MPP matmul2d, which the prefill tiles
+diff --git a/runtime/model/QwenTarget.cpp b/runtime/model/QwenTarget.cpp
+--- a/runtime/model/QwenTarget.cpp
++++ b/runtime/model/QwenTarget.cpp
+@@ -405,11 +405,13 @@
+   const ops::AttentionRows rows = step.attentionRows(variant.windowTokens != 0);
+   const ops::LaneTable &pageTables = step.pageTables[geometry_.kvLayout.blockPage(layer)];
+   const bool mixerOnAne = step.aneMixer && step.aneMixer->active();
+-  linear.add(step.graph,
+-             {.input = b.normalized, .output = b.fullPacked, .scratch = b.linearScratch,
+-              .prepared = std::move(normalized)},
+-             mixerOnAne ? step.aneMixer->activeGpuProjection() : mixer.inputProjection,
+-             linear.plan(mixer.inputProjection, step.rows));
++  const ops::LinearPlan inputPlan = linear.plan(mixer.inputProjection, step.rows);
++  ops::LinearBuffers buffers{.input = b.normalized, .output = b.fullPacked, .scratch = b.linearScratch,
++                             .prepared = std::move(normalized)};
++  if (!mixerOnAne || step.aneMixer->split() ||
++      !linear.addQueryHeads(step.graph, buffers, mixer.inputProjection, inputPlan, geometry_.attentionHeadDimension))
++    linear.add(step.graph, std::move(buffers),
++               mixerOnAne ? step.aneMixer->activeGpuProjection() : mixer.inputProjection, inputPlan);
+   if (mixerOnAne) step.aneMixer->joinFirst(step.graph, b.fullPacked);
+   // The q/k projection stores each row's key and value in its page slot.
+   ops::PagedAttention::addProjection(step.graph, b.fullPacked, mixer.queryNorm, mixer.keyNorm, b.ropeCos, b.ropeSin,
+diff --git a/runtime/metal/kernels/shared/gguf_linear_mma.metal b/runtime/metal/kernels/shared/gguf_linear_mma.metal
+--- a/runtime/metal/kernels/shared/gguf_linear_mma.metal
++++ b/runtime/metal/kernels/shared/gguf_linear_mma.metal
+@@ -147,6 +147,23 @@
+ QUANT_FORMATS(GGUF_PREFILL_MMA_FORMAT)
+ #undef GGUF_PREFILL_MMA_FORMAT
+ 
++// A query head occupies four 64-column tiles followed by four gate tiles.
++// When the Neural Engine writes the gates, each group visits its original
++// weight and output tile in one grid over all the heads.
++#define GGUF_PREFILL_QUERY_HEADS(F, f)                                                                             \
++  kernel void gguf_prefill_mma_##f##_a_query_heads(GGUF_PREFILL_MMA_BUFFERS(bfloat),                              \
++                                                   constant GgufPrefillMmaParams &p [[buffer(5)]],                 \
++                                                   GGUF_PREFILL_MMA_THREAD) {                                      \
++    GGUF_PREFILL_MMA_TABLES(F);                                                                                    \
++    constexpr uint tiles = 256 / GGUF_TILE_COLUMNS;                                                                \
++    group.y += (group.y / tiles) * tiles;                                                                         \
++    gguf_prefill_mma<F, EpNone>(input, w0, w1, meta, output, nullptr, p, group, simd_lane, simd_group, stage, tl); \
++  }
++GGUF_PREFILL_QUERY_HEADS(FmtQ4K, q4k)
++GGUF_PREFILL_QUERY_HEADS(FmtQ80, q80)
++#undef GGUF_PREFILL_QUERY_HEADS
++
++
+ // The residual kernels over a view of the leading inputs of wider weight rows, for the Neural Engine FFN split's down
+ // projection, one per format: the planes advance past the groups and meta units the view leaves unread in the rows of
+ // the plane tiles before the column tile, as gguf_prefill_*_r_leading_inputs does for the MPP tile.

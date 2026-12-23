@@ -1,0 +1,52 @@
+diff --git a/runtime/ops/LinearGguf.cpp b/runtime/ops/LinearGguf.cpp
+--- a/runtime/ops/LinearGguf.cpp
++++ b/runtime/ops/LinearGguf.cpp
+@@ -19,6 +19,11 @@
+ #include <type_traits>
+ #include <utility>
+ #include <vector>
++
++#ifdef SPLASH_Q_TRIAL
++extern bool qTrial;
++extern unsigned qFused, qPlain;
++#endif
+ 
+ namespace splash::ops {
+ namespace {
+@@ -766,7 +771,35 @@
+   const uint32_t splits = plan.configuration().splits;
+   const uint32_t rowTiles = (w.rows + kMmaPrefillRows - 1) / kMmaPrefillRows;
+   const auto [partials, counters] = splitScratch(b, splits);
+-  for (const QuantizedSegment &s : p.blocks().segments) {
++  std::span<const QuantizedSegment> segments(p.blocks().segments);
++  // The gated query occupies 8192 columns and K and V 512 each. Dispatch
++  // the first two or all three together when they have the same format.
++  if (step_ == StepKind::Prefill && n == 9216 && k == 2048 && splits == 1 && !p.planeInputs() &&
++      w.epilogue == LinearEpilogue::None && plan.destination() == FloatOutput::BFloat16 &&
++      segments.size() == 3 && segments[0].outputSize == 8192 && segments[0].columnOffset == 0 &&
++      segments[1].outputSize == 512 && segments[1].columnOffset == 8192 &&
++      segments[2].outputSize == 512 && segments[2].columnOffset == 8704 &&
++      segments[0].kernelFormat() == segments[1].kernelFormat() &&
++      (segments[0].kernelFormat() == GGUF_FMT_Q4K || segments[0].kernelFormat() == GGUF_FMT_Q80)) {
++#ifdef SPLASH_Q_TRIAL
++    if (!qTrial) {
++      ++qPlain;
++    } else {
++      ++qFused;
++#else
++    {
++#endif
++      const auto dispatches = prefillSegments(p, w);
++      const PrefillSegments &d = dispatches.front();
++      metal::BufferList bindings{b.input};
++      bindings.insert(bindings.end(), d.planes.begin(), d.planes.end());
++      bindings.push_back(b.output);
++      graph.add(std::string("gguf_prefill_mma_qkv_") + d.format, std::move(bindings), d.params,
++                {rowTiles, d.columns / GGUF_TILE_COLUMNS, 1}, {kMmaPrefillThreads, 1, 1});
++      segments = segments.subspan(d.params.cols[2] ? 3 : 2);
++    }
++  }
++  for (const QuantizedSegment &s : segments) {
+     if (s.isFloat()) {
+       addGgufFloatSegment(graph, b, s, plan);
+       continue;

@@ -1,0 +1,14 @@
+q80 rows= 256 baseline=1.76109 ms merged=0.47911 ms change=-72.79% ten_layer_delta=-12.8199 ms equal=yes
+q80 rows= 390 baseline=1.76956 ms merged=0.74825 ms change=-57.72% ten_layer_delta=-10.2131 ms equal=yes
+q80 rows= 509 baseline=1.78339 ms merged=0.86926 ms change=-51.26% ten_layer_delta=-9.1412 ms equal=yes
+q80 rows= 512 baseline=1.75960 ms merged=0.86817 ms change=-50.66% ten_layer_delta=-8.9143 ms equal=yes
+q80 rows=1024 baseline=2.56172 ms merged=1.59252 ms change=-37.83% ten_layer_delta=-9.6920 ms equal=yes
+q80 rows=2048 baseline=4.07136 ms merged=3.09750 ms change=-23.92% ten_layer_delta=-9.7386 ms equal=yes
+q80 rows= 512 baseline=1.71809 ms merged=0.86491 ms change=-49.66% ten_layer_delta=-8.5318 ms equal=yes
+q4k rows= 256 baseline=1.82959 ms merged=0.49133 ms change=-73.15% ten_layer_delta=-13.3825 ms equal=yes
+q4k rows= 390 baseline=1.83645 ms merged=0.76715 ms change=-58.23% ten_layer_delta=-10.6930 ms equal=yes
+q4k rows= 509 baseline=1.84637 ms merged=0.89360 ms change=-51.60% ten_layer_delta=-9.5277 ms equal=yes
+q4k rows= 512 baseline=1.85987 ms merged=0.89442 ms change=-51.91% ten_layer_delta=-9.6545 ms equal=yes
+q4k rows=1024 baseline=2.62821 ms merged=1.63961 ms change=-37.61% ten_layer_delta=-9.8860 ms equal=yes
+q4k rows=2048 baseline=4.19040 ms merged=3.19029 ms change=-23.87% ten_layer_delta=-10.0012 ms equal=yes
+q4k rows= 512 baseline=1.86694 ms merged=0.89482 ms change=-52.07% ten_layer_delta=-9.7211 ms equal=yes

@@ -1,0 +1,1802 @@
+diff --git a/Makefile b/Makefile
+--- a/Makefile
++++ b/Makefile
+@@ -261,6 +261,7 @@
+ 	runtime/ops/AneFfn.cpp \
+ 	runtime/ops/AneFfnCalibration.cpp \
+ 	runtime/ops/AneFfnMeasurement.cpp \
++	runtime/ops/AneMixer.cpp \
+ 	runtime/ops/DenseAttention.cpp \
+ 	runtime/ops/DenseLinear.cpp \
+ 	runtime/ops/DraftAttention.cpp \
+diff --git a/runtime/metal/CommandGraph.hpp b/runtime/metal/CommandGraph.hpp
+--- a/runtime/metal/CommandGraph.hpp
++++ b/runtime/metal/CommandGraph.hpp
+@@ -173,6 +173,23 @@
+   }
+   void wait(SharedEvent event, uint64_t value) {
+     step(std::move(event), value, EventStep::Kind::Wait);
++  }
++  // Spins a single GPU thread on a system-coherent uint32 release counter
++  // (host_step_wait) until released[0] >= target or maxLoads iterations pass.
++  void addSpinWait(MetalBuffer released, MetalBuffer seen, uint32_t target, uint32_t maxLoads) {
++    struct Release {
++      uint32_t target;
++      uint32_t maxLoads;
++    } params{target, maxLoads};
++    void *payload = storePayload(sizeof(Release), alignof(Release));
++    std::memcpy(payload, &params, sizeof(Release));
++    ComputeDispatch &dispatch = dispatches_.emplace_back();
++    dispatch.pipelineName = "host_step_wait";
++    dispatch.threadgroups = {1, 1, 1};
++    dispatch.threadsPerThreadgroup = {1, 1, 1};
++    dispatch.buffers.push_back({0, std::move(released)});
++    dispatch.buffers.push_back({2, std::move(seen)});
++    dispatch.bytes.push_back({1, payload, sizeof(Release)});
+   }
+   // Ends the Metal command buffer after the dispatches added so far; the
+   // next one runs them after it on the same queue (EventStep::Kind::Break).
+diff --git a/runtime/metal/MetalBackend.mm b/runtime/metal/MetalBackend.mm
+--- a/runtime/metal/MetalBackend.mm
++++ b/runtime/metal/MetalBackend.mm
+@@ -1749,7 +1749,11 @@
+                 @autoreleasepool {
+                     const auto started = AwakeClock::now();
+                     try {
+-                        created[index].pipeline = createPipeline(device, library, requested[index].name,
++                        id<MTLLibrary> sourceLibrary =
++                            requested[index].name == "host_step_wait"
++                                ? loadLibrary(device, hostStepLibraryPath)
++                                : library;
++                        created[index].pipeline = createPipeline(device, sourceLibrary, requested[index].name,
+                                                                  requested[index].constants, staged, capabilities.isApple7Or8());
+                     } catch (...) {
+                         created[index].failure = std::current_exception();
+diff --git a/runtime/metal/abi/AneFfn.h b/runtime/metal/abi/AneFfn.h
+--- a/runtime/metal/abi/AneFfn.h
++++ b/runtime/metal/abi/AneFfn.h
+@@ -76,7 +76,48 @@
+   uint32_t rows;
+ };
+ 
++// Floor of the per-token fp16 input scale of the 16-bit ANE mixer offload
++// (ops/AneMixer.cpp): 2^-10, well above fp16's least normal (2^-14) so tiny
++// activations stay out of subnormals.
++#define ANE_MIXER_SCALE_FLOOR 0x1p-10f
++
++struct AneMixerRowScaleParams {
++  uint32_t hidden;
++  uint32_t rows;
++};
++
++struct AneMixerPackParams {
++  uint32_t hidden;
++  uint32_t rows;
++  uint32_t stride;
++};
++
++struct AneMixerDequantParams {
++  uint32_t groups;
++  uint32_t width;
++  uint32_t stride;
++  uint32_t format;
++  uint32_t rows;
++  uint32_t src_offset;
++  uint32_t block_rows;
++  uint32_t block_stride;
++};
++
++struct AneMixerUnpackParams {
++  uint32_t channels;
++  uint32_t rows;
++  uint32_t src_stride;
++  uint32_t dst_stride;
++  uint32_t dst_offset;
++  uint32_t block_cols;
++  uint32_t block_stride;
++};
++
+ static_assert(sizeof(AneFfnRotateParams) == 4, "ANE FFN rotate parameters are 4 bytes");
+ static_assert(sizeof(AneFfnPackParams) == 12, "ANE FFN pack parameters are 12 bytes");
+ static_assert(sizeof(AneFfnWeightParams) == 32, "ANE FFN weight parameters are 32 bytes");
+ static_assert(sizeof(AneFfnJoinParams) == 12, "ANE FFN join parameters are 12 bytes");
++static_assert(sizeof(AneMixerRowScaleParams) == 8, "ANE mixer row scale parameters are 8 bytes");
++static_assert(sizeof(AneMixerPackParams) == 12, "ANE mixer pack parameters are 12 bytes");
++static_assert(sizeof(AneMixerDequantParams) == 32, "ANE mixer dequant parameters are 32 bytes");
++static_assert(sizeof(AneMixerUnpackParams) == 28, "ANE mixer unpack parameters are 28 bytes");
+diff --git a/runtime/metal/kernels/prefill/ane_ffn.metal b/runtime/metal/kernels/prefill/ane_ffn.metal
+--- a/runtime/metal/kernels/prefill/ane_ffn.metal
++++ b/runtime/metal/kernels/prefill/ane_ffn.metal
+@@ -278,3 +278,111 @@
+     output[index] = bfloat(float(output[index]) + staged[position.x][j] * scale[j]);
+   }
+ }
++
++// Per-token fp32 input scale for the 16-bit ANE mixer offload
++// (ops/AneMixer.cpp): one threadgroup of 256 threads per row up to func_rows,
++// normalizing each token by max(abs(x), ANE_MIXER_SCALE_FLOOR) so fp16 inputs
++// stay in [-1, 1] without underflow or overflow.
++kernel void ane_mixer_row_scale(device const bfloat *input [[buffer(0)]],
++                                device float *sx_f32 [[buffer(1)]],
++                                constant AneMixerRowScaleParams &params [[buffer(2)]],
++                                uint row [[threadgroup_position_in_grid]],
++                                uint tid [[thread_index_in_threadgroup]],
++                                uint simd_group [[simdgroup_index_in_threadgroup]],
++                                uint lane [[thread_index_in_simdgroup]],
++                                uint simd_groups [[simdgroups_per_threadgroup]]) {
++  if (row >= params.rows) {
++    if (tid == 0) sx_f32[row] = 1.0f;
++    return;
++  }
++  threadgroup float peaks[32];
++  float peak = 0.0f;
++  const ulong base = ulong(row) * params.hidden;
++  for (uint c = tid; c < params.hidden; c += 256u)
++    peak = max(peak, fabs(float(input[base + c])));
++  peak = simd_max(peak);
++  if (lane == 0) peaks[simd_group] = peak;
++  threadgroup_barrier(mem_flags::mem_threadgroup);
++  if (tid == 0) {
++    float row_peak = 0.0f;
++    for (uint g = 0; g < simd_groups; ++g) row_peak = max(row_peak, peaks[g]);
++    sx_f32[row] = max(row_peak, ANE_MIXER_SCALE_FLOOR);
++  }
++}
++
++// Tiled 32x32 transpose of bf16 [rows, hidden] divided by sx_f32[row] into
++// channel-major fp16 [hidden, stride]; padded rows >= params.rows write 0.
++kernel void ane_mixer_pack(device const bfloat *input [[buffer(0)]],
++                           device const float *sx_f32 [[buffer(1)]],
++                           device half *packed [[buffer(2)]],
++                           constant AneMixerPackParams &params [[buffer(3)]],
++                           uint2 tile [[threadgroup_position_in_grid]],
++                           uint2 position [[thread_position_in_threadgroup]]) {
++  threadgroup half staged[ANE_FFN_TILE][ANE_FFN_TILE + 1];
++  const uint row = tile.x * ANE_FFN_TILE, channel = tile.y * ANE_FFN_TILE;
++  for (uint j = position.y; j < ANE_FFN_TILE; j += ANE_FFN_TILE_ROWS) {
++    const uint r = row + j;
++    staged[j][position.x] =
++        r < params.rows ? half(float(input[ulong(r) * params.hidden + channel + position.x]) / sx_f32[r])
++                        : half(0.0f);
++  }
++  threadgroup_barrier(mem_flags::mem_threadgroup);
++  for (uint j = position.y; j < ANE_FFN_TILE; j += ANE_FFN_TILE_ROWS)
++    packed[ulong(channel + j) * params.stride + row + position.x] = staged[position.x][j];
++}
++
++// One-time startup dequantization of a contiguous or head-interleaved slice of
++// a GGUF_FMT_* projection into fp16 [rows, stride] for ops/AneMixer.cpp.
++kernel void ane_mixer_dequant(device uchar *a [[buffer(0)]],
++                              device uchar *b [[buffer(1)]],
++                              device uchar *c [[buffer(2)]],
++                              device half *output [[buffer(3)]],
++                              constant AneMixerDequantParams &params [[buffer(4)]],
++                              uint2 tile [[threadgroup_position_in_grid]],
++                              uint simd_group [[simdgroup_index_in_threadgroup]],
++                              uint lane [[thread_index_in_simdgroup]]) {
++  const uint row = tile.x * ANE_FFN_WEIGHT_ROWS + simd_group;
++  const uint col = tile.y * 128u + lane * 4u;
++  if (row >= params.rows || col >= params.width) return;
++  const uint src_row = params.src_offset + (row / params.block_rows) * params.block_stride + (row % params.block_rows);
++  float v[4];
++  quant_format_switch(params.format, [&](auto format) {
++    ane_ffn_gguf_values<decltype(format)>(v, a, b, c, params.groups, src_row, col);
++  });
++  *(device half4 *)(output + ulong(row) * params.stride + col) = half4(v[0], v[1], v[2], v[3]);
++}
++
++// Tiled 32x32 transpose of channel-major fp16 ANE output [channels, src_stride]
++// scaled by per-token fp32 sx_f32[row] into row-major bf16 packed mixer buffer
++// [rows, dst_stride], supporting contiguous or head-interleaved destinations.
++kernel void ane_mixer_unpack(device const half *src [[buffer(0)]],
++                             device const float *sx_f32 [[buffer(1)]],
++                             device bfloat *dst [[buffer(2)]],
++                             device atomic_uint *status [[buffer(3)]],
++                             constant AneMixerUnpackParams &params [[buffer(4)]],
++                             uint2 tile [[threadgroup_position_in_grid]],
++                             uint2 position [[thread_position_in_threadgroup]]) {
++  threadgroup half staged[ANE_FFN_TILE][ANE_FFN_TILE + 1];
++  const uint row_base = tile.x * ANE_FFN_TILE;
++  const uint chan_base = tile.y * ANE_FFN_TILE;
++  for (uint j = position.y; j < ANE_FFN_TILE; j += ANE_FFN_TILE_ROWS) {
++    const uint r = row_base + position.x;
++    staged[j][position.x] =
++        r < params.rows ? src[ulong(chan_base + j) * params.src_stride + r] : half(0.0h);
++  }
++  threadgroup_barrier(mem_flags::mem_threadgroup);
++  const uint dst_col_base =
++      params.dst_offset + (chan_base / params.block_cols) * params.block_stride + (chan_base % params.block_cols);
++  uint nonfinite = 0u;
++  for (uint j = position.y; j < ANE_FFN_TILE; j += ANE_FFN_TILE_ROWS) {
++    const uint r = row_base + j;
++    if (r < params.rows) {
++      const bfloat v = bfloat(float(staged[position.x][j]) * sx_f32[r]);
++      // Check the stored BF16 exponent even under Metal fast math.
++      nonfinite |= uint((as_type<ushort>(v) & 0x7f80u) == 0x7f80u);
++      dst[ulong(r) * params.dst_stride + dst_col_base + position.x] = v;
++    }
++  }
++  if (simd_any(nonfinite != 0u) && simd_is_first())
++    atomic_store_explicit(status, 1u, memory_order_relaxed);
++}
+diff --git a/runtime/model/Inkling2LoopTarget.cpp b/runtime/model/Inkling2LoopTarget.cpp
+--- a/runtime/model/Inkling2LoopTarget.cpp
++++ b/runtime/model/Inkling2LoopTarget.cpp
+@@ -87,7 +87,8 @@
+ std::vector<metal::MetalBuffer> Inkling2LoopTarget::addPrefill(metal::CommandGraph &graph,
+                                                                std::span<const QwenTargetPrefillChunk> chunks,
+                                                                const kv::PageStorage &kv, SpilledKvReads &spilled,
+-                                                               QwenPrefillLayers layers, ops::AneFfn *aneFfn) {
++                                                               QwenPrefillLayers layers, ops::AneFfn *aneFfn,
++                                                               ops::AneMixer *) {
+   std::vector<PrefillStep> steps = prefillSteps<PrefillStep>(graph, chunks, kv, spilled, layers, aneFfn);
+   for (uint32_t index = 0; index < steps.size(); ++index) {
+     PrefillStep &step = steps[index];
+diff --git a/runtime/model/Inkling2LoopTarget.hpp b/runtime/model/Inkling2LoopTarget.hpp
+--- a/runtime/model/Inkling2LoopTarget.hpp
++++ b/runtime/model/Inkling2LoopTarget.hpp
+@@ -44,7 +44,8 @@
+   [[nodiscard]] std::vector<metal::MetalBuffer> addPrefill(metal::CommandGraph &graph,
+                                                            std::span<const QwenTargetPrefillChunk> chunks,
+                                                            const kv::PageStorage &kv, SpilledKvReads &spilled,
+-                                                           QwenPrefillLayers layers, ops::AneFfn *aneFfn) override;
++                                                           QwenPrefillLayers layers, ops::AneFfn *aneFfn,
++                                                           ops::AneMixer *aneMixer) override;
+   // The hidden rows are the output norm of the final mix, which the head
+   // reads as they are; its logits take the family's finish.
+   void addHeadBatch(metal::CommandGraph &graph, metal::MetalBuffer hidden, metal::MetalBuffer finalHidden,
+diff --git a/runtime/model/ModelFactory.hpp b/runtime/model/ModelFactory.hpp
+--- a/runtime/model/ModelFactory.hpp
++++ b/runtime/model/ModelFactory.hpp
+@@ -23,6 +23,8 @@
+ 
+ namespace splash::ops {
+ class AneFfn;
++class AneMixer;
++struct MixerOffloadLayer;
+ } // namespace splash::ops
+ 
+ namespace splash::model {
+@@ -158,6 +160,8 @@
+   // Whether its context may reach sharded selection, as its start's plan
+   // holds it (QwenTargetGeometry::shardedSelection).
+   bool shardedSelection = true;
++  // Prefill-only 16-bit FP16 Neural Engine mixer offload, if active.
++  ops::AneMixer *aneMixer = nullptr;
+ };
+ 
+ // What the step costs a start's decode warmups measure follow
+@@ -217,6 +221,8 @@
+ // which the prefill FFN's Neural Engine split (ops::AneFfn) may take; none
+ // for another target.
+ [[nodiscard]] std::vector<ops::SwiGluProjections> aneFfnLayers(const LoadedModel &model);
++// The GDN / gated full-attention mixer layers eligible for ops::AneMixer; empty otherwise.
++[[nodiscard]] std::vector<ops::MixerOffloadLayer> aneMixerLayers(const LoadedModel &model);
+ // Runs `use` on a prefill arena allocated for the call: on the dense FFN's
+ // buffers of a full chunk and the hidden rows layers alternate between.
+ void withPrefillArena(
+diff --git a/runtime/model/MuseGlimmerTarget.cpp b/runtime/model/MuseGlimmerTarget.cpp
+--- a/runtime/model/MuseGlimmerTarget.cpp
++++ b/runtime/model/MuseGlimmerTarget.cpp
+@@ -26,8 +26,9 @@
+ std::vector<metal::MetalBuffer> MuseGlimmerTarget::addPrefill(metal::CommandGraph &graph,
+                                                               std::span<const QwenTargetPrefillChunk> chunks,
+                                                               const kv::PageStorage &kv, SpilledKvReads &spilled,
+-                                                              QwenPrefillLayers layers, ops::AneFfn *aneFfn) {
+-  std::vector<PrefillStep> steps = prefillSteps<PrefillStep>(graph, chunks, kv, spilled, layers, aneFfn);
++                                                              QwenPrefillLayers layers, ops::AneFfn *aneFfn,
++                                                           ops::AneMixer *aneMixer) {
++  std::vector<PrefillStep> steps = prefillSteps<PrefillStep>(graph, chunks, kv, spilled, layers, aneFfn, aneMixer);
+   for (PrefillStep &step : steps) {
+     planAttention(step);
+     // A command that begins past the first layer, which the Neural Engine's
+diff --git a/runtime/model/MuseGlimmerTarget.hpp b/runtime/model/MuseGlimmerTarget.hpp
+--- a/runtime/model/MuseGlimmerTarget.hpp
++++ b/runtime/model/MuseGlimmerTarget.hpp
+@@ -45,7 +45,8 @@
+   [[nodiscard]] std::vector<metal::MetalBuffer> addPrefill(metal::CommandGraph &graph,
+                                                            std::span<const QwenTargetPrefillChunk> chunks,
+                                                            const kv::PageStorage &kv, SpilledKvReads &spilled,
+-                                                           QwenPrefillLayers layers, ops::AneFfn *aneFfn) override;
++                                                           QwenPrefillLayers layers, ops::AneFfn *aneFfn,
++                                                           ops::AneMixer *aneMixer) override;
+   void addHeadBatch(metal::CommandGraph &graph, metal::MetalBuffer hidden, metal::MetalBuffer finalHidden,
+                     metal::MetalBuffer logits, uint32_t rows, ops::LinearScratch scratch) const override;
+ 
+diff --git a/runtime/model/Qwen4ExpTarget.cpp b/runtime/model/Qwen4ExpTarget.cpp
+--- a/runtime/model/Qwen4ExpTarget.cpp
++++ b/runtime/model/Qwen4ExpTarget.cpp
+@@ -5,6 +5,7 @@
+ #include "model/RuntimeArenas.hpp"
+ #include "model/SparseRowStore.hpp"
+ #include "ops/AneFfn.hpp"
++#include "ops/AneMixer.hpp"
+ #include "ops/BlockIndexer.hpp"
+ #include "ops/Embedding.hpp"
+ #include "ops/HyperConnection.hpp"
+@@ -130,8 +131,9 @@
+ std::vector<metal::MetalBuffer> Qwen4ExpTarget::addPrefill(metal::CommandGraph &graph,
+                                                            std::span<const QwenTargetPrefillChunk> chunks,
+                                                            const kv::PageStorage &kv, SpilledKvReads &spilled,
+-                                                           QwenPrefillLayers layers, ops::AneFfn *aneFfn) {
+-  std::vector<PrefillStep> steps = prefillSteps<PrefillStep>(graph, chunks, kv, spilled, layers, aneFfn);
++                                                           QwenPrefillLayers layers, ops::AneFfn *aneFfn,
++                                                           ops::AneMixer *aneMixer) {
++  std::vector<PrefillStep> steps = prefillSteps<PrefillStep>(graph, chunks, kv, spilled, layers, aneFfn, aneMixer);
+   const std::vector<uint32_t> offsets = indexOffsets(kv, geometry_.kvLayout.attentionLayers);
+   // The inputs of the chunks' rows are written once, for their first layer.
+   const bool begins = !layers.first;
+@@ -297,6 +299,8 @@
+         // captures the previous layer's id from the rows this mix wrote,
+         // which its plain and table layouts both write.
+         if (geometry_.draftReadsNextMix && index) addDraftCapture(step, index - 1, b.normalized);
++        if (step.aneMixer && step.readRows.empty())
++          step.aneMixer->start(step.graph, weights_.layout.loop().weightLayer(index), b.normalized, step.rows);
+         if constexpr (std::is_same_v<std::remove_cvref_t<decltype(mixer)>, QwenGdnWeights>)
+           addPrefillMixer(step, mixer, input, {h.branch, {}});
+         else
+diff --git a/runtime/model/Qwen4ExpTarget.hpp b/runtime/model/Qwen4ExpTarget.hpp
+--- a/runtime/model/Qwen4ExpTarget.hpp
++++ b/runtime/model/Qwen4ExpTarget.hpp
+@@ -34,7 +34,8 @@
+   [[nodiscard]] std::vector<metal::MetalBuffer> addPrefill(metal::CommandGraph &graph,
+                                                            std::span<const QwenTargetPrefillChunk> chunks,
+                                                            const kv::PageStorage &kv, SpilledKvReads &spilled,
+-                                                           QwenPrefillLayers layers, ops::AneFfn *aneFfn) override;
++                                                           QwenPrefillLayers layers, ops::AneFfn *aneFfn,
++                                                           ops::AneMixer *aneMixer) override;
+   void addInsideCapture(metal::CommandGraph &graph, metal::MetalBuffer auxiliaryIn,
+                         metal::MetalBuffer captured) const override;
+   void prepareVerifyLane(uint32_t lane, uint64_t position, const QwenTargetRequest &request,
+diff --git a/runtime/model/QwenTarget.cpp b/runtime/model/QwenTarget.cpp
+--- a/runtime/model/QwenTarget.cpp
++++ b/runtime/model/QwenTarget.cpp
+@@ -5,6 +5,7 @@
+ #include "model/Qwen3_8.hpp"
+ #include "model/WeightStore.hpp"
+ #include "ops/AneFfn.hpp"
++#include "ops/AneMixer.hpp"
+ #include "ops/Embedding.hpp"
+ #include "ops/LogitFinish.hpp"
+ #include "ops/Normalization.hpp"
+@@ -188,9 +189,17 @@
+   return aneFfn;
+ }
+ 
++ops::AneMixer *QwenTarget::mixerOf(std::span<const QwenTargetPrefillChunk> chunks, QwenPrefillLayers layers,
++                                   ops::AneMixer *aneMixer) const {
++  if (!aneMixer || chunks.size() != 1 || chunks.front().decode) return nullptr;
++  const uint32_t span = layers.end > layers.first ? layers.end - layers.first : 0;
++  if (uint64_t{span} * (aneMixer->split() ? 2ULL : 1ULL) > ops::AneMixer::kMostInFlight) return nullptr;
++  return aneMixer->offloads(chunks.front().rows) ? aneMixer : nullptr;
++}
++
+ QwenTarget::PrefillStep QwenTarget::prefillStep(metal::CommandGraph &graph, const QwenTargetPrefillChunk &chunk,
+                                                 const kv::PageStorage &kv, SpilledKvReads &spilled,
+-                                                ops::AneFfn *aneFfn) const {
++                                                ops::AneFfn *aneFfn, ops::AneMixer *aneMixer) const {
+   if (chunk.sequences.empty() || chunk.sequences.size() > ExecutionLimits::maximumBatchWidth || !chunk.rows ||
+       chunk.rows > ExecutionLimits::prefillTokenBudget)
+     throw std::invalid_argument("invalid Qwen prefill chunk");
+@@ -226,6 +235,7 @@
+     step.moe = operators_.moe(geometry_.moeShape(), geometry_.moeRouterFormat, chunk.rows,
+                               chunk.decode ? ops::StepKind::Decode : ops::StepKind::Prefill);
+   step.aneFfn = aneFfn;
++  step.aneMixer = aneMixer;
+   return step;
+ }
+ 
+@@ -318,10 +328,13 @@
+   const QwenTargetPrefillBuffers &b = step.buffers;
+   const ops::Linear &linear = this->linear(step);
+   const uint32_t layer = step.gdnLayer++;
++  const bool mixerOnAne = step.aneMixer && step.aneMixer->active();
+   linear.add(step.graph,
+              {.input = b.normalized, .output = b.gdnPacked, .scratch = b.linearScratch,
+               .prepared = std::move(normalized)},
+-             mixer.inputProjection, linear.plan(mixer.inputProjection, step.rows));
++             mixerOnAne ? step.aneMixer->activeGpuProjection() : mixer.inputProjection,
++             linear.plan(mixer.inputProjection, step.rows));
++  if (mixerOnAne) step.aneMixer->joinFirst(step.graph, b.gdnPacked);
+   const ops::LinearPlan outputPlan = linear.plan(
+       mixer.outputProjection, step.rows, output.residual ? ops::LinearEpilogue::Residual : ops::LinearEpilogue::None);
+   ops::PreparedInput hidden;
+@@ -333,6 +346,10 @@
+         geometry_.gdnShape(), layer, geometry_.stateLayout.strides(), mixer.outputHeadOrder, outputPlan.input(),
+         operators_.gdnDecodeSimdgroups(geometry_.gdnShape(), d->step.lanes));
+   } else {
++    bool joinedSecond = false;
++    const std::function<void()> beforeGate = [&] {
++      if (mixerOnAne && !std::exchange(joinedSecond, true)) step.aneMixer->joinSecond(step.graph, b.gdnPacked);
++    };
+     for (const QwenTargetPrefillSequence &sequence : step.sequences) {
+       const auto u16 = [&](const metal::MetalBuffer &buffer, uint32_t width) {
+         return rowsOf<uint16_t>(buffer, sequence.rowBegin, sequence.rows, width);
+@@ -355,7 +372,7 @@
+            sequence.recurrentIn[layer], sequence.recurrentOut[layer], u16(b.recurrent, geometry_.attentionWidth),
+            mixer.mixerNorm, u16(b.gdnHidden, geometry_.attentionWidth)},
+           geometry_.gdnShape(), sequence.rows, geometry_.stateLayout.format, mixer.outputHeadOrder, captures,
+-          geometry_.stateLayout.cachedCodes, operators_.gdnPrefill());
++          geometry_.stateLayout.cachedCodes, operators_.gdnPrefill(), mixerOnAne ? beforeGate : std::function<void()>{});
+     }
+   }
+   linear.add(step.graph,
+@@ -387,10 +404,13 @@
+   const std::span<const kv::ChunkedPrefillParams> sequences = step.attentionSequences();
+   const ops::AttentionRows rows = step.attentionRows(variant.windowTokens != 0);
+   const ops::LaneTable &pageTables = step.pageTables[geometry_.kvLayout.blockPage(layer)];
++  const bool mixerOnAne = step.aneMixer && step.aneMixer->active();
+   linear.add(step.graph,
+              {.input = b.normalized, .output = b.fullPacked, .scratch = b.linearScratch,
+               .prepared = std::move(normalized)},
+-             mixer.inputProjection, linear.plan(mixer.inputProjection, step.rows));
++             mixerOnAne ? step.aneMixer->activeGpuProjection() : mixer.inputProjection,
++             linear.plan(mixer.inputProjection, step.rows));
++  if (mixerOnAne) step.aneMixer->joinFirst(step.graph, b.fullPacked);
+   // The q/k projection stores each row's key and value in its page slot.
+   ops::PagedAttention::addProjection(step.graph, b.fullPacked, mixer.queryNorm, mixer.keyNorm, b.ropeCos, b.ropeSin,
+                                      b.fullQueries, step.kvLayers[layer], pageTables, sequences, rows,
+@@ -435,7 +455,9 @@
+       b.attentionStatistics, sequences, historyTables, histories, rows,
+       {b.fullPacked, b.attentionHidden, lastRows ? ops::AttentionOutput::Last : ops::AttentionOutput::Every,
+        b.linearScratch, lastRows ? ops::LinearInput::Plain : outputPlan.input()},
+-      mixer.sinks);
++      mixer.sinks,
++      mixerOnAne ? std::function<void()>{[&] { step.aneMixer->joinSecond(step.graph, b.fullPacked); }}
++                 : std::function<void()>{});
+   // A projection that adds its residual adds the read rows' own, gathered
+   // into the normalized rows the input projection has read; a layer whose
+   // output takes its residual later gathers them then (addReadResidual).
+@@ -588,8 +610,9 @@
+ 
+   std::vector<metal::MetalBuffer> addPrefill(metal::CommandGraph &graph, std::span<const QwenTargetPrefillChunk> chunks,
+                                              const kv::PageStorage &kv, SpilledKvReads &spilled,
+-                                             QwenPrefillLayers layers, ops::AneFfn *aneFfn) override {
+-    std::vector<PrefillStep> steps = prefillSteps(graph, chunks, kv, spilled, layers, aneFfn);
++                                             QwenPrefillLayers layers, ops::AneFfn *aneFfn,
++                                             ops::AneMixer *aneMixer) override {
++    std::vector<PrefillStep> steps = prefillSteps(graph, chunks, kv, spilled, layers, aneFfn, aneMixer);
+     for (PrefillStep &step : steps) planAttention(step);
+     return addPrefillLayers(std::span(steps), *this, layers);
+   }
+@@ -621,6 +644,8 @@
+           const ops::PreparedInput normalized = ops::Normalization::addRms(
+               step.graph, input, layer.inputNorm, b.normalized, geometry_.hiddenSize, step.rows, b.linearScratch,
+               linear(step).plan(mixer.inputProjection, step.rows).input());
++          if (step.aneMixer && step.readRows.empty())
++            step.aneMixer->start(step.graph, index, b.normalized, step.rows);
+           const BlockOutput block{mixerOutput(b, mixer), input};
+           addPrefillMixer(step, mixer, normalized, block);
+           return block.rows;
+diff --git a/runtime/model/QwenTarget.hpp b/runtime/model/QwenTarget.hpp
+--- a/runtime/model/QwenTarget.hpp
++++ b/runtime/model/QwenTarget.hpp
+@@ -27,6 +27,7 @@
+ 
+ namespace splash::ops {
+ class AneFfn;
++class AneMixer;
+ } // namespace splash::ops
+ 
+ namespace splash::kv {
+@@ -572,7 +573,8 @@
+                                                                    std::span<const QwenTargetPrefillChunk> chunks,
+                                                                    const kv::PageStorage &kv, SpilledKvReads &spilled,
+                                                                    QwenPrefillLayers layers,
+-                                                                   ops::AneFfn *aneFfn = nullptr) = 0;
++                                                                   ops::AneFfn *aneFfn = nullptr,
++                                                                   ops::AneMixer *aneMixer = nullptr) = 0;
+   // Adds what only a state captured inside a prefill sequence's rows runs:
+   // for a sequence of the first chunk from auxiliary state `auxiliaryIn`,
+   // capturing after its first row into `captured`. That is Flash-Next's PLE
+@@ -707,6 +709,7 @@
+     // layer's load and its routed work (addPrefillExperts) share.
+     ops::MoeBuffers ffn{};
+     ops::AneFfn *aneFfn = nullptr;
++    ops::AneMixer *aneMixer = nullptr;
+     uint32_t gdnLayer = 0;
+     uint32_t attentionLayer = 0;
+     // The rows of the layer being added that something reads, ascending, when
+@@ -736,13 +739,15 @@
+   [[nodiscard]] std::vector<Step> prefillSteps(metal::CommandGraph &graph,
+                                                std::span<const QwenTargetPrefillChunk> chunks,
+                                                const kv::PageStorage &kv, SpilledKvReads &spilled,
+-                                               QwenPrefillLayers layers, ops::AneFfn *aneFfn) const {
++                                               QwenPrefillLayers layers, ops::AneFfn *aneFfn,
++                                               ops::AneMixer *aneMixer = nullptr) const {
+     ops::AneFfn *split = splitOf(chunks, layers, aneFfn);
++    ops::AneMixer *mixer = mixerOf(chunks, layers, aneMixer);
+     requirePrefill(chunks, kv, layers);
+     std::vector<Step> steps;
+     steps.reserve(chunks.size());
+     for (const QwenTargetPrefillChunk &chunk : chunks)
+-      steps.push_back(Step{prefillStep(graph, chunk, kv, spilled, split)});
++      steps.push_back(Step{prefillStep(graph, chunk, kv, spilled, split, mixer)});
+     if (steps.size() == 1) steps.front().singleStep = true;
+     return steps;
+   }
+@@ -794,7 +799,9 @@
+         layers.addPrefillExperts(steps[at], index);
+       }
+       // Leave space for display work between long prefill layers on Apple7/8.
+-      if (operators_.calibration().simdgroupMma && index + 1 < range.end) steps.front().graph.split();
++      // When AneMixer runs, its per-layer signal already splits the command buffer.
++      if (operators_.calibration().simdgroupMma && index + 1 < range.end && !steps.front().aneMixer)
++        steps.front().graph.split();
+     }
+     std::vector<metal::MetalBuffer> outputs;
+     if (range.end != geometry_.layers) return outputs;
+@@ -960,9 +967,11 @@
+   // whole and cut as its first step's rows say; null where it does not.
+   [[nodiscard]] ops::AneFfn *splitOf(std::span<const QwenTargetPrefillChunk> chunks, QwenPrefillLayers layers,
+                                      ops::AneFfn *aneFfn) const;
++  [[nodiscard]] ops::AneMixer *mixerOf(std::span<const QwenTargetPrefillChunk> chunks, QwenPrefillLayers layers,
++                                       ops::AneMixer *aneMixer) const;
+   [[nodiscard]] PrefillStep prefillStep(metal::CommandGraph &graph, const QwenTargetPrefillChunk &chunk,
+                                         const kv::PageStorage &kv, SpilledKvReads &spilled,
+-                                        ops::AneFfn *aneFfn) const;
++                                        ops::AneFfn *aneFfn, ops::AneMixer *aneMixer) const;
+ };
+ 
+ // The target of a Qwen3.5-architecture family's weights (Qwen3.8-27B,
+diff --git a/runtime/model/Runtime.cpp b/runtime/model/Runtime.cpp
+--- a/runtime/model/Runtime.cpp
++++ b/runtime/model/Runtime.cpp
+@@ -23,6 +23,7 @@
+ 
+ #include "metal/CommandGraph.hpp"
+ #include "ops/AneFfn.hpp"
++#include "ops/AneMixer.hpp"
+ #include "ops/BlockIndexer.hpp"
+ #include "ops/Linear.hpp"
+ #include "ops/PagedAttention.hpp"
+@@ -648,6 +649,7 @@
+   // cycles teach under --verify-rows auto, greedy and sampled lanes apart.
+   LookupAcceptance lookupAcceptance;
+   ops::AneFfn *aneFfn;
++  ops::AneMixer *aneMixer;
+   // The readers of spilled K/V, when the target's K/V spills.
+   KvBlockCache *blockCache;
+   KvHistoryStream *historyStream;
+@@ -848,7 +850,8 @@
+                    targetModel->vocabularyProjection().lora ? draftHead : targetModel->vocabularyProjection(),
+                    geometry.target.draftVocabulary, geometry.target.draftLogitFinish(), geometry.target.stopTokens,
+                    geometry.target.narrowDraftVocabulary),
+-        aneFfn(value.aneFfn), blockCache(value.blockCache), historyStream(value.historyStream),
++        aneFfn(value.aneFfn), aneMixer(value.aneMixer), blockCache(value.blockCache),
++        historyStream(value.historyStream),
+         limits(splash::model::commandLimits(geometry, aneFfn ? aneFfn->minimumRows() : 0)) {
+     if (states.layout() != model.stateLayout(states.layout().target.format, states.layout().target.cachedCodes) ||
+         kvPages.layout() != model.targetKvLayout(kvPages.layout().format) || !blockCache != !historyStream) {
+@@ -2469,7 +2472,7 @@
+   // captures writes the codes of its recurrent state too.
+   std::vector<PrefillOutput> encodePrefillGraph(CommandGraph &graph, CommandGraph &encodes,
+                                                 std::span<const ModelBatchItem> items, std::span<Request *> entries,
+-                                                SpilledKvReads &reads, QwenPrefillLayers layers) {
++                                                SpilledKvReads &reads, QwenPrefillLayers layers, bool allowAne = true) {
+     const bool begins = !layers.first, ends = layers.end == geometry.target.layers;
+     const std::vector<PrefillChunk> chunks = preparePrefill(items, entries, begins);
+     const uint32_t lanes = static_cast<uint32_t>(items.size());
+@@ -2580,8 +2583,8 @@
+       }
+       model.sequences = sequences[c];
+     }
+-    const std::vector<MetalBuffer> finalHidden =
+-        targetModel->addPrefill(graph, modelChunks, kvPages, reads, layers, aneFfn);
++    const std::vector<MetalBuffer> finalHidden = targetModel->addPrefill(
++        graph, modelChunks, kvPages, reads, layers, allowAne ? aneFfn : nullptr, allowAne ? aneMixer : nullptr);
+     for (uint32_t c = 0; ends && c < chunks.size(); ++c) addDraftContext(graph, chunks, c);
+ 
+     std::vector<PrefillOutput> outputs(lanes);
+@@ -4152,13 +4155,16 @@
+   for (uint32_t lane = 0; begins && lane < items.size(); ++lane)
+     impl_->request(items[lane].requestId).unreadableBlocks.clear();
+   CommandGraph graph = impl_->newGraph(Impl::GraphSite::Prefill);
+-  if (impl_->aneFfn) {
++  if (impl_->aneFfn || impl_->aneMixer) {
+     for (uint32_t lane = 0; lane < items.size(); ++lane)
+       draws[lane] = impl_->request(items[lane].requestId).rngCounter;
++  }
++  if (impl_->aneFfn) {
+     uint32_t rows = 0;
+     for (const ModelBatchItem &item : items) rows += item.tokenCount;
+     impl_->aneFfn->begin(impl_->aneFfn->steps(rows));
+   }
++  if (impl_->aneMixer) impl_->aneMixer->begin();
+   const std::shared_ptr<SpilledKvReads> reads = impl_->prefillReads(items, layers);
+   CommandGraph encodes;
+   auto outputs = impl_->encodePrefillGraph(graph, encodes, items, entries, *reads, layers);
+@@ -4196,14 +4202,17 @@
+     // the first run could not read. The first ticket was released before
+     // this completion runs (DeferredMetalTicket::wait), so the backend takes
+     // the rerun's command, whose time counts in the chunk's.
+-    if (impl->aneFfn && !impl->aneFfn->finish(timing)) {
++    bool aneFailed = false;
++    if (impl->aneFfn && !impl->aneFfn->finish(timing)) aneFailed = true;
++    if (impl->aneMixer && !impl->aneMixer->finish(timing)) aneFailed = true;
++    if (aneFailed) {
+       for (uint32_t lane = 0; lane < items.size(); ++lane)
+         entries[lane]->rngCounter = draws[lane];
+       reads->end();
+       CommandGraph again, encodes;
+       // A GPU-only rerun can partition the rows differently. Its final
+       // row and capture spans replace the split's along with the values.
+-      outputs = impl->encodePrefillGraph(again, encodes, items, entries, *reads, layers);
++      outputs = impl->encodePrefillGraph(again, encodes, items, entries, *reads, layers, false);
+       const CommandTiming rerun = impl->backend.submitCommandAsync(again.command()).wait();
+       timing.gpuSeconds += rerun.gpuSeconds;
+       timing.wallSeconds += rerun.wallSeconds;
+@@ -4384,8 +4393,21 @@
+   };
+   const auto submit = [impl, graph = std::make_shared<CommandGraph>(std::move(graph)),
+                        completion](const CommandTiming &) {
+-    return impl->aneFfn ? impl->aneFfn->commit(*graph, completion)
+-                        : impl->backend.submitCommandAsync(graph->command(), completion);
++    if (impl->aneFfn) return impl->aneFfn->commit(*graph, completion);
++    const bool hasMixer = impl->aneMixer && impl->aneMixer->hasJobs();
++    if (!hasMixer) return impl->backend.submitCommandAsync(graph->command(), completion);
++    metal::CommandTicket ticket;
++    try {
++      ticket = impl->backend.submitCommandAsync(graph->command(), completion);
++    } catch (const std::exception &error) {
++      impl->aneMixer->cancelPending(std::string("its Metal command was not submitted: ") + error.what());
++      throw;
++    } catch (...) {
++      impl->aneMixer->cancelPending("its Metal command was not submitted");
++      throw;
++    }
++    impl->aneMixer->enqueuePending();
++    return ticket;
+   };
+   std::array<PrefillLane, kLaneCount> lanes{};
+   for (uint32_t lane = 0; lane < items.size(); ++lane)
+@@ -5465,6 +5487,50 @@
+       model.target);
+ }
+ 
++std::vector<ops::MixerOffloadLayer> aneMixerLayers(const LoadedModel &model) {
++  return std::visit(
++      [](const auto &weights) {
++        std::vector<ops::MixerOffloadLayer> layers;
++        if constexpr (requires { weights.layers.front().mixer; }) {
++          using Mixer = std::remove_cvref_t<decltype(weights.layers.front().mixer)>;
++          if constexpr (std::is_same_v<Mixer, QwenMixerWeights>) {
++            if (!weights.layout.attentionGate) return layers;
++            // The mixer copies base segments only. Keep adapted inputs on the GPU for the LoRA update.
++            layers.reserve(weights.layers.size());
++            for (const auto &layer : weights.layers) {
++              ops::MixerOffloadLayer out;
++              if (const auto *gdn = std::get_if<QwenGdnWeights>(&layer.mixer)) {
++                if (gdn->inputProjection.lora) return std::vector<ops::MixerOffloadLayer>{};
++                const auto &segs = gdn->inputProjection.blocks().segments;
++                if (segs.size() != 3) return std::vector<ops::MixerOffloadLayer>{};
++                out.fullAttention = false;
++                out.packedWidth = weights.layout.packedGdnWidth;
++                out.headDimension = weights.layout.gdnHeadDimension;
++                out.gdnQkv = &segs[0];
++                out.gdnZ = &segs[1];
++                out.gdnAb = &segs[2];
++              } else if (const auto *attn = std::get_if<QwenAttentionWeights>(&layer.mixer)) {
++                if (attn->inputProjection.lora) return std::vector<ops::MixerOffloadLayer>{};
++                const auto &segs = attn->inputProjection.blocks().segments;
++                if (segs.size() != 3) return std::vector<ops::MixerOffloadLayer>{};
++                out.fullAttention = true;
++                out.packedWidth = weights.layout.packedFullWidth;
++                out.headDimension = weights.layout.attentionHeadDimension;
++                out.attnQ = &segs[0];
++                out.attnK = &segs[1];
++                out.attnV = &segs[2];
++              } else {
++                return std::vector<ops::MixerOffloadLayer>{};
++              }
++              layers.push_back(out);
++            }
++          }
++        }
++        return layers;
++      },
++      model.target);
++}
++
+ void withPrefillArena(
+     MetalBackend &backend, const LoadedModel &model, const ops::ExecutionPlans &operators, kv::Format format,
+     const std::function<void(const ops::PrefillFfnBuffers &, const std::array<MetalBuffer, 2> &)> &use) {
+diff --git a/runtime/ops/AneMixer.cpp b/runtime/ops/AneMixer.cpp
+new file mode 100644
+--- /dev/null
++++ b/runtime/ops/AneMixer.cpp
+@@ -0,0 +1,574 @@
++#include "ops/AneMixer.hpp"
++
++#include "StderrLine.hpp"
++#include "Supervision.hpp"
++#include "metal/abi/AneFfn.h"
++#include "metal/abi/QuantFormat.h"
++
++#include <algorithm>
++#include <atomic>
++#include <chrono>
++#include <cstdlib>
++#include <cstring>
++#include <iomanip>
++#include <stdexcept>
++#include <string_view>
++#include <utility>
++
++namespace splash::ops {
++namespace {
++
++using Element = ane::Surface::Element;
++
++constexpr auto kHandoffBound = std::chrono::seconds(2);
++static_assert(kHandoffBound < supervision::kGpuWaitLimit);
++constexpr auto kProgramLimit = std::chrono::seconds(210);
++constexpr auto kReloadLimit = std::chrono::seconds(10);
++constexpr uint64_t kWaitBufBytes = 2048;
++
++uint64_t alignUp(uint64_t bytes) noexcept { return (bytes + 16383ULL) & ~16383ULL; }
++
++std::string dims4(uint64_t n, uint64_t c, uint64_t h, uint64_t w) {
++  return "[" + std::to_string(n) + ", " + std::to_string(c) + ", " + std::to_string(h) + ", " + std::to_string(w) + "]";
++}
++
++std::string tensor4(std::string_view type, uint64_t n, uint64_t c, uint64_t h, uint64_t w) {
++  return "tensor<" + std::string(type) + ", " + dims4(n, c, h, w) + ">";
++}
++
++std::string fnName(uint32_t rows) { return "mixer_" + std::to_string(rows); }
++
++std::vector<uint32_t> functionSizes() {
++  return {256, 384, 512, 640, 768, 896, 1024, 1280, 1536, 1792, 2048};
++}
++
++// Single shared FP16 matmul MIL program: Y[gateWidth, rows] = W[gateWidth, hidden] @ X[hidden, rows].
++std::string buildMixerProgram(uint32_t hidden, uint32_t gateWidth, const ane::Surface &inputSurf,
++                              const ane::Surface &weightSurf, const ane::Surface &outSurf,
++                              std::span<const uint32_t> sizes) {
++  std::string mil = "program(1.3)\n{\n";
++  for (const uint32_t rows : sizes) {
++    std::string body;
++    const auto line = [&](const std::string &text) { body += "        " + text + ";\n"; };
++    const std::string params = inputSurf.bufferType(hidden, rows) + " x, " + weightSurf.bufferType(gateWidth, hidden) + " w";
++    line(tensor4("fp16", 1, 1, hidden, rows) + " xt = tensor_buffer_to_tensor<ios17>(input = x)");
++    line(tensor4("fp16", 1, 1, gateWidth, hidden) + " wt = tensor_buffer_to_tensor<ios17>(input = w)");
++    line(tensor4("fp16", 1, 1, gateWidth, rows) +
++         " yt = matmul(transpose_x = bool(false), transpose_y = bool(false), x = wt, y = xt)");
++    line(outSurf.bufferType(gateWidth, rows) +
++         " y = tensor_to_tensor_buffer<ios17>(input = yt, interleave_factors = tensor<uint8, [4]>([1, 1, 1, 1]), "
++         "strides = tensor<int64, [4]>(" +
++         outSurf.strides(gateWidth) + "))");
++    mil += "    func " + fnName(rows) + "<ios18>(" + params + ") {\n" + body + "    } -> (y);\n";
++  }
++  mil += "}\n";
++  return mil;
++}
++
++QuantizedSegment sliceSegment(const metal::MetalBackend &backend, const QuantizedSegment &tensor, uint32_t firstRow,
++                              uint32_t rowCount, uint32_t columnOffset) {
++  if (firstRow % QUANT_TILE_ROWS || rowCount % QUANT_TILE_ROWS ||
++      uint64_t{firstRow} + rowCount > tensor.outputSize) {
++    throw std::invalid_argument("ANE mixer slice must align to QUANT_TILE_ROWS");
++  }
++  const auto view = [&](const metal::MetalBuffer &plane, uint64_t rowBytes) {
++    return rowBytes ? backend.view(plane, uint64_t{firstRow} * rowBytes, uint64_t{rowCount} * rowBytes)
++                    : metal::MetalBuffer{};
++  };
++  QuantizedSegment seg;
++  if (tensor.isFloat()) {
++    seg = QuantizedSegment::rows(tensor.formatId, rowCount, tensor.inputSize,
++                                 view(tensor.plane0, QuantizedSegment::rowBytes(tensor.formatId, tensor.inputSize)));
++  } else {
++    const QuantFormat &format = tensor.format();
++    const uint64_t groups = tensor.inputSize / 32;
++    seg = QuantizedSegment::planes(tensor.formatId, rowCount, tensor.inputSize,
++                                   view(tensor.plane0, groups * format.plane0_bytes),
++                                   view(tensor.plane1, groups * format.plane1_bytes),
++                                   view(tensor.meta, groups / format.meta_groups * format.meta_bytes));
++  }
++  seg.columnOffset = columnOffset;
++  return seg;
++}
++
++void addDequantDispatch(metal::CommandGraph &graph, const QuantizedSegment &seg, const metal::MetalBuffer &dst,
++                        uint32_t rows, uint32_t dstStrideHalves, uint32_t srcOffset, uint32_t blockRows,
++                        uint32_t blockStride) {
++  const AneMixerDequantParams params{
++      seg.inputSize / 32u,
++      seg.inputSize,
++      dstStrideHalves,
++      seg.formatId,
++      rows,
++      srcOffset,
++      blockRows,
++      blockStride,
++  };
++  graph.add("ane_mixer_dequant", {seg.plane0, seg.plane1Slot(), seg.meta, dst}, params,
++            {(rows + ANE_FFN_WEIGHT_ROWS - 1u) / ANE_FFN_WEIGHT_ROWS, (seg.inputSize + 127u) / 128u, 1},
++            {ANE_FFN_WEIGHT_THREADS, 1, 1});
++}
++
++} // namespace
++
++bool AneMixer::configuredEnabled() noexcept {
++  const char *env = std::getenv("SPLASH_ANE_MIXER");
++  // Enabled by default on m2max when the model and memory plan allow it; set SPLASH_ANE_MIXER=0 or --disable-ane to opt out.
++  if (!env || !*env) return true;
++  return std::string_view(env) != "0" && std::string_view(env) != "off" && std::string_view(env) != "false";
++}
++
++bool AneMixer::configuredSplit() noexcept {
++  const char *env = std::getenv("SPLASH_ANE_MIXER_SPLIT");
++  // Default to gates-only (664 MiB, zero GPU spin-wait on 38-core M2 Max); set SPLASH_ANE_MIXER_SPLIT=1 for V/Q + gates.
++  if (!env || !*env) return false;
++  return std::string_view(env) != "0" && std::string_view(env) != "off" && std::string_view(env) != "false";
++}
++
++uint32_t AneMixer::configuredMinimumRows() noexcept {
++  const char *env = std::getenv("SPLASH_ANE_MIXER_MIN_ROWS");
++  if (!env || !*env) return kDefaultMinimumRows;
++  char *end = nullptr;
++  const unsigned long parsed = std::strtoul(env, &end, 10);
++  if (end == env || *end != '\0') return kDefaultMinimumRows;
++  return static_cast<uint32_t>(std::clamp<unsigned long>(parsed, kMinimumFunctionRows, kMaximumRows));
++}
++
++const char *AneMixer::unsupported(std::span<const MixerOffloadLayer> layers, bool split) noexcept {
++  if (layers.empty()) return "ANE mixer offload has no layers";
++  const uint64_t evals = uint64_t{layers.size()} * (split ? 2ULL : 1ULL);
++  if (evals > kMostInFlight)
++    return "ANE mixer offload queues more evaluations than the Neural Engine holds in flight";
++  uint32_t hidden = 0;
++  uint32_t gateWidth = 0;
++  const auto planes = [](const QuantizedSegment &segment) {
++    return segment.layout == QuantizedSegment::Layout::Planes && !segment.uniformQ4K &&
++           segment.formatId < GGUF_FMT_COUNT;
++  };
++  for (const MixerOffloadLayer &layer : layers) {
++    if (layer.fullAttention) {
++      if (!layer.attnQ || !layer.attnK || !layer.attnV) return "ANE mixer attention layer is missing a projection";
++      if (!planes(*layer.attnQ))
++        return "ANE mixer requires quantized GGUF planes for attention Q/gate";
++      const uint32_t h = layer.attnQ->inputSize;
++      const uint32_t gw = layer.attnQ->outputSize / 2u;
++      if (layer.attnQ->outputSize != 2u * gw || !layer.headDimension || layer.headDimension % ANE_FFN_TILE != 0 ||
++          layer.headDimension % QUANT_TILE_ROWS != 0 || gw % layer.headDimension != 0)
++        return "ANE mixer attention Q/gate geometry is unsupported";
++      if (!hidden) {
++        hidden = h;
++        gateWidth = gw;
++      } else if (hidden != h || gateWidth != gw) {
++        return "ANE mixer layers differ in hidden or gate width";
++      }
++    } else {
++      if (!layer.gdnQkv || !layer.gdnZ || !layer.gdnAb) return "ANE mixer GDN layer is missing a projection";
++      if (!planes(*layer.gdnQkv) || !planes(*layer.gdnZ))
++        return "ANE mixer requires quantized GGUF planes for GDN projections";
++      const uint32_t h = layer.gdnZ->inputSize;
++      const uint32_t gw = layer.gdnZ->outputSize;
++      if (layer.gdnQkv->inputSize != h || layer.gdnQkv->outputSize != 2u * gw || layer.gdnZ->columnOffset != 2u * gw)
++        return "ANE mixer GDN QKV/Z geometry is unsupported";
++      if (!hidden) {
++        hidden = h;
++        gateWidth = gw;
++      } else if (hidden != h || gateWidth != gw) {
++        return "ANE mixer layers differ in hidden or gate width";
++      }
++    }
++  }
++  if (!hidden || hidden % 256u != 0) return "ANE mixer requires hidden size divisible by 256";
++  if (!gateWidth || gateWidth % 256u != 0) return "ANE mixer requires gate width divisible by 256";
++  return nullptr;
++}
++
++uint64_t AneMixer::plannedBytes(std::span<const MixerOffloadLayer> layers, bool split) {
++  if (const char *why = unsupported(layers, split)) throw std::invalid_argument(why);
++  const MixerOffloadLayer &first = layers.front();
++  const uint32_t hidden = first.fullAttention ? first.attnQ->inputSize : first.gdnZ->inputSize;
++  const uint32_t gateWidth = first.fullAttention ? first.attnQ->outputSize / 2u : first.gdnZ->outputSize;
++  uint64_t bytes = 0;
++  bytes += alignUp(uint64_t{kMaximumRows} * sizeof(float));
++  bytes += alignUp(sizeof(uint32_t));
++  bytes += alignUp(kWaitBufBytes);
++  bytes += ane::Surface::bytes(hidden, kMaximumRows, Element::Float16);
++  if (split) bytes += ane::Surface::bytes(gateWidth, kMaximumRows, Element::Float16);
++  bytes += ane::Surface::bytes(gateWidth, kMaximumRows, Element::Float16);
++  const uint64_t weightSurf = ane::Surface::bytes(gateWidth, hidden, Element::Float16);
++  bytes += uint64_t{layers.size()} * (split ? 2ULL : 1ULL) * weightSurf;
++  return bytes;
++}
++
++AneMixer::AneMixer(metal::MetalBackend &backend, std::span<const MixerOffloadLayer> layers, bool split,
++                   uint32_t minimumRows, std::function<bool()> interrupted)
++    : backend_(backend), split_(split), handoff_(backend, kHandoffBound) {
++  if (const char *why = unsupported(layers, split)) throw std::invalid_argument(why);
++  const MixerOffloadLayer &first = layers.front();
++  hidden_ = first.fullAttention ? first.attnQ->inputSize : first.gdnZ->inputSize;
++  gateWidth_ = first.fullAttention ? first.attnQ->outputSize / 2u : first.gdnZ->outputSize;
++  minimumRows_ = std::clamp(minimumRows, kMinimumFunctionRows, kMaximumRows);
++  functionRows_ = functionSizes();
++
++  const auto makeBuffer = [&](uint64_t size, const char *label) {
++    metal::MetalBuffer buf = backend_.allocateBuffer(size, metal::BufferStorage::Shared, label);
++    allocatedBytes_ += buf.allocatedBytes();
++    return buf;
++  };
++  const auto makeSurface = [&](uint32_t rows, uint32_t width) {
++    ane::Surface surf = ane::Surface::create(backend_, rows, width, Element::Float16);
++    allocatedBytes_ += surf.buffer.allocatedBytes();
++    return surf;
++  };
++
++  memory_.sxF32 = makeBuffer(uint64_t{kMaximumRows} * sizeof(float), "ane mixer sx_f32");
++  memory_.status = makeBuffer(sizeof(uint32_t), "ane mixer status");
++  *static_cast<uint32_t *>(memory_.status.contents()) = 0;
++  memory_.waitBuf = makeBuffer(kWaitBufBytes, "ane mixer wait");
++  std::memset(memory_.waitBuf.contents(), 0, memory_.waitBuf.sizeBytes());
++  // The separate host-step library is optional. Resolve the wait pipeline
++  // before submitting any jobs so a missing library can use shared events.
++  const char *spin = std::getenv("SPLASH_ANE_SPIN_WAIT");
++  if (!spin || *spin != '0') {
++    try {
++      metal::CommandGraph probe;
++      probe.addSpinWait(memory_.waitBuf, backend_.view(memory_.waitBuf, 128, 8), 1, 1);
++      backend_.preparePipelines(probe.dispatches());
++      spinWait_ = true;
++    } catch (const std::exception &error) {
++      if (!backend_.healthy()) throw;
++      logWarning("ANE mixer will wait on shared events: ", error.what());
++    }
++  }
++  memory_.input = makeSurface(hidden_, kMaximumRows);
++  if (split_) memory_.outputA = makeSurface(gateWidth_, kMaximumRows);
++  memory_.outputB = makeSurface(gateWidth_, kMaximumRows);
++
++  const uint32_t layerCount = static_cast<uint32_t>(layers.size());
++  layerSpecs_.reserve(layerCount);
++  gpuProjections_.reserve(layerCount);
++  layerWeights_.reserve(layerCount);
++
++  metal::CommandGraph dequant;
++  for (uint32_t l = 0; l < layerCount; ++l) {
++    const MixerOffloadLayer &src = layers[l];
++    layerSpecs_.push_back({src.fullAttention, src.packedWidth, src.headDimension});
++    LayerWeights w;
++    if (src.fullAttention) {
++      const uint32_t hd = src.headDimension;
++      const uint32_t heads = gateWidth_ / hd;
++      if (split_) {
++        w.wA = makeSurface(gateWidth_, hidden_);
++        addDequantDispatch(dequant, *src.attnQ, w.wA.buffer, gateWidth_,
++                           w.wA.strideBytes / uint32_t{sizeof(_Float16)}, 0u, hd, 2u * hd);
++        gpuProjections_.push_back(Projection::sparse(src.packedWidth, hidden_, {{*src.attnK, *src.attnV}}));
++      } else {
++        BlockWeights bw;
++        bw.segments.reserve(heads + 2);
++        for (uint32_t h = 0; h < heads; ++h)
++          bw.segments.push_back(sliceSegment(backend_, *src.attnQ, h * 2u * hd, hd, h * 2u * hd));
++        bw.segments.push_back(*src.attnK);
++        bw.segments.push_back(*src.attnV);
++        gpuProjections_.push_back(Projection::sparse(src.packedWidth, hidden_, std::move(bw)));
++      }
++      w.wB = makeSurface(gateWidth_, hidden_);
++      addDequantDispatch(dequant, *src.attnQ, w.wB.buffer, gateWidth_,
++                         w.wB.strideBytes / uint32_t{sizeof(_Float16)}, hd, hd, 2u * hd);
++    } else {
++      if (split_) {
++        w.wA = makeSurface(gateWidth_, hidden_);
++        addDequantDispatch(dequant, *src.gdnQkv, w.wA.buffer, gateWidth_,
++                           w.wA.strideBytes / uint32_t{sizeof(_Float16)}, gateWidth_, gateWidth_, gateWidth_);
++        QuantizedSegment qk = sliceSegment(backend_, *src.gdnQkv, 0u, gateWidth_, 0u);
++        gpuProjections_.push_back(Projection::sparse(src.packedWidth, hidden_, {{std::move(qk), *src.gdnAb}}));
++      } else {
++        gpuProjections_.push_back(Projection::sparse(src.packedWidth, hidden_, {{*src.gdnQkv, *src.gdnAb}}));
++      }
++      w.wB = makeSurface(gateWidth_, hidden_);
++      addDequantDispatch(dequant, *src.gdnZ, w.wB.buffer, gateWidth_,
++                         w.wB.strideBytes / uint32_t{sizeof(_Float16)}, 0u, gateWidth_, gateWidth_);
++    }
++    layerWeights_.push_back(std::move(w));
++  }
++  static_cast<void>(backend_.submitCommandAsync(dequant.dispatches()).wait());
++
++  const std::string mil =
++      buildMixerProgram(hidden_, gateWidth_, memory_.input, layerWeights_[0].wB, memory_.outputB, functionRows_);
++  program_ = std::make_unique<ane::Program>(mil, std::span<const uint8_t>{},
++                                            ane::Program::Limits{kProgramLimit, std::move(interrupted)});
++
++  if (split_) bindingsA_.resize(functionRows_.size());
++  bindingsB_.resize(functionRows_.size());
++  for (size_t e = 0; e < functionRows_.size(); ++e) {
++    const uint32_t proc = program_->procedure(fnName(functionRows_[e]));
++    const std::vector<std::string> &names = program_->inputs(proc);
++    if (split_) bindingsA_[e].reserve(layerCount);
++    bindingsB_[e].reserve(layerCount);
++    for (uint32_t l = 0; l < layerCount; ++l) {
++      if (split_) {
++        std::vector<ane::Surface> insA;
++        insA.reserve(names.size());
++        for (const std::string &name : names) {
++          if (name == "x") insA.push_back(memory_.input);
++          else if (name == "w") insA.push_back(layerWeights_[l].wA);
++          else throw std::logic_error("ANE mixer program has unknown input " + name);
++        }
++        bindingsA_[e].push_back(program_->bind(proc, insA, memory_.outputA));
++      }
++      std::vector<ane::Surface> insB;
++      insB.reserve(names.size());
++      for (const std::string &name : names) {
++        if (name == "x") insB.push_back(memory_.input);
++        else if (name == "w") insB.push_back(layerWeights_[l].wB);
++        else throw std::logic_error("ANE mixer program has unknown input " + name);
++      }
++      bindingsB_[e].push_back(program_->bind(proc, insB, memory_.outputB));
++    }
++  }
++}
++
++bool AneMixer::offloads(uint32_t rows) const {
++  return rows >= minimumRows_ && rows <= kMaximumRows && !handoff_.retired() && !released_;
++}
++
++bool AneMixer::begin() {
++  if (std::exchange(unfinished_, false)) {
++    handoff_.cancel("a command whose mixer it offloaded did not finish");
++    warnStopped();
++  }
++  jobs_.clear();
++  spinTargets_.clear();
++  if (memory_.waitBuf) std::memset(static_cast<uint8_t *>(memory_.waitBuf.contents()) + 128, 0, kWaitBufBytes - 128);
++  pending_.reset();
++  committedEvaluations_ = 0;
++  committedRows_ = 0;
++  committedFuncRows_ = 0;
++  return !handoff_.retired();
++}
++
++void AneMixer::start(metal::CommandGraph &graph, uint32_t layer, const metal::MetalBuffer &normalized, uint32_t rows) {
++  if (layer >= layerSpecs_.size()) throw std::invalid_argument("ANE mixer layer index out of range");
++  if (!rows || rows > kMaximumRows) throw std::invalid_argument("ANE mixer row count out of range");
++  if (pending_) throw std::logic_error("ANE mixer start() called before previous layer's joinSecond()");
++  const auto found = std::ranges::find_if(functionRows_, [rows](uint32_t size) { return size >= rows; });
++  if (found == functionRows_.end()) throw std::invalid_argument("ANE mixer has no function for row count");
++  const uint32_t funcRows = *found;
++  const auto evalIndex = static_cast<uint32_t>(found - functionRows_.begin());
++
++  const uint32_t inputStrideHalves = memory_.input.strideBytes / uint32_t{sizeof(_Float16)};
++  graph.add("ane_mixer_row_scale", {normalized, memory_.sxF32}, AneMixerRowScaleParams{hidden_, rows}, {funcRows, 1, 1},
++            {256, 1, 1});
++  graph.add("ane_mixer_pack", {normalized, memory_.sxF32, memory_.input.buffer},
++            AneMixerPackParams{hidden_, rows, inputStrideHalves},
++            {funcRows / ANE_FFN_TILE, hidden_ / ANE_FFN_TILE, 1}, {ANE_FFN_TILE, ANE_FFN_TILE_ROWS, 1});
++
++  const uint64_t ready = handoff_.next();
++  graph.signal(handoff_.event(), ready);
++  if (split_) {
++    const uint64_t doneA = handoff_.next();
++    const uint64_t doneB = handoff_.next();
++    jobs_.push_back({evalIndex, layer, false, rows, ready, doneA});
++    jobs_.push_back({evalIndex, layer, true, rows, doneA, doneB});
++    pending_ = Pending{layer, rows, doneA, doneB, false};
++  } else {
++    const uint64_t doneB = handoff_.next();
++    jobs_.push_back({evalIndex, layer, true, rows, ready, doneB});
++    pending_ = Pending{layer, rows, 0, doneB, true};
++  }
++}
++
++void AneMixer::addSpinWait(metal::CommandGraph &graph, uint64_t done) {
++  if (!done) return;
++  if (spinWait_) {
++    const uint64_t slotOffset = 128 + uint64_t{spinTargets_.size()} * 8;
++    if (slotOffset + 8 <= memory_.waitBuf.sizeBytes()) {
++      const auto target = static_cast<uint32_t>(done);
++      graph.addSpinWait(memory_.waitBuf, backend_.view(memory_.waitBuf, slotOffset, 8), target, 4000000u);
++      spinTargets_.push_back(target);
++      return;
++    }
++  }
++  graph.wait(handoff_.event(), done);
++}
++
++void AneMixer::addUnpack(metal::CommandGraph &graph, const ane::Surface &src, const metal::MetalBuffer &dst,
++                         uint32_t rows, uint32_t dstStride, uint32_t dstOffset, uint32_t blockCols,
++                         uint32_t blockStride) {
++  const AneMixerUnpackParams params{
++      gateWidth_,
++      rows,
++      src.strideBytes / uint32_t{sizeof(_Float16)},
++      dstStride,
++      dstOffset,
++      blockCols,
++      blockStride,
++  };
++  const uint32_t rowTiles = (rows + ANE_FFN_TILE - 1u) / ANE_FFN_TILE;
++  graph.add("ane_mixer_unpack", {src.buffer, memory_.sxF32, dst, memory_.status}, params,
++            {rowTiles, gateWidth_ / ANE_FFN_TILE, 1}, {ANE_FFN_TILE, ANE_FFN_TILE_ROWS, 1});
++}
++
++void AneMixer::joinFirst(metal::CommandGraph &graph, const metal::MetalBuffer &packed) {
++  if (!pending_ || pending_->firstJoined) return;
++  const LayerSpec &spec = layerSpecs_[pending_->layer];
++  addSpinWait(graph, pending_->doneA);
++  if (spec.fullAttention) {
++    addUnpack(graph, memory_.outputA, packed, pending_->rows, spec.packedWidth, 0u, spec.headDimension,
++              2u * spec.headDimension);
++  } else {
++    addUnpack(graph, memory_.outputA, packed, pending_->rows, spec.packedWidth, gateWidth_, gateWidth_, gateWidth_);
++  }
++  pending_->firstJoined = true;
++}
++
++void AneMixer::joinSecond(metal::CommandGraph &graph, const metal::MetalBuffer &packed) {
++  const std::optional<Pending> step = std::exchange(pending_, std::nullopt);
++  if (!step) throw std::logic_error("ANE mixer joinSecond() called without matching start()");
++  const LayerSpec &spec = layerSpecs_[step->layer];
++  addSpinWait(graph, step->doneB);
++  if (spec.fullAttention) {
++    addUnpack(graph, memory_.outputB, packed, step->rows, spec.packedWidth, spec.headDimension, spec.headDimension,
++              2u * spec.headDimension);
++  } else {
++    addUnpack(graph, memory_.outputB, packed, step->rows, spec.packedWidth, 2u * gateWidth_, gateWidth_, gateWidth_);
++  }
++}
++
++void AneMixer::cancelPending(const std::string &reason) {
++  const std::vector<Job> jobs = std::exchange(jobs_, {});
++  pending_.reset();
++  if (!jobs.empty()) {
++    auto *released = static_cast<std::atomic<uint32_t> *>(memory_.waitBuf.contents());
++    const auto target = static_cast<uint32_t>(jobs.back().done);
++    uint32_t cur = released->load(std::memory_order_relaxed);
++    while (static_cast<int32_t>(cur - target) < 0 &&
++           !released->compare_exchange_weak(cur, target, std::memory_order_release, std::memory_order_relaxed)) {
++    }
++  }
++  unfinished_ = false;
++  handoff_.cancel(reason);
++  warnStopped();
++}
++
++void AneMixer::enqueuePending() {
++  if (pending_) throw std::logic_error("ANE mixer enqueuePending() called with unjoined layer");
++  if (jobs_.size() > kMostInFlight)
++    throw std::logic_error("ANE mixer command queues more evaluations than the Neural Engine holds in flight");
++  const std::vector<Job> jobs = std::exchange(jobs_, {});
++  unfinished_ = !jobs.empty();
++  committedEvaluations_ = static_cast<uint32_t>(jobs.size());
++  committedRows_ = jobs.empty() ? 0 : jobs.front().rows;
++  committedFuncRows_ = jobs.empty() ? 0 : functionRows_[jobs.front().evalIndex];
++  for (const Job &job : jobs) queue(job);
++  if (!jobs.empty() && handoff_.retired()) {
++    auto *released = static_cast<std::atomic<uint32_t> *>(memory_.waitBuf.contents());
++    const auto target = static_cast<uint32_t>(jobs.back().done);
++    uint32_t cur = released->load(std::memory_order_relaxed);
++    while (static_cast<int32_t>(cur - target) < 0 &&
++           !released->compare_exchange_weak(cur, target, std::memory_order_release, std::memory_order_relaxed)) {
++    }
++  }
++}
++
++bool AneMixer::finish(const metal::CommandTiming &timing) {
++  if (!unfinished_) return true;
++  unfinished_ = false;
++  std::optional<ane::Handoff::Ran> ran = handoff_.finish();
++  if (std::exchange(*static_cast<uint32_t *>(memory_.status.contents()), 0u) && ran) {
++    handoff_.retire("the Neural Engine mixer output was not finite");
++    ran.reset();
++  }
++  uint32_t maxSpin = 0;
++  if (!spinTargets_.empty() && ran) {
++    const auto *seen = reinterpret_cast<const uint32_t *>(static_cast<const uint8_t *>(memory_.waitBuf.contents()) + 128);
++    for (size_t i = 0; i < spinTargets_.size(); ++i) {
++      if (seen[i * 2] != spinTargets_[i]) {
++        handoff_.retire("the Neural Engine mixer wait timed out before completion");
++        ran.reset();
++        break;
++      }
++      maxSpin = std::max(maxSpin, seen[i * 2 + 1]);
++    }
++  }
++  spinTargets_.clear();
++  if (!ran) {
++    warnStopped();
++    return false;
++  }
++  const double aneMs = std::chrono::duration<double, std::milli>(ran->total).count();
++  const double aneMaxMs = std::chrono::duration<double, std::milli>(ran->longest).count();
++  ++served_.commands;
++  served_.evaluations += committedEvaluations_;
++  served_.milliseconds += aneMs;
++  if (const char *dbg = std::getenv("SPLASH_ANE_MIXER_DEBUG"); dbg && *dbg && *dbg != '0') {
++    logLine("ANE mixer debug [", split_ ? "gates+vq" : "gates", "]: rows=", committedRows_, " func=", committedFuncRows_,
++            " evals=", committedEvaluations_, " wall=", std::fixed, std::setprecision(1),
++            timing.wallSeconds * 1000.0, "ms gpu=", timing.gpuSeconds * 1000.0,
++            "ms aneTotal=", aneMs, "ms (", aneMs / std::max<uint32_t>(committedEvaluations_, 1),
++            "ms/eval) aneMax=", aneMaxMs, "ms maxSpin=", maxSpin);
++  }
++  return true;
++}
++
++bool AneMixer::release() {
++  if (unfinished_ || !jobs_.empty())
++    throw std::logic_error("ANE mixer released while a command it encoded is unfinished");
++  if (released_ || (handoff_.retired() && !handoff_.idle())) return false;
++  try {
++    program_->unload({kReloadLimit, {}});
++  } catch (const std::exception &error) {
++    handoff_.retire(std::string("its program did not unload: ") + error.what());
++    warnStopped();
++    return false;
++  }
++  released_ = true;
++  logLine("Neural Engine mixer program unloaded while idle");
++  return true;
++}
++
++void AneMixer::restore() noexcept {
++  if (!released_ || handoff_.retired()) return;
++  released_ = false;
++  const auto start = AwakeClock::now();
++  std::string failure = "an unknown exception";
++  try {
++    program_->load({kReloadLimit, {}});
++    logLine("Neural Engine mixer program reloaded in ", std::fixed, std::setprecision(2),
++            millisecondsSince(start) / 1000.0, " s");
++    return;
++  } catch (const std::exception &error) {
++    failure = error.what();
++  } catch (...) {
++  }
++  handoff_.retire("its program did not load again: " + failure);
++  warnStopped();
++}
++
++void AneMixer::queue(const Job &job) {
++  // The completion may arrive after cancellation has retired the handoff.
++  const auto raiseRelease = [wait = memory_.waitBuf](uint64_t value) noexcept {
++    auto *released = static_cast<std::atomic<uint32_t> *>(wait.contents());
++    const auto target = static_cast<uint32_t>(value);
++    uint32_t cur = released->load(std::memory_order_relaxed);
++    while (static_cast<int32_t>(cur - target) < 0 &&
++           !released->compare_exchange_weak(cur, target, std::memory_order_release, std::memory_order_relaxed)) {
++    }
++  };
++  const ane::Program::Binding &binding =
++      job.second ? bindingsB_.at(job.evalIndex).at(job.layer) : bindingsA_.at(job.evalIndex).at(job.layer);
++  handoff_.queue(job.ready, job.done,
++                 [&](const metal::SharedEvent &event, uint64_t wait, uint64_t signal, ane::Handoff::Report report) {
++                   program_->enqueue(binding, event, wait, signal,
++                                     [raiseRelease, signal, report = std::move(report)](bool ok) mutable {
++                                       raiseRelease(signal);
++                                       report(ok);
++                                     });
++                 });
++}
++
++void AneMixer::warnStopped() {
++  if (std::exchange(warned_, true)) return;
++  logWarning("Neural Engine mixer offload stopped (", handoff_.reason(),
++             "); the GPU runs the mixer alone until the engine restarts.");
++}
++
++} // namespace splash::ops
+diff --git a/runtime/ops/AneMixer.hpp b/runtime/ops/AneMixer.hpp
+new file mode 100644
+--- /dev/null
++++ b/runtime/ops/AneMixer.hpp
+@@ -0,0 +1,179 @@
++#pragma once
++
++#include "ane/Handoff.hpp"
++#include "ane/Program.hpp"
++#include "metal/CommandGraph.hpp"
++#include "metal/abi/ExecutionGeometry.h"
++#include "ops/Linear.hpp"
++
++#include <cstdint>
++#include <functional>
++#include <memory>
++#include <optional>
++#include <span>
++#include <string>
++#include <vector>
++
++namespace splash::ops {
++
++// One layer's mixer input projections eligible for 16-bit FP16 ANE offload.
++// GDN layers offload V (half of gdn-qkv, when split=true) and gdn-z.
++// Full-attention layers offload Q (half of attn-q, when split=true) and
++// attn_output_gate (the other half of attn-q).
++struct MixerOffloadLayer final {
++  bool fullAttention = false;
++  uint32_t packedWidth = 0;
++  uint32_t headDimension = 0;
++  const QuantizedSegment *gdnQkv = nullptr;
++  const QuantizedSegment *gdnZ = nullptr;
++  const QuantizedSegment *gdnAb = nullptr;
++  const QuantizedSegment *attnQ = nullptr;
++  const QuantizedSegment *attnK = nullptr;
++  const QuantizedSegment *attnV = nullptr;
++};
++
++// Prefill-only 16-bit FP16 Apple Neural Engine offload of GDN and gated
++// full-attention mixer projections. All 40 layers share one [M, H] x [H, W]
++// FP16 matmul MIL program over resident FP16 IOSurface weight matrices.
++//
++// When split=true (#1 + #2), each layer chains two ANE evaluations off a single
++// Metal->ANE signal on the same packed input surface:
++//   - GDN:  Eval A = V [4096, 2048], Eval B = z [4096, 2048]
++//   - Attn: Eval A = Q [4096, 2048], Eval B = gate [4096, 2048]
++// When split=false (#1 only), only Eval B (z / gate) runs on ANE.
++class AneMixer final {
++public:
++  static constexpr uint32_t kMinimumFunctionRows = 256;
++  static constexpr uint32_t kDefaultMinimumRows = 256;
++  static constexpr uint32_t kMaximumRows = SPLASH_PREFILL_TOKEN_BUDGET;
++  static constexpr uint32_t kMostInFlight = 127;
++
++  struct Served final {
++    uint64_t commands = 0;
++    uint64_t evaluations = 0;
++    double milliseconds = 0.0;
++  };
++
++  [[nodiscard]] static bool configuredEnabled() noexcept;
++  [[nodiscard]] static bool configuredSplit() noexcept;
++  [[nodiscard]] static uint32_t configuredMinimumRows() noexcept;
++  [[nodiscard]] static const char *unsupported(std::span<const MixerOffloadLayer> layers, bool split) noexcept;
++  [[nodiscard]] static uint64_t plannedBytes(std::span<const MixerOffloadLayer> layers, bool split);
++
++  AneMixer(metal::MetalBackend &backend, std::span<const MixerOffloadLayer> layers, bool split, uint32_t minimumRows,
++           std::function<bool()> interrupted);
++  AneMixer(const AneMixer &) = delete;
++  AneMixer &operator=(const AneMixer &) = delete;
++
++  [[nodiscard]] bool split() const noexcept { return split_; }
++  [[nodiscard]] uint32_t minimumRows() const noexcept { return minimumRows_; }
++  [[nodiscard]] uint32_t layers() const noexcept { return static_cast<uint32_t>(layerSpecs_.size()); }
++  [[nodiscard]] uint32_t hiddenSize() const noexcept { return hidden_; }
++  [[nodiscard]] uint32_t gateWidth() const noexcept { return gateWidth_; }
++  [[nodiscard]] uint64_t allocatedBytes() const noexcept { return allocatedBytes_; }
++  [[nodiscard]] const Served &served() const noexcept { return served_; }
++  [[nodiscard]] bool retired() const { return handoff_.retired(); }
++  [[nodiscard]] std::string reason() const { return handoff_.reason(); }
++
++  // Zero-copy GPU partial input projection for `layer` (only the columns not
++  // computed by ANE).
++  [[nodiscard]] const Projection &gpuInputProjection(uint32_t layer) const { return gpuProjections_.at(layer); }
++  [[nodiscard]] bool active() const noexcept { return pending_.has_value(); }
++  [[nodiscard]] const Projection &activeGpuProjection() const { return gpuProjections_.at(pending_->layer); }
++
++  [[nodiscard]] bool offloads(uint32_t rows) const;
++
++  bool begin();
++  // Packs `normalized` [rows, hidden] BF16 for `layer`, signals ANE, and
++  // schedules Eval A (if split) chained into Eval B.
++  void start(metal::CommandGraph &graph, uint32_t layer, const metal::MetalBuffer &normalized, uint32_t rows);
++  // Waits for Eval A (GDN V / Attn Q) and unpacks it into `packed`. No-op when
++  // !split().
++  void joinFirst(metal::CommandGraph &graph, const metal::MetalBuffer &packed);
++  // Waits for Eval B (GDN z / Attn gate) and unpacks it into `packed`.
++  void joinSecond(metal::CommandGraph &graph, const metal::MetalBuffer &packed);
++
++  [[nodiscard]] bool hasJobs() const noexcept { return !jobs_.empty(); }
++  void enqueuePending();
++  void cancelPending(const std::string &reason);
++  [[nodiscard]] bool finish(const metal::CommandTiming &timing = {});
++
++  [[nodiscard]] bool release();
++  void restore() noexcept;
++
++private:
++  struct LayerSpec final {
++    bool fullAttention = false;
++    uint32_t packedWidth = 0;
++    uint32_t headDimension = 0;
++  };
++
++  struct LayerWeights final {
++    ane::Surface wA; // GDN V or Attn Q (only when split_)
++    ane::Surface wB; // GDN z or Attn gate
++  };
++
++  struct Job final {
++    uint32_t evalIndex = 0;
++    uint32_t layer = 0;
++    bool second = false;
++    uint32_t rows = 0;
++    uint64_t ready = 0;
++    uint64_t done = 0;
++  };
++
++  struct Pending final {
++    uint32_t layer = 0;
++    uint32_t rows = 0;
++    uint64_t doneA = 0;
++    uint64_t doneB = 0;
++    bool firstJoined = false;
++  };
++
++  struct Memory final {
++    metal::MetalBuffer sxF32;
++    metal::MetalBuffer status;
++    metal::MetalBuffer waitBuf;
++    ane::Surface input;
++    ane::Surface outputA;
++    ane::Surface outputB;
++  };
++
++  void addSpinWait(metal::CommandGraph &graph, uint64_t done);
++  void addUnpack(metal::CommandGraph &graph, const ane::Surface &src, const metal::MetalBuffer &dst, uint32_t rows,
++                 uint32_t dstStride, uint32_t dstOffset, uint32_t blockCols, uint32_t blockStride);
++  void queue(const Job &job);
++  void warnStopped();
++
++  metal::MetalBackend &backend_;
++  bool split_ = true;
++  bool spinWait_ = false;
++  uint32_t hidden_ = 0;
++  uint32_t gateWidth_ = 0;
++  uint32_t minimumRows_ = kDefaultMinimumRows;
++  std::vector<uint32_t> functionRows_;
++  std::vector<LayerSpec> layerSpecs_;
++  std::vector<Projection> gpuProjections_;
++  Memory memory_;
++  std::vector<LayerWeights> layerWeights_;
++  std::unique_ptr<ane::Program> program_;
++  // bindingsA_[eval][layer], bindingsB_[eval][layer]
++  std::vector<std::vector<ane::Program::Binding>> bindingsA_;
++  std::vector<std::vector<ane::Program::Binding>> bindingsB_;
++
++  std::vector<Job> jobs_;
++  std::vector<uint32_t> spinTargets_;
++  std::optional<Pending> pending_;
++  uint32_t committedEvaluations_ = 0;
++  uint32_t committedRows_ = 0;
++  uint32_t committedFuncRows_ = 0;
++  Served served_;
++  bool unfinished_ = false;
++  bool released_ = false;
++  bool warned_ = false;
++  uint64_t allocatedBytes_ = 0;
++  // Destroyed first: waits for any in-flight ANE evaluations before freeing surfaces/programs.
++  ane::Handoff handoff_;
++};
++
++} // namespace splash::ops
+diff --git a/runtime/ops/GDN.cpp b/runtime/ops/GDN.cpp
+--- a/runtime/ops/GDN.cpp
++++ b/runtime/ops/GDN.cpp
+@@ -163,7 +163,8 @@
+ void GDN::addPrefill(metal::CommandGraph &graph, const metal::MetalBackend &backend,
+                      GdnPrefillBuffers buffers, GdnShape shape, uint32_t tokens,
+                      GdnStateFormat state, GdnHeadOrder order,
+-                     std::span<const GdnPrefillCapture> captures, bool codes, GdnPrefillPlan plan) {
++                     std::span<const GdnPrefillCapture> captures, bool codes, GdnPrefillPlan plan,
++                     const std::function<void()> &beforeGate) {
+   if (!tokens || !validFormat(state))
+     throw std::invalid_argument("invalid GDN prefill geometry");
+   const CompiledGdn &kernel = compiledGdn(shape);
+@@ -278,6 +279,7 @@
+     recurrent = recurrentOut;
+     begin = end;
+   }
++  if (beforeGate) beforeGate();
+   graph.add(gate, {buffers.recurrentRows, buffers.packed, buffers.mixerNorm.buffer, buffers.hidden},
+             GDNGatePrefillParams{headFlags(shape, order)}, {uint64_t{tokens} * shape.valueHeads, 1, 1},
+             {128, 1, 1});
+diff --git a/runtime/ops/GDN.hpp b/runtime/ops/GDN.hpp
+--- a/runtime/ops/GDN.hpp
++++ b/runtime/ops/GDN.hpp
+@@ -8,6 +8,7 @@
+ #include "ops/Normalization.hpp"
+ 
+ #include <cstdint>
++#include <functional>
+ #include <limits>
+ #include <span>
+ #include <string_view>
+@@ -199,7 +200,8 @@
+                          GdnPrefillBuffers buffers, GdnShape shape, uint32_t tokens,
+                          GdnStateFormat state, GdnHeadOrder order,
+                          std::span<const GdnPrefillCapture> captures = {}, bool codes = true,
+-                         GdnPrefillPlan plan = {});
++                         GdnPrefillPlan plan = {},
++                         const std::function<void()> &beforeGate = {});
+   // The step of buffers.pendingPaths' lanes, 1 to SPLASH_MAXIMUM_BATCH_WIDTH.
+   // Also writes the out-projection's `input` table into
+   // buffers.linearScratch when it is not Plain, the table rows of the step's
+diff --git a/runtime/ops/LinearGguf.cpp b/runtime/ops/LinearGguf.cpp
+--- a/runtime/ops/LinearGguf.cpp
++++ b/runtime/ops/LinearGguf.cpp
+@@ -465,7 +465,7 @@
+     BlockWeights weights{segments};
+     std::erase_if(weights.segments, [](const QuantizedSegment &s) { return s.isFloat(); });
+     if (!weights.segments.empty()) {
+-      Projection quantized(p.outputSize, p.inputSize, std::move(weights));
++      Projection quantized = Projection::sparse(p.outputSize, p.inputSize, std::move(weights));
+       quantized.rotation = p.rotation;
+       addGguf(graph, b, quantized, plan, gate);
+     }
+diff --git a/runtime/ops/PagedAttention.cpp b/runtime/ops/PagedAttention.cpp
+--- a/runtime/ops/PagedAttention.cpp
++++ b/runtime/ops/PagedAttention.cpp
+@@ -674,7 +674,7 @@
+                                            std::span<const kv::ChunkedPrefillParams> sequences,
+                                            const LaneTable &pageTables, std::span<const AttentionHistory> histories,
+                                            const AttentionRows &rows, const AttentionOutputRows &output,
+-                                           metal::MetalBuffer sinks) {
++                                           metal::MetalBuffer sinks, std::function<void()> beforeReduce) {
+   const CommandRows command = commandRows(sequences, plan.layout);
+   const std::span<const AttentionPlan::Sequence> planned = plan.sequences();
+   if (planned.size() != sequences.size() || histories.size() != sequences.size())
+@@ -753,6 +753,14 @@
+   // partial slots. Every split reaches the command's page tables.
+   // A piece of an Apple7/8 sequence's tiles, from `pieceTile` on, is a
+   // dispatch's alone.
++  // A chunk can gate its output in the split itself. Join before the first
++  // dispatch that consumes gates, once across all sequences and passes.
++  const auto joinGates = [&] {
++    if (beforeReduce) {
++      beforeReduce();
++      beforeReduce = {};
++    }
++  };
+   const auto encode = [&](const AttentionPlan::Dispatch &dispatch, SplashKvLayer layer, uint32_t firstSlot,
+                           std::optional<uint32_t> pieceTile = std::nullopt) {
+     kv::AttentionParams params{.sequences = dispatch.sequences,
+@@ -810,6 +818,7 @@
+                 metal::IndirectGrid{rows.splits, offsetof(SplashAttentionSplits, threadgroups)}, threads);
+       graph.alsoBind(rows.splits);
+       graph.addresses(pageTables);
++      joinGates();
+       graph.add(reducePipeline, std::move(reduce), params, plan.reduceGroups(dispatch), headThreads(plan.layout));
+       graph.alsoBind(rows.splits);
+       return slot;
+@@ -820,6 +829,7 @@
+     graph.add(splitPipeline, std::move(split), params, plan.splitGroups(dispatch), threads);
+     if (!plan.sparse) graph.alsoBind(listed);
+     graph.addresses(pageTables);
++    joinGates();
+     graph.add(reducePipeline, std::move(reduce), params, plan.reduceGroups(dispatch), headThreads(plan.layout));
+     if (!plan.sparse) graph.alsoBind(listed);
+     return slot;
+@@ -879,6 +889,7 @@
+       split.push_back(sinks);
+       reduce.push_back(sinks);
+     }
++    joinGates();
+     for (; params.pass < passes; ++params.pass) {
+       graph.add(std::string(plan.splitPipeline()), split, params, plan.splitGroups(dispatch), headThreads(plan.layout));
+       graph.addresses(pageTables);
+diff --git a/runtime/ops/PagedAttention.hpp b/runtime/ops/PagedAttention.hpp
+--- a/runtime/ops/PagedAttention.hpp
++++ b/runtime/ops/PagedAttention.hpp
+@@ -13,6 +13,7 @@
+ #include <algorithm>
+ #include <array>
+ #include <cstdint>
++#include <functional>
+ #include <optional>
+ #include <span>
+ #include <string>
+@@ -508,7 +509,8 @@
+                                     const metal::MetalBuffer &statistics,
+                                     std::span<const kv::ChunkedPrefillParams> sequences, const LaneTable &pageTables,
+                                     std::span<const AttentionHistory> histories, const AttentionRows &rows,
+-                                    const AttentionOutputRows &output, metal::MetalBuffer sinks = {});
++                                    const AttentionOutputRows &output, metal::MetalBuffer sinks = {},
++                                    std::function<void()> beforeReduce = {});
+   // One dispatch of the block lists of up to a batch of sequences of a
+   // command's rows (`rows`, whose tree it does not read), whose block masks
+   // are rows of `mask`, one a packed row, `maskWords` words each
+diff --git a/runtime/ops/Weights.hpp b/runtime/ops/Weights.hpp
+--- a/runtime/ops/Weights.hpp
++++ b/runtime/ops/Weights.hpp
+@@ -277,6 +277,24 @@
+     rotation = {first.plane1, first.rotIn, true};
+   }
+ 
++  // A sparse subset of non-overlapping segments writing at their own columnOffset
++  // into an output matrix of `output` columns (e.g. when ANE fills the gaps).
++  [[nodiscard]] static Projection sparse(uint32_t output, uint32_t input, BlockWeights weights) {
++    if (weights.segments.empty()) throw std::invalid_argument("sparse block projection has no segments");
++    uint32_t covered = 0;
++    for (const QuantizedSegment &s : weights.segments) {
++      if (s.inputSize != input || !s.outputSize || s.columnOffset < covered || s.columnOffset > output ||
++          s.outputSize > output - s.columnOffset)
++        throw std::invalid_argument("sparse block segments do not lie in ascending order inside the projection");
++      covered = s.columnOffset + s.outputSize;
++    }
++    Projection p;
++    p.outputSize = output;
++    p.inputSize = input;
++    p.weights_ = std::move(weights);
++    return p;
++  }
++
+   [[nodiscard]] const BlockWeights &blocks() const noexcept { return weights_; }
+   [[nodiscard]] bool isTrellis() const noexcept {
+     return !weights_.segments.empty() && weights_.segments.front().isTrellis();
+diff --git a/dev/tools/check_architecture.py b/dev/tools/check_architecture.py
+index 9fd0f8d6..6abd558d 100644
+--- a/dev/tools/check_architecture.py
++++ b/dev/tools/check_architecture.py
+@@ -233,7 +233,8 @@ NOTE_ALLOWANCE: dict[str, int] = {
+ # them; why each raise was made is in the git log of this line.
+ # The Apple7/8 port adds 296 over upstream's 37,316 (counted on the 1.9.0
+ # base: 37,246 -> 37,542, first 278 at 1.8.2, 18 more in the port to 1.9.0).
+-ENGINE_LINE_BUDGET = 37_614
++# The M2 Max branch adds 47 lines for ANE mixer startup, idle release and restore.
++ENGINE_LINE_BUDGET = 37_661
+ C_LIKE_SUFFIXES = SOURCE_SUFFIXES | {".swift"}
+ HASH_COMMENT_SUFFIXES = {"", ".sh", ".bash", ".fish", ".mk", ".yml", ".yaml", ".toml"}
+ C_LIKE_COMMENT = re.compile(
+diff --git a/runtime/engine/RuntimeResources.hpp b/runtime/engine/RuntimeResources.hpp
+index 55b7bf90..d73f1b1e 100644
+--- a/runtime/engine/RuntimeResources.hpp
++++ b/runtime/engine/RuntimeResources.hpp
+@@ -21,6 +21,7 @@
+ #include "engine/Protocol.hpp"
+ #include "engine/ReleasableMemory.hpp"
+ #include "metal/MetalBackend.hpp"
++#include "ops/AneMixer.hpp"
+ #include "ops/ExecutionPlans.hpp"
+ 
+ #include <condition_variable>
+@@ -403,7 +404,8 @@ private:
+                    std::unique_ptr<DiskSpace> diskSpace,
+                    std::unique_ptr<KvPool> kvPool,
+                    std::unique_ptr<engine::Cache> cache,
+-                   AneFfnStart aneFfn, kv::Format kvFormat, std::string buildId, std::function<bool()> cancelled,
++                   AneFfnStart aneFfn, std::unique_ptr<ops::AneMixer> aneMixer,
++                   kv::Format kvFormat, std::string buildId, std::function<bool()> cancelled,
+                    std::unique_ptr<model::KvBlockCache> blockCache,
+                    std::unique_ptr<model::KvHistoryStream> historyStream, bool spillAlways,
+                    model::VerifyRows verifyRows);
+@@ -435,6 +437,7 @@ private:
+   std::unique_ptr<KvPool> kvPool_;
+   std::unique_ptr<engine::Cache> cache_;
+   std::unique_ptr<ops::AneFfn> aneFfn_;
++  std::unique_ptr<ops::AneMixer> aneMixer_;
+   // A spill-capable target's readers of its spilled KV; none for another.
+   std::unique_ptr<model::KvBlockCache> blockCache_;
+   std::unique_ptr<model::KvHistoryStream> historyStream_;
+diff --git a/runtime/engine/RuntimeResources.mm b/runtime/engine/RuntimeResources.mm
+index 11d71254..b6a72678 100644
+--- a/runtime/engine/RuntimeResources.mm
++++ b/runtime/engine/RuntimeResources.mm
+@@ -691,7 +691,8 @@ RuntimeResources::RuntimeResources(
+     std::unique_ptr<model::QwenStateStorage> stateStorage,
+     std::unique_ptr<KvPageTier> kvTier, std::unique_ptr<DiskSpace> diskSpace,
+     std::unique_ptr<KvPool> kvPool, std::unique_ptr<engine::Cache> cache,
+-    AneFfnStart aneFfn, kv::Format kvFormat, std::string buildId, std::function<bool()> cancelled,
++    AneFfnStart aneFfn, std::unique_ptr<ops::AneMixer> aneMixer,
++    kv::Format kvFormat, std::string buildId, std::function<bool()> cancelled,
+     std::unique_ptr<model::KvBlockCache> blockCache,
+     std::unique_ptr<model::KvHistoryStream> historyStream, bool spillAlways,
+     model::VerifyRows verifyRows)
+@@ -705,13 +706,19 @@ RuntimeResources::RuntimeResources(
+       stateStorage_(std::move(stateStorage)), kvTier_(std::move(kvTier)),
+       diskSpace_(std::move(diskSpace)), kvPool_(std::move(kvPool)),
+       cache_(std::move(cache)), aneFfn_(std::move(aneFfn.split)),
+-      blockCache_(std::move(blockCache)), historyStream_(std::move(historyStream)),
++      aneMixer_(std::move(aneMixer)), blockCache_(std::move(blockCache)), historyStream_(std::move(historyStream)),
+       // The split serves from the start or once set up (finishAneFfn), until
+       // the engine ends.
+       releasableMemory_(model_.images.get(), model_.expertStore(),
+-                        ReleasableMemory::Split{[this] { return aneFfn_ && aneFfn_->release(); },
++                        ReleasableMemory::Split{[this] {
++                                                  bool released = false;
++                                                  if (aneFfn_ && aneFfn_->release()) released = true;
++                                                  if (aneMixer_ && aneMixer_->release()) released = true;
++                                                  return released;
++                                                },
+                                                 [this] {
+                                                   if (aneFfn_) aneFfn_->restore();
++                                                  if (aneMixer_) aneMixer_->restore();
+                                                 }}),
+       aneFfnOutcome_(aneFfn.outcome), kvFormat_(kvFormat), buildId_(std::move(buildId)),
+       cancelled_(std::move(cancelled)), spillAlways_(spillAlways), verifyRows_(verifyRows) {
+@@ -1324,6 +1331,42 @@ RuntimeResources::create(const RuntimeResourcesConfig &config,
+     AneFfnStart aneFfn = startAneFfn(splitModel, config.aneFfn, splitContext, planMemory, config.cancelled);
+     if (aneFfn.plan)
+       memoryPlan = std::move(*aneFfn.plan);
++    std::unique_ptr<ops::AneMixer> aneMixer;
++    if (!aneFfn.split && aneFfn.outcome.kind != AneFfnOutcome::Kind::Pending &&
++        config.aneFfn.enabled && ops::AneMixer::configuredEnabled() && !ane::unavailable()) {
++      const std::vector<ops::MixerOffloadLayer> mixerLayers = model::aneMixerLayers(loaded);
++      const bool mixerSplit = ops::AneMixer::configuredSplit();
++      if (!mixerLayers.empty() && !ops::AneMixer::unsupported(mixerLayers, mixerSplit)) {
++        const uint32_t minRows = ops::AneMixer::configuredMinimumRows();
++        const uint64_t mixerBytes = ops::AneMixer::plannedBytes(mixerLayers, mixerSplit);
++        const EngineMemoryPlanResult mixerPlan = planMemory(mixerBytes);
++        const uint32_t minContext = std::max<uint32_t>(1, splitContext.tokens);
++        if (mixerPlan.plan && mixerPlan.plan->maximumContextTokens() >= minContext) {
++          try {
++            const auto started = AwakeClock::now();
++            aneMixer = std::make_unique<ops::AneMixer>(*backend, mixerLayers, mixerSplit, minRows, config.cancelled);
++            memoryPlan = std::move(*mixerPlan.plan);
++            aneFfn.outcome.kind = AneFfnOutcome::Kind::Split;
++            aneFfn.outcome.reason = mixerSplit ? "16-bit FP16 mixer (V/Q + gates) on Neural Engine"
++                                               : "16-bit FP16 mixer (gates) on Neural Engine";
++            aneFfn.outcome.context = memoryPlan.maximumContextTokens();
++            aneFfn.outcome.contextSplitBytes = mixerBytes;
++            logLine("Neural Engine mixer offload active: ", mixerSplit ? "V/Q + gates" : "gates",
++                    ", fp16, ", mixerLayers.size(), " layers, min rows ", minRows, ", ",
++                    mebibytes(aneMixer->allocatedBytes()), " MiB Metal (", std::fixed, std::setprecision(2),
++                    millisecondsSince(started) / 1000.0, " s).");
++          } catch (const ane::Interrupted &) {
++            throw;
++          } catch (const std::exception &error) {
++            if ((config.cancelled && config.cancelled()) || !backend->healthy()) throw;
++            logWarning("Neural Engine mixer offload disabled: ", error.what());
++          }
++        } else {
++          logLine("Neural Engine mixer offload skipped: memory plan cannot hold ",
++                  mebibytes(mixerBytes), " MiB beside required context.");
++        }
++      }
++    }
+     // What this start serves (Bootstrap): a relaunch's or the asked
+     // context where the plan holds it, else the automatic context.
+     const uint32_t served = asked ? std::min(asked, memoryPlan.maximumContextTokens()) : aneFfn.outcome.context;
+@@ -1460,8 +1503,8 @@ RuntimeResources::create(const RuntimeResourcesConfig &config,
+         std::move(operators), std::move(memoryPlan), std::move(cacheIdentity),
+         std::move(memoryGovernor), startClaim, std::move(startScope), std::move(kvPages), std::move(stateStorage),
+         std::move(kvTier), std::move(disk.space), std::move(kvPool), std::move(cache),
+-        std::move(aneFfn), config.kvFormat, config.buildId, config.cancelled, std::move(blockCache),
+-        std::move(historyStream), config.kvSpillAlways, config.verifyRows));
++        std::move(aneFfn), std::move(aneMixer), config.kvFormat, config.buildId, config.cancelled,
++        std::move(blockCache), std::move(historyStream), config.kvSpillAlways, config.verifyRows));
+     result->adoptPersistentCache();
+     return result;
+   } catch (const RuntimeResourcesError &) {
+@@ -1623,7 +1666,8 @@ model::RuntimeContext RuntimeResources::modelContext() {
+           historyStream_.get(), verifyRows_, [key](uint32_t lanes) { return ane::recall(key + std::to_string(lanes)); },
+           [key](uint32_t lanes, std::string_view line) { ane::remember(key + std::to_string(lanes), line); },
+           [key](uint32_t lanes) { ane::forget(key + std::to_string(lanes)); },
+-          memoryPlan_.breakdown().maximumBatchWidth, memoryPlan_.model().footprint.runtime.shardedSelection};
++          memoryPlan_.breakdown().maximumBatchWidth, memoryPlan_.model().footprint.runtime.shardedSelection,
++          aneMixer_.get()};
+ }
+ 
+ EngineSpillConfig RuntimeResources::spillConfig() const noexcept {
+@@ -1661,17 +1705,16 @@ std::optional<model::ExpertStoreStats> RuntimeResources::streamedExpertStats() c
+ }
+ 
+ AneFfnSnapshot RuntimeResources::aneFfnSnapshot() const {
+-  if (!aneFfn_)
+-    return {.reason = aneFfnOutcome_.reason};
+-  const bool stopped = aneFfn_->retired();
+-  const ops::AneFfn::Served &served = aneFfn_->served();
+-  return {stopped ? AneFfnSnapshot::State::Stopped : AneFfnSnapshot::State::Split,
+-          stopped ? aneFfn_->reason() : aneFfnOutcome_.reason,
+-          aneFfnShare(),
+-          aneFfn_->minimumRows(),
+-          served.commands,
+-          served.evaluations,
+-          served.milliseconds};
++  const auto snapshot = [&](const auto &offload, double share) -> AneFfnSnapshot {
++    const bool stopped = offload.retired();
++    const auto &served = offload.served();
++    return {stopped ? AneFfnSnapshot::State::Stopped : AneFfnSnapshot::State::Split,
++            stopped ? offload.reason() : aneFfnOutcome_.reason,
++            share, offload.minimumRows(), served.commands, served.evaluations, served.milliseconds};
++  };
++  if (aneFfn_) return snapshot(*aneFfn_, aneFfnShare());
++  if (aneMixer_) return snapshot(*aneMixer_, 1.0);
++  return {.reason = aneFfnOutcome_.reason};
+ }
+ 
+ ActualMemoryReport RuntimeResources::actualMemoryReport(
+@@ -1698,7 +1741,8 @@ ActualMemoryReport RuntimeResources::actualMemoryReport(
+     report.spilledKvTableBytes += staging.tableBytes;
+   }
+   report.stateStagingBytes = modelMemory.stateStagingBytes;
+-  report.aneFfnBytes = aneFfn_ ? aneFfn_->allocatedBytes() : 0;
++  report.aneFfnBytes = (aneFfn_ ? aneFfn_->allocatedBytes() : 0) +
++                       (aneMixer_ ? aneMixer_->allocatedBytes() : 0);
+   if (const auto table = streamedTableStats()) report.streamedTableBytes = table->cacheBytes;
+   // Optional warmup may end with a rolled-back allocation and no subsequent
+   // command. Refresh the current counts after that rollback; peaks stay intact.

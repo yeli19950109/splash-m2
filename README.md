@@ -1,3 +1,9 @@
+> **Archived Q projection experiment · 2026-12-23**
+> This branch contains the merged Q-head trial on top of m2max `bc2cf783`.
+> Full-model prefill throughput rose 0.72% across two Qwen4 checkpoints in both runs.
+> The gain was too small to ship. See the [report, patches and measurements](docs/q-projection-191/README.md).
+> Use [m2max](https://github.com/yeli19950109/splash-m2/tree/m2max) for normal builds.
+
 > **Splash for M1/M2 Macs · M2 Max branch**
 > This community build of [Inco's Splash](https://github.com/incoai/splash) follows
 > [paperniuk's Apple7/8 port](https://github.com/paperniuk/splash/tree/apple7-m1-1.9.1).

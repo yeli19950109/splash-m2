@@ -1,0 +1,73 @@
+diff --git a/runtime/ops/LinearGguf.cpp b/runtime/ops/LinearGguf.cpp
+--- a/runtime/ops/LinearGguf.cpp
++++ b/runtime/ops/LinearGguf.cpp
+@@ -766,7 +766,26 @@
+   const uint32_t splits = plan.configuration().splits;
+   const uint32_t rowTiles = (w.rows + kMmaPrefillRows - 1) / kMmaPrefillRows;
+   const auto [partials, counters] = splitScratch(b, splits);
+-  for (const QuantizedSegment &s : p.blocks().segments) {
++  std::span<const QuantizedSegment> segments(p.blocks().segments);
++  // The gated query occupies 8192 columns and K and V 512 each. Dispatch
++  // the first two or all three together when they have the same format.
++  if (step_ == StepKind::Prefill && n == 9216 && k == 2048 && splits == 1 && !p.planeInputs() &&
++      w.epilogue == LinearEpilogue::None && plan.destination() == FloatOutput::BFloat16 &&
++      segments.size() == 3 && segments[0].outputSize == 8192 && segments[0].columnOffset == 0 &&
++      segments[1].outputSize == 512 && segments[1].columnOffset == 8192 &&
++      segments[2].outputSize == 512 && segments[2].columnOffset == 8704 &&
++      segments[0].kernelFormat() == segments[1].kernelFormat() &&
++      (segments[0].kernelFormat() == GGUF_FMT_Q4K || segments[0].kernelFormat() == GGUF_FMT_Q80)) {
++    const auto dispatches = prefillSegments(p, w);
++    const PrefillSegments &d = dispatches.front();
++    metal::BufferList bindings{b.input};
++    bindings.insert(bindings.end(), d.planes.begin(), d.planes.end());
++    bindings.push_back(b.output);
++    graph.add(std::string("gguf_prefill_mma_qkv_") + d.format, std::move(bindings), d.params,
++              {rowTiles, d.columns / GGUF_TILE_COLUMNS, 1}, {kMmaPrefillThreads, 1, 1});
++    segments = segments.subspan(d.params.cols[2] ? 3 : 2);
++  }
++  for (const QuantizedSegment &s : segments) {
+     if (s.isFloat()) {
+       addGgufFloatSegment(graph, b, s, plan);
+       continue;
+diff --git a/runtime/metal/kernels/shared/gguf_linear_mma.metal b/runtime/metal/kernels/shared/gguf_linear_mma.metal
+--- a/runtime/metal/kernels/shared/gguf_linear_mma.metal
++++ b/runtime/metal/kernels/shared/gguf_linear_mma.metal
+@@ -214,3 +214,38 @@
+ #undef GGUF_PREFILL_MMA_TABLES
+ #undef GGUF_PREFILL_MMA_THREAD
+ #undef GGUF_PREFILL_MMA_BUFFERS
++
++// A joint grid of the same-format segments in a gated attention input.
++// Each weight plane starts at column zero. Output addresses retain the
++// packed segment offsets, including when V uses a separate dispatch.
++template <class F>
++kernel void gguf_prefill_mma_qkv(device bfloat *input [[buffer(0)]],
++                                 device uchar *qa [[buffer(1)]], device uchar *qb [[buffer(2)]],
++                                 device uchar *qm [[buffer(3)]], device uchar *ka [[buffer(4)]],
++                                 device uchar *kb [[buffer(5)]], device uchar *km [[buffer(6)]],
++                                 device uchar *va [[buffer(7)]], device uchar *vb [[buffer(8)]],
++                                 device uchar *vm [[buffer(9)]], device bfloat *output [[buffer(10)]],
++                                 constant GgufPrefillSegmentsParams &p [[buffer(11)]],
++                                 uint2 group [[threadgroup_position_in_grid]],
++                                 uint lane [[thread_index_in_simdgroup]], uint sg [[simdgroup_index_in_threadgroup]]) {
++  threadgroup half stage[2 * kPrefillStage];
++  threadgroup half2 tl[1];
++  static_assert(F::Kind != QuantCodebook, "Q/K/V uses linear or integer weights");
++  const uint column = group.y * GGUF_TILE_COLUMNS;
++  const uint segment = column < p.cols[0] ? 0 : column < p.cols[0] + p.cols[1] ? 1 : 2;
++  const uint origin = column - (segment == 0 ? 0 : segment == 1 ? p.cols[0] : p.cols[0] + p.cols[1]);
++  device uchar *w0 = segment == 0 ? qa : segment == 1 ? ka : va;
++  device uchar *w1 = segment == 0 ? qb : segment == 1 ? kb : vb;
++  device uchar *meta = segment == 0 ? qm : segment == 1 ? km : vm;
++  const uint first = group.x * kPrefillRows, stride = p.out_stride;
++  device bfloat *out = output + ulong(first) * stride + p.offset[segment] + origin;
++  prefill_tile<F>(input + ulong(first) * p.input_size, w0, w1, meta, p.input_size, origin, p.rows - first,
++                  stage, tl, lane, sg,
++                  [&](uint row, uint col, float v) { out[row * stride + col] = bfloat(v); });
++}
++
++using MmaQkvKernel = void(device bfloat *, device uchar *, device uchar *, device uchar *, device uchar *,
++                          device uchar *, device uchar *, device uchar *, device uchar *, device uchar *,
++                          device bfloat *, constant GgufPrefillSegmentsParams &, uint2, uint, uint);
++template [[host_name("gguf_prefill_mma_qkv_q4k")]] kernel MmaQkvKernel gguf_prefill_mma_qkv<FmtQ4K>;
++template [[host_name("gguf_prefill_mma_qkv_q80")]] kernel MmaQkvKernel gguf_prefill_mma_qkv<FmtQ80>;
