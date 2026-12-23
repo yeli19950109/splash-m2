@@ -1,9 +1,13 @@
-> **Splash for M1/M2 Macs · M2 Max ANE experiment**
+> **Archived M2 Max ANE experiment · December 23, 2026**
+> Use [m2max](https://github.com/yeli19950109/splash-m2/tree/m2max) for normal use.
+> On a 38-core M2 Max, moving V/Q to the ANE alongside the gates lowered prefill
+> throughput by 8.76% on SC117 and 7.73% on OpenUncensored at fixed verification
+> width, with an extra 656 MiB of memory. [Results and raw samples](docs/m2max-ane142.md).
+>
 > This community build of [Inco's Splash](https://github.com/incoai/splash) follows
 > [paperniuk's Apple7/8 port](https://github.com/paperniuk/splash/tree/apple7-m1-1.9.1).
 > This branch tests the revised Qwen prefill mixer from [#142](https://github.com/paperniuk/splash/pull/142).
 > It defaults to GPU mixer projections. Set `SPLASH_ANE_MIXER=1` for V/Q and gates.
-> See the [comparison with m2max](docs/m2max-ane142.md) for settings and measurements.
 > Single-row MoE pairing and JSON and diff lookup are unchanged. Keep the server
 > and engine together for native protocol 21.
 >
