@@ -2910,6 +2910,48 @@ void blockListsMatchMasks(metal::MetalBackend &backend) {
                 std::all_of(listed + 2 * stride, listed + 4 * stride, [](uint32_t entry) { return entry == ~0U; }),
             "a sequence's tile of its bound past its rows did not list nothing");
   }
+  {
+    // AttentionOutput::Last writes only each sequence's last tile's lists,
+    // matching AttentionOutput::Every on that tile while leaving earlier
+    // tiles' list slots untouched.
+    constexpr uint32_t stride = 64, words = 2, rows = 70;
+    const metal::MetalBuffer laneRows = buffer(sizeof(SplashLaneRows)), mask = buffer(uint64_t{rows} * words * 4),
+                             everyLists = buffer(uint64_t{kv::attentionLists(rows)} * stride * 4),
+                             everyCounts = buffer(uint64_t{kv::attentionLists(rows)} * 4),
+                             lastLists = buffer(everyLists.sizeBytes()), lastCounts = buffer(everyCounts.sizeBytes());
+    *static_cast<SplashLaneRows *>(laneRows.contents()) = {0, rows};
+    auto *bits = static_cast<uint32_t *>(mask.contents());
+    for (uint32_t r = 0; r < rows; ++r) {
+      bits[r * words] = (1U << (r % 31)) | 1U;
+      bits[r * words + 1] = 1U << ((r + 7) % 31);
+    }
+    std::memset(everyLists.contents(), 0xff, everyLists.sizeBytes());
+    std::memset(everyCounts.contents(), 0xff, everyCounts.sizeBytes());
+    std::memset(lastLists.contents(), 0xff, lastLists.sizeBytes());
+    std::memset(lastCounts.contents(), 0xff, lastCounts.sizeBytes());
+    const std::vector<ops::BlockListRows> seq{{0, rows, 128, 0}};
+    metal::CommandGraph graph;
+    ops::PagedAttention::addBlockLists(graph, mask, words, seq, {laneRows, rows},
+                                       {everyLists, everyCounts, stride, 0}, ops::AttentionOutput::Every);
+    ops::PagedAttention::addBlockLists(graph, mask, words, seq, {laneRows, rows},
+                                       {lastLists, lastCounts, stride, 0}, ops::AttentionOutput::Last);
+    static_cast<void>(backend.submitCommandAsync(graph.dispatches()).wait());
+    const uint32_t firstLastList = kv::lastTileBegin(rows) / listRows;
+    const uint32_t totalLists = kv::attentionLists(rows);
+    const auto *eL = static_cast<const uint32_t *>(everyLists.contents());
+    const auto *eC = static_cast<const uint32_t *>(everyCounts.contents());
+    const auto *lL = static_cast<const uint32_t *>(lastLists.contents());
+    const auto *lC = static_cast<const uint32_t *>(lastCounts.contents());
+    for (uint32_t i = 0; i < firstLastList; ++i)
+      require(lC[i] == ~0U &&
+                  std::all_of(lL + uint64_t{i} * stride, lL + uint64_t{i + 1} * stride,
+                              [](uint32_t entry) { return entry == ~0U; }),
+              "AttentionOutput::Last modified an earlier tile's block list");
+    for (uint32_t i = firstLastList; i < totalLists; ++i)
+      require(lC[i] == eC[i] &&
+                  std::equal(eL + uint64_t{i} * stride, eL + uint64_t{i + 1} * stride, lL + uint64_t{i} * stride),
+              "AttentionOutput::Last differed from AttentionOutput::Every on the last tile");
+  }
   const metal::MetalBuffer any = buffer(4096);
   const ops::BlockListRows rows{0, 8, 0, 0};
   const std::vector<ops::BlockListRows> one{rows}, none, empty{{0, 0, 0, 0}},

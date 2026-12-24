@@ -2788,9 +2788,11 @@ void testSpilledRuntimeBoundary(const char *metallibPath) {
   const bool streamsExperts = resources->streamedExpertStats().has_value();
   const std::unique_ptr<model::Runtime> runtime = runtimeOf(*resources);
   const uint32_t layers = std::get<model::Qwen4ExpLayout>(config.model.target).layers;
+  const uint32_t expectedMinRows = context.aneMixer ? context.aneMixer->minimumRows() : 1u;
   require(runtime->commandLimits() == model::CommandLimits{.commandRows = 4 * kChunk,
                                                            .layers = layers,
                                                            .maximumPasses = layers,
+                                                           .minimumUnitRows = expectedMinRows,
                                                            .lanesPastChunk = 1,
                                                            .lanes =
                                                                resources->memoryPlan().breakdown().maximumBatchWidth,
@@ -2798,6 +2800,9 @@ void testSpilledRuntimeBoundary(const char *metallibPath) {
                                                            .streamsWeights = streamsExperts,
                                                            .attentionPairs = kLayerPairs},
           "a spilling Flash-Next runtime's command limits do not stream one lane's history");
+  if (context.aneMixer)
+    require(runtime->prefillTailAlignment() == 0,
+            "a sparse MoE runtime with ANE mixer offload still aligned prefill tails to 128 rows");
   std::vector<std::string> pools{"state_staging", "hot_kv", "kv_staging"};
   if (streamsExperts) pools.insert(pools.begin() + 1, "experts");
   require(poolNames(*runtime) == pools && runtime->pools()[0]->state().currentBytes &&

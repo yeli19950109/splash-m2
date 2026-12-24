@@ -315,7 +315,7 @@ public:
 
   // A lane's tokens that choose the vocabulary of its steps: the last of the
   // tokens it read and its anchor (proposesFrom).
-  static constexpr uint32_t kVocabularyWindow = 64;
+  static constexpr uint32_t kVocabularyWindow = 3;
   // Whether a lane's steps may propose from `vocabulary`: its last
   // kVocabularyWindow tokens, the tail of `tokens` and `anchor`, lie in it.
   // A token outside it ends the draft's proposals there (a lane's lookup

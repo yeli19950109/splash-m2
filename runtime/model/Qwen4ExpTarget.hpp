@@ -83,6 +83,8 @@ private:
     std::span<const uint32_t> indexOffsets{};
     uint32_t rangeFirst = 0;
     uint32_t rangeEnd = 0;
+    uint32_t chunkIndex = 0;
+    uint32_t chunkRows = 0;
     std::vector<uint32_t> readAhead{};
   };
   // The family's prefill layers. The streams start as the embedding's rows;

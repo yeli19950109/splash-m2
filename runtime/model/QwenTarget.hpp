@@ -397,6 +397,7 @@ struct QwenTargetPrefillChunk final {
   std::span<const QwenTargetPrefillSequence> sequences;
   uint32_t rows = 0;
   const QwenTargetDecodeBuffers *decode = nullptr;
+  bool finishesPrompt = true;
 };
 
 // The layers [first, end) of a prefill command one of its passes runs
@@ -672,6 +673,7 @@ protected:
     std::span<const SplashKvLayer> kvLayers;
     SpilledKvReads &spilled;
     bool singleStep = false;
+    bool finishesPrompt = true;
     // Each sequence's chunk, in sequence order, and a lane table of their
     // page tables for each page of a block, as the attention layers take
     // them: a layer reads the table of the page that holds it

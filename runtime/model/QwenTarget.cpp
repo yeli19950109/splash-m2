@@ -205,6 +205,7 @@ QwenTarget::PrefillStep QwenTarget::prefillStep(metal::CommandGraph &graph, cons
     throw std::invalid_argument("invalid Qwen prefill chunk");
   PrefillStep step{graph, chunk.buffers, chunk.sequences, chunk.rows, kv.layers(), spilled};
   step.decode = chunk.decode;
+  step.finishesPrompt = chunk.finishesPrompt;
   if (step.decode && (step.decode->step.lanes != chunk.sequences.size() || step.decode->step.rows != chunk.rows))
     throw std::invalid_argument("a Qwen decode step's lanes or rows do not match its chunk");
   for (size_t index = 0; index < chunk.sequences.size(); ++index) {
@@ -399,7 +400,7 @@ void QwenTarget::addPrefillMixer(PrefillStep &step, const QwenAttentionWeights &
   // residual rows, which it gathers; a family whose sublayers add theirs
   // through a post norm (ffnEndsOnResidual false) passes none and gathers
   // them itself (addReadResidual).
-  if (!step.readRows.empty() && !output.residual && geometry_.ffnEndsOnResidual)
+  if (!step.readRows.empty() && !output.residual && geometry_.ffnEndsOnResidual && geometry_.mixersAddToHidden())
     throw std::logic_error("a Qwen prefill layer that outputs its read rows alone has no residual rows");
   const std::span<const kv::ChunkedPrefillParams> sequences = step.attentionSequences();
   const ops::AttentionRows rows = step.attentionRows(variant.windowTokens != 0);

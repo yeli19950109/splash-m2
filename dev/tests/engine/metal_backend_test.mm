@@ -265,16 +265,29 @@ std::atomic<void *> failedCommand{nullptr};
 bool injectCommandFailure = false;
 std::atomic<bool> delayNextCompletion{false};
 
+template <int Tag> struct OuterCall final {
+    OuterCall() noexcept : outer(!active_) { active_ = true; }
+    ~OuterCall() noexcept {
+        if (outer) active_ = false;
+    }
+    bool outer;
+
+private:
+    static inline thread_local bool active_ = false;
+};
+
 IMP originalCommandCommit = nullptr;
 void commitBehindWatchdogGate(id command, SEL selector) {
-    [command encodeWaitForEvent:commandWatchdogGate value:1];
+    OuterCall<0> call;
+    if (call.outer) [command encodeWaitForEvent:commandWatchdogGate value:1];
     reinterpret_cast<void (*)(id, SEL)>(originalCommandCommit)(command, selector);
 }
 
 std::atomic<unsigned> commits{0};
 IMP originalCountedCommit = nullptr;
 void countCommit(id command, SEL selector) {
-    ++commits;
+    OuterCall<1> call;
+    if (call.outer) ++commits;
     reinterpret_cast<void (*)(id, SEL)>(originalCountedCommit)(command, selector);
 }
 
@@ -1049,11 +1062,13 @@ std::atomic<unsigned> computeEncoders{0};
 IMP originalBlitEncoder = nullptr;
 IMP originalComputeEncoder = nullptr;
 id countBlitEncoder(id command, SEL selector) {
-    ++blitEncoders;
+    OuterCall<2> call;
+    if (call.outer) ++blitEncoders;
     return reinterpret_cast<id (*)(id, SEL)>(originalBlitEncoder)(command, selector);
 }
 id countComputeEncoder(id command, SEL selector) {
-    ++computeEncoders;
+    OuterCall<3> call;
+    if (call.outer) ++computeEncoders;
     return reinterpret_cast<id (*)(id, SEL)>(originalComputeEncoder)(command, selector);
 }
 
@@ -1083,19 +1098,23 @@ private:
     static inline IMP originalCommit = nullptr;
 
     static void countRequest(id set, SEL selector) {
-        ++requests;
+        OuterCall<4> call;
+        if (call.outer) ++requests;
         reinterpret_cast<void (*)(id, SEL)>(originalRequest)(set, selector);
     }
     static void countEnd(id set, SEL selector) {
-        ++ends;
+        OuterCall<5> call;
+        if (call.outer) ++ends;
         reinterpret_cast<void (*)(id, SEL)>(originalEnd)(set, selector);
     }
     static void countRemoval(id set, SEL selector, id allocation) {
-        ++removals;
+        OuterCall<6> call;
+        if (call.outer) ++removals;
         reinterpret_cast<void (*)(id, SEL, id)>(originalRemoval)(set, selector, allocation);
     }
     static void countSetCommit(id set, SEL selector) {
-        ++commits;
+        OuterCall<7> call;
+        if (call.outer) ++commits;
         reinterpret_cast<void (*)(id, SEL)>(originalCommit)(set, selector);
     }
 
@@ -3247,7 +3266,8 @@ std::atomic<unsigned> encodersLeft{0};
 IMP originalEncoderAfterCommit = nullptr;
 // Hands out encoders until encodersLeft runs out, then none.
 id encoderUntilExhausted(id command, SEL selector) {
-    if (encodersLeft.fetch_sub(1) == 0) {
+    OuterCall<8> call;
+    if (call.outer && encodersLeft.fetch_sub(1) == 0) {
         encodersLeft = 0;
         return nil;
     }
@@ -3258,7 +3278,8 @@ id encoderUntilExhausted(id command, SEL selector) {
 std::atomic<int> commandBuffersLeft{-1};
 IMP originalQueueCommandBuffer = nullptr;
 id limitedCommandBuffer(id queue, SEL selector) {
-    if (commandBuffersLeft.load() >= 0 && commandBuffersLeft.fetch_sub(1) == 0) return nil;
+    OuterCall<9> call;
+    if (call.outer && commandBuffersLeft.load() >= 0 && commandBuffersLeft.fetch_sub(1) == 0) return nil;
     return reinterpret_cast<id (*)(id, SEL)>(originalQueueCommandBuffer)(queue, selector);
 }
 
@@ -3746,7 +3767,8 @@ IMP originalBesideCommit = nullptr;
 // first host step's beside dispatches', fails once it ends
 // (terminalCommandStatus, failedCommandError).
 void failSecondCommit(id command, SEL selector) {
-    if (besideCommits && ++besideCommits == 3)
+    OuterCall<10> call;
+    if (call.outer && besideCommits && ++besideCommits == 3)
         [command addCompletedHandler:^(id<MTLCommandBuffer> ended) {
             failedCommand.store((__bridge void *)ended);
         }];
@@ -4401,6 +4423,145 @@ void testACommandOutOfMemoryIsClassed() {
 // The test library every test loads: main's first argument.
 std::string metallib;
 
+IMP originalBufferBarrier = nullptr;
+std::atomic<uint32_t> countedBufferBarriers{0};
+
+void countBufferBarrier(id encoder, SEL selector, MTLBarrierScope scope) {
+    OuterCall<11> call;
+    if (call.outer && (scope & MTLBarrierScopeBuffers))
+        countedBufferBarriers.fetch_add(1, std::memory_order_relaxed);
+    reinterpret_cast<void (*)(id, SEL, MTLBarrierScope)>(originalBufferBarrier)(encoder, selector, scope);
+}
+
+void concurrentEncoderPrunesBarriers(const std::string &metallibPath) {
+    unsetenv("SPLASH_CONCURRENT_ENCODER");
+    MetalBackend backend(metallibPath);
+    id<MTLCommandBuffer> probeCommand = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
+    id<MTLComputeCommandEncoder> probeConcurrent =
+        [probeCommand computeCommandEncoderWithDispatchType:MTLDispatchTypeConcurrent];
+    [probeConcurrent endEncoding];
+
+    const auto runCounted = [&](const Command &command) {
+        countedBufferBarriers.store(0, std::memory_order_relaxed);
+        MethodReplacement barriers(probeConcurrent, @selector(memoryBarrierWithScope:),
+                                   reinterpret_cast<IMP>(countBufferBarrier));
+        originalBufferBarrier = barriers.original;
+        (void)backend.submitCommandAsync(command).wait();
+        return countedBufferBarriers.load(std::memory_order_relaxed);
+    };
+
+    constexpr uint32_t kWords = 64;
+    const MetalBuffer input = sharedBuffer(backend, kWords * sizeof(uint32_t));
+    const MetalBuffer outA = sharedBuffer(backend, kWords * sizeof(uint32_t));
+    const MetalBuffer outB = sharedBuffer(backend, kWords * sizeof(uint32_t));
+    const MetalBuffer slab = sharedBuffer(backend, 2 * kWords * sizeof(uint32_t));
+    auto *inWords = static_cast<uint32_t *>(input.contents());
+    for (uint32_t i = 0; i < kWords; ++i) inWords[i] = i + 10;
+
+    // 1. Read-after-read sharing `input` into disjoint outputs: 0 barriers.
+    {
+        std::memset(outA.contents(), 0, outA.sizeBytes());
+        std::memset(outB.contents(), 0, outB.sizeBytes());
+        CommandGraph graph;
+        graph.add("test_copy_u32", {input, outA}, kWords, {1, 1, 1}, {kWords, 1, 1});
+        graph.add("test_copy_u32", {input, outB}, kWords, {1, 1, 1}, {kWords, 1, 1});
+        const uint32_t barriers = runCounted(graph.command());
+        require(barriers == 0, "concurrent RAR dispatches emitted " + std::to_string(barriers) + " barriers");
+        const auto *gotA = static_cast<const uint32_t *>(outA.contents());
+        const auto *gotB = static_cast<const uint32_t *>(outB.contents());
+        for (uint32_t i = 0; i < kWords; ++i)
+            require(gotA[i] == i + 10 && gotB[i] == i + 10, "concurrent RAR copy corrupted output");
+    }
+
+    // 2. Disjoint byte sub-views of the SAME underlying MetalAllocation: 0 barriers.
+    {
+        std::memset(slab.contents(), 0, slab.sizeBytes());
+        const MetalBuffer firstHalf = backend.view(slab, 0, kWords * sizeof(uint32_t));
+        const MetalBuffer secondHalf = backend.view(slab, kWords * sizeof(uint32_t), kWords * sizeof(uint32_t));
+        CommandGraph graph;
+        graph.add("test_copy_u32", {input, firstHalf}, kWords, {1, 1, 1}, {kWords, 1, 1});
+        graph.add("test_copy_u32", {input, secondHalf}, kWords, {1, 1, 1}, {kWords, 1, 1});
+        const uint32_t barriers = runCounted(graph.command());
+        require(barriers == 0, "disjoint views of one allocation emitted " + std::to_string(barriers) + " barriers");
+        const auto *got = static_cast<const uint32_t *>(slab.contents());
+        for (uint32_t i = 0; i < kWords; ++i)
+            require(got[i] == i + 10 && got[kWords + i] == i + 10, "disjoint view writes corrupted output");
+    }
+
+    // 3. Overlapping sub-views on the same allocation (RAW/WAW chain): exact N-1 barriers.
+    {
+        std::memset(slab.contents(), 0, slab.sizeBytes());
+        const MetalBuffer view0 = backend.view(slab, 0, kWords * sizeof(uint32_t));
+        const MetalBuffer viewOverlap = backend.view(slab, (kWords / 2) * sizeof(uint32_t), kWords * sizeof(uint32_t));
+        const uint32_t count = kWords, inc1 = 3, inc2 = 5;
+        ComputeDispatch add0 = addition(view0, count, inc1);
+        add0.threadsPerThreadgroup = {kWords, 1, 1};
+        ComputeDispatch addOverlap = addition(viewOverlap, count, inc2);
+        addOverlap.threadsPerThreadgroup = {kWords, 1, 1};
+        const std::vector<ComputeDispatch> chain{add0, addOverlap, add0};
+        const uint32_t barriers = runCounted(Command{chain, {}});
+        require(barriers == 2, "overlapping views emitted " + std::to_string(barriers) + " barriers instead of 2");
+        const auto *got = static_cast<const uint32_t *>(slab.contents());
+        for (uint32_t i = 0; i < kWords / 2; ++i)
+            require(got[i] == 6 && got[kWords / 2 + i] == 11 && got[kWords + i] == 5,
+                    "overlapping view hazard chain produced wrong sum");
+    }
+
+    // 4. AddressTable write followed by AddressTable read: 1 barrier.
+    {
+        const MetalBuffer target = backend.allocateBuffer(kWords * sizeof(uint32_t), BufferStorage::Shared,
+                                                          "concurrent-address-target", BufferReach::Addressed);
+        const MetalBuffer mismatches = sharedBuffer(backend, sizeof(uint32_t));
+        *static_cast<uint32_t *>(mismatches.contents()) = 0;
+        const auto list = std::make_shared<const std::vector<MetalBuffer>>(std::vector<MetalBuffer>{target});
+        struct Pair {
+            uint32_t words;
+            uint32_t seed;
+        } params{kWords, 0x5a5a1234u};
+        CommandGraph graph;
+        graph.add("address_table_write_u32", {}, params, {1, 1, 1}, {kWords, 1, 1});
+        graph.addresses(list, true);
+        graph.add("address_table_check_u32", {mismatches}, params, {1, 1, 1}, {kWords, 1, 1});
+        graph.addresses(list, false);
+        const uint32_t barriers = runCounted(graph.command());
+        require(barriers == 1 && *static_cast<const uint32_t *>(mismatches.contents()) == 0,
+                "AddressTable write->read hazard did not emit 1 barrier");
+    }
+
+    // 5. IndirectGrid read after buffer write: 1 barrier.
+    {
+        const MetalBuffer gridBuf = sharedBuffer(backend, 3 * sizeof(uint32_t));
+        auto *gridWords = static_cast<uint32_t *>(gridBuf.contents());
+        gridWords[0] = 0;
+        gridWords[1] = 1;
+        gridWords[2] = 1;
+        std::memset(outA.contents(), 0, outA.sizeBytes());
+        const uint32_t oneWord = 1, oneGroup = 1, addVal = 9;
+        CommandGraph graph;
+        // Raises gridWords[0] from 0 to 1 on the GPU, then dispatches using gridBuf as IndirectGrid.
+        ComputeDispatch writeGrid = addition(gridBuf, oneWord, oneGroup);
+        ComputeDispatch runIndirect = addition(outA, oneWord, addVal);
+        runIndirect.indirectThreadgroups = IndirectGrid{gridBuf, 0};
+        const std::vector<ComputeDispatch> dispatches{writeGrid, runIndirect};
+        const uint32_t barriers = runCounted(Command{dispatches, {}});
+        require(barriers == 1 && *static_cast<const uint32_t *>(outA.contents()) == addVal,
+                "IndirectGrid hazard did not emit 1 barrier or missed GPU-written grid");
+    }
+
+    // 6. SPLASH_CONCURRENT_ENCODER=0 falls back to serial encoder (0 barriers).
+    {
+        setenv("SPLASH_CONCURRENT_ENCODER", "0", 1);
+        const uint32_t count = 1, one = 1;
+        *static_cast<uint32_t *>(outA.contents()) = 0;
+        const std::vector<ComputeDispatch> serial{addition(outA, count, one), addition(outA, count, one)};
+        const uint32_t barriers = runCounted(Command{serial, {}});
+        unsetenv("SPLASH_CONCURRENT_ENCODER");
+        require(barriers == 0 && *static_cast<const uint32_t *>(outA.contents()) == 2,
+                "SPLASH_CONCURRENT_ENCODER=0 did not use a serial encoder");
+    }
+    std::cout << "PASS concurrent encoder prunes barriers across exact buffer intervals\n";
+}
+
 // Tests of what the backend does, its threads' interplay among it, which
 // test-sanitizers-metal also runs under ThreadSanitizer.
 std::span<const splash::test::TestCase> behaviourTests() {
@@ -4474,6 +4635,7 @@ std::span<const splash::test::TestCase> behaviourTests() {
         {"addressTables", [] { addressTables(metallib); }},
         {"tablesBringWhatTheyReach", [] { tablesBringWhatTheyReach(metallib); }},
         {"encodersDeclareEachUseOnce", [] { encodersDeclareEachUseOnce(metallib); }},
+        {"concurrentEncoderPrunesBarriers", [] { concurrentEncoderPrunesBarriers(metallib); }},
         {"run", [] { run(metallib); }},
     };
     return kTests;

@@ -184,11 +184,12 @@ struct RuntimeGeometry final {
 // of one lane streamed (KvHistoryStream) where K/V spills, none where it
 // stays in memory; whether its experts stream; and in one attention layer
 // the pairs of a full chunk at the end of the native window.
-[[nodiscard]] inline CommandLimits commandLimits(const RuntimeGeometry &geometry, uint32_t aneFfnRows) noexcept {
+[[nodiscard]] inline CommandLimits commandLimits(const RuntimeGeometry &geometry, uint32_t aneFfnRows,
+                                                 uint32_t aneMixerRows = 0) noexcept {
   return {.commandRows = geometry.prefillChunks * geometry.prefillChunkRows,
           .layers = geometry.target.layers,
           .maximumPasses = aneFfnRows ? 1u : geometry.target.layers,
-          .minimumUnitRows = aneFfnRows ? aneFfnRows : 1u,
+          .minimumUnitRows = std::max({1u, aneFfnRows, aneMixerRows}),
           .lanesPastChunk = 1,
           .lanes = geometry.target.lanes,
           .indexPageLanes = geometry.spilledKv ? 1u : 0u,

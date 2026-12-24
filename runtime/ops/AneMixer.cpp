@@ -39,7 +39,8 @@ std::string tensor4(std::string_view type, uint64_t n, uint64_t c, uint64_t h, u
 std::string fnName(uint32_t rows) { return "mixer_" + std::to_string(rows); }
 
 std::vector<uint32_t> functionSizes() {
-  return {256, 384, 512, 640, 768, 896, 1024, 1280, 1536, 1792, 2048};
+  return {256, 320, 384, 448, 512, 576, 640, 704, 768, 832, 896, 960, 1024,
+          1152, 1280, 1408, 1536, 1664, 1792, 1920, 2048};
 }
 
 // Single shared FP16 matmul MIL program: Y[gateWidth, rows] = W[gateWidth, hidden] @ X[hidden, rows].
