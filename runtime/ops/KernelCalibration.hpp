@@ -446,6 +446,12 @@ struct KernelCalibration final {
 // sixteen of 512 inputs: 11-17% less time on Flash-Next's Q8_0 320 x 10240
 // (20-core M5 Pro); eight take up to 21% more on a 10-core M4.
 inline constexpr SplitTier kRegisterTiers[] = {{4, 256}, {32, 1024}, {3, 512, 16}};
+// Apple7/8 (up to 38-core M2 Max): a narrow register grid that eight K
+// partitions still leave below one threadgroup per core (a 256-output
+// projection's 4 tiles * 8 = 32 threadgroups on 38 cores) splits to sixteen
+// partitions down to one 256-input coefficient unit per partition (64
+// threadgroups across 38 cores instead of leaving 6 cores idle).
+inline constexpr SplitTier kApple7RegisterTiers[] = {{4, 256}, {32, 1024}, {3, 512, 16}, {1, 256, 16}};
 // Apple10 and Apple11 split the register tile below one wave only to two
 // threadgroups per core: at 4-16 rows Inkling-2-Mini's k (1024 x 2304, 16
 // column tiles) took 15-27% less time on four partitions than on the eight
@@ -838,7 +844,7 @@ inline constexpr WaveLaw kApple7AffineRegisterLaw{
 // the staged MMA tile of their rows (kMaximumMmaStagedRows), longer ones the
 // 64-row MMA prefill tile.
 inline constexpr ProjectionCalibration kApple7Projection{
-    .registerSplits = TierLaw{kRegisterTiers},
+    .registerSplits = TierLaw{kApple7RegisterTiers},
     .stagedSplits = TierLaw{kMmaTiers, 2},
     .decodeRegister = {{{
         {kAlways, kAlways, kAlways, kAlways},

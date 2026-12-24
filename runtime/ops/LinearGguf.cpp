@@ -261,13 +261,15 @@ void LinearPlan::requireConfiguration() const {
     throw std::invalid_argument(
         "only a staged block plan in bf16 activations, a gate/up pair's in two passes, holds whole 8 rows");
   if (workload_.epilogue == LinearEpilogue::HyperLow && c.tile != LinearTile::GgufColumn &&
-      c.tile != LinearTile::GgufMatrix)
-    throw std::invalid_argument("only the column and matrix block tiles run the hyper-connection low step");
+      c.tile != LinearTile::GgufMatrix && !(c.tile == LinearTile::GgufPrefill && c.mmaPrefill))
+    throw std::invalid_argument("only the column, matrix and MMA prefill block tiles run the hyper-connection low step");
   if (workload_.epilogue == LinearEpilogue::HyperMix &&
-      ((c.tile != LinearTile::GgufColumn && c.tile != LinearTile::GgufMatrix && c.tile != LinearTile::GgufPrefill) ||
+      ((c.tile != LinearTile::GgufColumn && c.tile != LinearTile::GgufMatrix && c.tile != LinearTile::GgufPrefill &&
+        !(c.tile == LinearTile::GgufRegister && c.fp32Table)) ||
        c.splits != 1 || workload_.matrix.outputSize % (HYPER_CONNECTION_MAXIMUM_STREAMS * GGUF_TILE_COLUMNS)))
     throw std::invalid_argument(
-        "only unsplit column, matrix and prefill block tiles of whole stream tiles run the hyper-connection mix");
+        "only unsplit column, matrix, F32 register and prefill block tiles of whole stream tiles run the "
+        "hyper-connection mix");
   if (c.oneGateUpPass &&
       ((c.tile != LinearTile::GgufStaged && c.tile != LinearTile::GgufColumn && !c.fp32Table) ||
        (c.tile != LinearTile::GgufRegister && workload_.rows > kMaximumPairRows) ||
@@ -750,20 +752,42 @@ void Linear::addGgufPrefill(metal::CommandGraph &graph, const LinearBuffers &b,
   }
 }
 
+bool Linear::addQueryHeads(metal::CommandGraph &graph, const LinearBuffers &b, const Projection &packed,
+                           const LinearPlan &plan, uint32_t headDimension) const {
+  const LinearWorkload w = plan.workload();
+  const auto &segments = packed.blocks().segments;
+  if (step_ != StepKind::Prefill || !mma() || !plan.configuration().mmaPrefill || plan.configuration().splits != 1 ||
+      w.epilogue != LinearEpilogue::None || plan.destination() != FloatOutput::BFloat16 || !plan.passes().empty() ||
+      packed.lora || packed.rotation || packed.planeInputs() || headDimension != 256 || segments.size() != 3)
+    return false;
+  const QuantizedSegment &q = segments.front();
+  if (q.isFloat() || q.uniformQ4K || q.columnOffset || q.outputSize % (2 * headDimension)) return false;
+  requireSegments(packed, w.matrix);
+  const uint32_t tiles = (w.rows + kMmaPrefillRows - 1) / kMmaPrefillRows;
+  graph.add(prefillKernel(q.name(), 'a', true) + "_query_heads",
+            {b.input, q.plane0, q.plane1Slot(), q.meta, b.output},
+            GgufPrefillMmaParams{w.matrix.inputSize, w.rows, w.matrix.outputSize, 0},
+            {tiles, q.outputSize / (2 * GGUF_TILE_COLUMNS), 1}, {kMmaPrefillThreads, 1, 1});
+  // K and V retain their original offsets and the full projection's plan.
+  (void)add(graph, b, packed.segmentView(1, 2), plan);
+  return true;
+}
+
 // Apple7/8's prefill tile (kernels/shared/gguf_linear_mma.metal), as their MPP matmul2d, which the prefill tiles
 // above run, runs far below the simdgroup MMA rate: a dispatch per segment over 64-row tiles of the chunk that stop at
 // its last row (a 64-row tile past it would stream the weights for no row, which on an M1 Max made a 136-row chunk's
 // projection cost 1.5 times a 128-row one's), split along K where the plan says (LinearConfig::splits), a view of
-// leading inputs on its own kernels. No hyper-connection mix runs here (takesHyperMix).
+// leading inputs on its own kernels, and unsplit hyper-connection mix projections on gguf_prefill_mma_<format>_u.
 void Linear::addGgufPrefillMma(metal::CommandGraph &graph, const LinearBuffers &b, const Projection &p,
                                const LinearPlan &plan) const {
   const LinearWorkload w = plan.workload();
   const auto [n, k] = w.matrix;
   const char epilogue = epilogueSuffix(w.epilogue);
-  if (w.epilogue == LinearEpilogue::HyperMix) throw std::invalid_argument("the fused prefill mix requires the tensor tile");
+  const uint32_t splits = plan.configuration().splits;
+  if (w.epilogue == LinearEpilogue::HyperMix && (splits != 1 || p.blocks().segments.size() != 1 || p.planeInputs()))
+    throw std::invalid_argument("hyper-connection mix takes an unsplit single quantized segment of whole rows");
   if (plan.destination() == FloatOutput::Float32 && p.planeInputs())
     throw std::invalid_argument("an fp32 prefill projection reads its planes' whole rows");
-  const uint32_t splits = plan.configuration().splits;
   const uint32_t rowTiles = (w.rows + kMmaPrefillRows - 1) / kMmaPrefillRows;
   const auto [partials, counters] = splitScratch(b, splits);
   for (const QuantizedSegment &s : p.blocks().segments) {
@@ -866,6 +890,17 @@ void Linear::addGgufRegister(metal::CommandGraph &graph, const LinearBuffers &b,
   const std::string suffix = "_l" + std::to_string(lanes);
   const std::string prefix = mma() ? "gguf_decode_sgf_" : "gguf_decode_sg_";
   const auto [partials, counters] = splitScratch(b, config.splits);
+  if (w.epilogue == LinearEpilogue::HyperMix) {
+    if (!mma() || config.splits != 1 || segments.size() != 1 || segments.front().uniformQ4K || p.planeInputs())
+      throw std::invalid_argument("hyper-connection mix on the register tile takes an unsplit single segment on Apple7/8");
+    const QuantizedSegment &s = segments.front();
+    const uint32_t hidden = n / HYPER_CONNECTION_MAXIMUM_STREAMS;
+    graph.add(prefix + s.name() + suffix + "_u",
+              {b.scratch.input, b.scratch.sums, s.plane0, s.plane1Slot(), s.meta, b.output, b.residual},
+              GgufColumnParams{w.rows, k, n, s.columnOffset, s.kernelFormat(), 1},
+              {hidden / GGUF_REGISTER_COLUMNS, 1, 1}, {GGUF_REGISTER_THREADS, 1, 1});
+    return;
+  }
   if (config.oneGateUpPass) {
     const std::vector<QuantizedSegment> &gates = gate->blocks().segments;
     if (!mma() || segments.size() != 1 || gates.size() != 1 ||
@@ -1149,32 +1184,82 @@ void Linear::addGgufFloatSegment(metal::CommandGraph &graph, const LinearBuffers
 }
 
 bool Linear::takesHyperLow(const LinearPlan &plan, const Projection &p) noexcept {
-  const LinearTile tile = plan.configuration().tile;
+  if (!plan.passes().empty() || plan.destination() != FloatOutput::BFloat16 || p.planeInputs()) return false;
+  const LinearConfig &config = plan.configuration();
+  const LinearTile tile = config.tile;
+  if (tile != LinearTile::GgufColumn && tile != LinearTile::GgufMatrix &&
+      !(tile == LinearTile::GgufPrefill && config.mmaPrefill))
+    return false;
   const std::vector<QuantizedSegment> &segments = p.blocks().segments;
-  return (tile == LinearTile::GgufColumn || tile == LinearTile::GgufMatrix) &&
-         plan.destination() == FloatOutput::BFloat16 &&
-         std::none_of(segments.begin(), segments.end(), [](const QuantizedSegment &s) { return s.isFloat(); });
+  return std::none_of(segments.begin(), segments.end(), [&](const QuantizedSegment &s) {
+    return s.isFloat() || (config.mmaPrefill && s.uniformQ4K);
+  });
 }
 
-std::optional<LinearPlan> Linear::hyperMixPlan(const Projection &up, uint32_t rows) const {
+std::optional<LinearPlan> Linear::hyperMixPlan(const Projection &up, uint32_t rows, bool allowRegister) const {
   const LinearMatrix matrix{up.outputSize, up.inputSize};
   LinearPlan plain = plan(up, rows);
   if (rows > kMostStagedMixRows && plain.configuration().tile == LinearTile::GgufStaged)
     plain = plan({matrix, rows, LinearEpilogue::None}, {.tile = LinearTile::GgufPrefill}, up.destination);
-  // Apple7/8's MMA prefill tile has no mix (addGgufPrefillMma).
-  if (!takesHyperMix(plain, up) || (mma() && plain.configuration().tile == LinearTile::GgufPrefill))
+  const LinearTile tile = plain.configuration().tile;
+  if (!takesHyperMix(plain, up) || (tile == LinearTile::GgufRegister && !allowRegister) ||
+      (mma() && step_ == StepKind::Decode && tile == LinearTile::GgufPrefill))
     return std::nullopt;
   return plan({matrix, rows, LinearEpilogue::HyperMix}, plain.configuration(), up.destination);
 }
 
+std::optional<PreparedInput> Linear::addHyperMix(metal::CommandGraph &graph, LinearBuffers b, const Projection &up,
+                                                 uint32_t rows, LinearInput next, bool applyLow) const {
+  if (up.lora || up.rotation) return std::nullopt;
+  const std::optional<LinearPlan> mixPlan = hyperMixPlan(up, rows, true);
+  if (!mixPlan) return std::nullopt;
+  const LinearConfig &config = mixPlan->configuration();
+  if (config.tile != LinearTile::GgufRegister) {
+    if (next != LinearInput::Plain || applyLow) return std::nullopt;
+    (void)add(graph, std::move(b), up, *mixPlan);
+    return PreparedInput{};
+  }
+  if (!mma() || (next != LinearInput::Plain && next != LinearInput::Table16F)) return std::nullopt;
+  if (next == LinearInput::Plain && !applyLow) {
+    (void)add(graph, std::move(b), up, *mixPlan);
+    return PreparedInput{};
+  }
+  const auto [n, k] = mixPlan->workload().matrix;
+  requireSegments(up, {n, k});
+  const QuantizedSegment &s = up.blocks().segments.front();
+  if (!quant_register_tensor(s.formatId, s.inputSize)) return std::nullopt;
+  const uint32_t hidden = n / HYPER_CONNECTION_MAXIMUM_STREAMS;
+  const uint32_t lanes = tableTiles(rows);
+  requireBytes(b.input, uint64_t{rows} * k * 2, "projection input");
+  requireBytes(b.output, uint64_t{rows} * hidden * 2, "projection output");
+  requireBytes(b.residual, uint64_t{rows} * n * 2, "projection normalized");
+  const std::string kernel =
+      std::string("gguf_decode_sgf_") + s.name() + "_l" + std::to_string(lanes) + (applyLow ? "_lu" : "_u");
+  const GgufColumnParams params{rows, k, n, s.columnOffset, s.kernelFormat(), 1};
+  if (next == LinearInput::Table16F) {
+    requireTableScratch(b.scratch, LinearInput::Table16F, hidden, rows);
+    graph.add(kernel + "_table16f",
+              {b.input, s.plane0, s.plane1Slot(), s.meta, b.output, b.residual, b.scratch.input, b.scratch.sums},
+              params, {hidden / 32, 1, 1}, {256, 1, 1});
+    return PreparedInput{b.output, LinearInput::Table16F};
+  }
+  graph.add(kernel, {b.input, s.plane0, s.plane1Slot(), s.meta, b.output, b.residual}, params,
+            {hidden / GGUF_REGISTER_COLUMNS, 1, 1}, {GGUF_REGISTER_THREADS, 1, 1});
+  return b.prepared;
+}
+
 bool Linear::takesHyperMix(const LinearPlan &plan, const Projection &p) noexcept {
+  if (!plan.passes().empty()) return false;
   const LinearConfig &config = plan.configuration();
   const LinearTile tile = config.tile;
   const std::vector<QuantizedSegment> &segments = p.blocks().segments;
-  return (tile == LinearTile::GgufColumn || tile == LinearTile::GgufMatrix || tile == LinearTile::GgufPrefill) &&
-         !config.mmaPrefill && config.splits == 1 && plan.input() == LinearInput::Plain &&
-         plan.destination() == FloatOutput::BFloat16 &&
-         segments.size() == 1 && !segments.front().isFloat() && !p.planeInputs() &&
+  const bool registerMix = tile == LinearTile::GgufRegister && config.fp32Table;
+  const bool plainTile =
+      tile == LinearTile::GgufColumn || tile == LinearTile::GgufMatrix || tile == LinearTile::GgufPrefill;
+  return (plainTile || registerMix) && config.splits == 1 &&
+         (plainTile ? plan.input() == LinearInput::Plain : plan.input() == LinearInput::Table16F) &&
+         plan.destination() == FloatOutput::BFloat16 && segments.size() == 1 && !segments.front().isFloat() &&
+         !((config.mmaPrefill || registerMix) && segments.front().uniformQ4K) && !p.planeInputs() &&
          p.outputSize % (HYPER_CONNECTION_MAXIMUM_STREAMS * GGUF_TILE_COLUMNS) == 0;
 }
 
@@ -1233,8 +1318,10 @@ void addGgufFloat(metal::CommandGraph &graph, metal::MetalBuffer input, std::spa
            projections[first + count].plan == lead.plan)
       ++count;
     const bool accelerator = lead.plan.tile == FloatTile::NeuralAccelerator;
-    const uint32_t columns = accelerator ? GGUF_FLOAT_NA_COLUMNS : GGUF_FLOAT_COLUMNS,
-                   tileRows = accelerator ? GGUF_FLOAT_NA_ROWS : GGUF_FLOAT_ROWS;
+    constexpr uint32_t kFloatShortRows = 8, kFloatShortColumns = 4;
+    const bool shortRows = !accelerator && rows <= kFloatShortRows;
+    const uint32_t columns = accelerator ? GGUF_FLOAT_NA_COLUMNS : shortRows ? kFloatShortColumns : GGUF_FLOAT_COLUMNS,
+                   tileRows = accelerator ? GGUF_FLOAT_NA_ROWS : shortRows ? kFloatShortRows : GGUF_FLOAT_ROWS;
     GgufFloatParams params{rows, k, {}, {}, {}, lead.plan.rowsFirst};
     metal::BufferList bindings{input};
     uint32_t tiles = 0;
@@ -1248,8 +1335,8 @@ void addGgufFloat(metal::CommandGraph &graph, metal::MetalBuffer input, std::spa
       tiles += (p.weights->outputSize + columns - 1) / columns;
     }
     const uint32_t rowTiles = (rows + tileRows - 1) / tileRows;
-    graph.add(std::string(accelerator ? "gguf_float_na_" : "gguf_float_") + lead.weights->name() + "_" +
-                  (type == FloatOutput::Float32 ? "f32" : "bf16"),
+    graph.add(std::string(accelerator ? "gguf_float_na_" : shortRows ? "gguf_float_m8_" : "gguf_float_") +
+                  lead.weights->name() + "_" + (type == FloatOutput::Float32 ? "f32" : "bf16"),
               std::move(bindings), params,
               lead.plan.rowsFirst ? metal::DispatchSize{rowTiles, tiles, 1} : metal::DispatchSize{tiles, rowTiles, 1},
               {accelerator ? GGUF_FLOAT_NA_THREADS : GGUF_FLOAT_THREADS, 1, 1});

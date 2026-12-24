@@ -58,6 +58,7 @@
 #include "metal/abi/HyperConnection.h"
 #include "model/SparseRowStore.hpp"
 #include "ops/Embedding.hpp"
+#include "ops/HyperConnection.hpp"
 #include "ops/KernelCalibration.hpp"
 #include "ops/KernelSelection.hpp"
 #include "ops/Linear.hpp"
@@ -3399,6 +3400,226 @@ void uniformQ4K(MetalBackend &backend, const Linear &linear) {
   section("uniform Q4_K projection bits, alone, fused and over leading inputs");
 }
 
+// Apple7/8 interleaved query-head prefill (_query_heads across formats), fused F32 register HyperMix (_u, _lu,
+// _u_table16f, _lu_table16f across 1-4 lanes and K = 256/320), and 8-row 4-column float projections (gguf_float_m8_*):
+// every output and prepared Table16F consumer bit for bit equal to the unfused dispatches.
+void apple78Extensions(MetalBackend &backend) {
+  DeviceCapabilities apple8 = backend.capabilities();
+  apple8.appleGpuFamily = std::min(apple8.appleGpuFamily, 8u);
+  apple8.gpuCoreCount = 38;
+  const Linear decodeLinear(apple8, Int8Activations::Off, StepKind::Decode);
+  const Linear prefillLinear(apple8, Int8Activations::Off, StepKind::Prefill);
+
+  // 1. 38-core narrow register split-K check: [256 x 4096] and [256 x 8192] use 16 splits (64 TGs across 38 cores).
+  for (const uint32_t K : {4096u, 8192u}) {
+    const Projection narrow(256, K, BlockWeights{{QuantizedSegment::planes(Q80, 256, K, {}, {}, {})}});
+    const LinearPlan p = decodeLinear.plan(narrow, 8);
+    if (p.configuration().tile != LinearTile::GgufRegister || p.configuration().splits != 16)
+      fail("38-core Apple8 [256 x " + std::to_string(K) + "] did not select 16 register splits");
+  }
+
+  // 2. Interleaved query-head prefill across formats (only on native Apple7/8 where MMA prefill runs).
+  uint32_t queryHeadCases = 0;
+  if (backend.capabilities().isApple7Or8()) {
+    constexpr uint32_t kHeadDim = 256, kHeads = 4, kQCols = kHeads * 2 * kHeadDim, kKvCols = 512,
+                       kTotalCols = kQCols + 2 * kKvCols, K = 512, kRows = 77;
+    const std::vector<uint16_t> x = storageRows(activations(Inputs::Dense, kRows, K), K, kRows, kRows);
+    const Guarded input = bfloats(backend, x);
+    for (const Fmt f : {Q4K, Q5K, Q6K, IQ4XS, Q80, BF16}) {
+      if (!testedFormat(f)) continue;
+      const Tensor q = tensor(backend, f, kQCols, K), k = tensor(backend, f, kKvCols, K),
+                   v = tensor(backend, f, kKvCols, K);
+      const Projection packed = projection({&q, &k, &v}, kTotalCols);
+      const LinearPlan plan =
+          Linear::plan({{kTotalCols, K}, kRows, LinearEpilogue::None},
+                       {.tile = LinearTile::GgufPrefill, .splits = 1, .mmaPrefill = true}, FloatOutput::BFloat16);
+      const Guarded fullOut(backend, uint64_t{kRows} * kTotalCols * 2, 0x7F);
+      const Guarded headsOut(backend, uint64_t{kRows} * kTotalCols * 2, 0x7F);
+      CommandGraph graph;
+      (void)prefillLinear.add(graph, {.input = input.view, .output = fullOut.view}, packed, plan);
+      if (!prefillLinear.addQueryHeads(graph, {.input = input.view, .output = headsOut.view}, packed, plan, kHeadDim)) {
+        fail(std::string("addQueryHeads refused ") + fmtName(f));
+        continue;
+      }
+      static_cast<void>(backend.submitCommandAsync(graph.dispatches()).wait());
+      if (!fullOut.intact() || !headsOut.intact()) fail(std::string("addQueryHeads guard overwritten: ") + fmtName(f));
+      const std::vector<uint16_t> want = fullOut.halves(), got = headsOut.halves();
+      for (uint32_t r = 0; r < kRows; ++r) {
+        for (uint32_t h = 0; h < kHeads; ++h) {
+          const uint64_t q0 = uint64_t{r} * kTotalCols + h * 2 * kHeadDim;
+          if (!std::equal(want.begin() + q0, want.begin() + q0 + kHeadDim, got.begin() + q0))
+            fail(std::string("addQueryHeads Q mismatch: ") + fmtName(f));
+          for (uint32_t c = 0; c < kHeadDim; ++c)
+            if (got[q0 + kHeadDim + c] != 0x7F7Fu)
+              fail(std::string("addQueryHeads touched gate slice: ") + fmtName(f));
+        }
+        const uint64_t kv0 = uint64_t{r} * kTotalCols + kQCols;
+        if (!std::equal(want.begin() + kv0, want.begin() + kv0 + 2 * kKvCols, got.begin() + kv0))
+          fail(std::string("addQueryHeads KV mismatch: ") + fmtName(f));
+      }
+      ++queryHeadCases;
+    }
+  }
+
+  // 3. Fused F32 register HyperMix (_u, _lu, _u_table16f, _lu_table16f) across formats, lanes 1-4, and K = 256/320.
+  uint32_t mixCases = 0;
+  {
+    constexpr uint32_t kHidden = 512, kStreams = HYPER_CONNECTION_MAXIMUM_STREAMS, kWidth = kHidden * kStreams;
+    const Tensor consumerQ4 = tensor(backend, Q4K, 256, kHidden), consumerQ2 = tensor(backend, Q2K, 256, kHidden);
+    const Projection nextQ4 = projection({&consumerQ4}, 256), nextQ2 = projection({&consumerQ2}, 256);
+    for (const uint32_t K : {256u, 320u}) {
+      const HyperShape shape{kHidden, kStreams, K};
+      for (const Fmt f : {Q80, BF16, BF1664, Fmt(GGUF_FMT_AF4G64), Q4K, Q6K}) {
+        if (!testedFormat(f) || !quant_register_tensor(f, K)) continue;
+        const Tensor upTensor = tensor(backend, f, kWidth, K);
+        const Projection up = projection({&upTensor}, kWidth);
+        for (const uint32_t rows : {3u, 8u, 13u, 24u, 32u}) {
+          const uint32_t storage = tableTiles(rows) * GGUF_TABLE16_ROWS;
+          const std::vector<uint16_t> lowVals = storageRows(activations(Inputs::Dense, rows, K), K, rows, storage);
+          const std::vector<uint16_t> normVals =
+              storageRows(residuals(rows, kWidth), kWidth, rows, rows);
+          const Guarded normBuf = bfloats(backend, normVals);
+          const LinearPlan plainUp =
+              Linear::plan({{kWidth, K}, rows, LinearEpilogue::None},
+                           {.tile = LinearTile::GgufRegister, .splits = 1, .fp32Table = true}, FloatOutput::BFloat16);
+          const LinearPlan nextPlan =
+              Linear::plan({{256, kHidden}, rows, LinearEpilogue::None},
+                           {.tile = LinearTile::GgufRegister, .splits = 1, .fp32Table = true}, FloatOutput::BFloat16);
+          LinearScratchSize scSize = plainUp.scratchSize();
+          scSize.include(nextPlan.scratchSize());
+          for (const bool applyLow : {false, true})
+            for (const LinearInput next : {LinearInput::Plain, LinearInput::Table16F}) {
+              const std::string label = std::string("register HyperMix ") + fmtName(f) + " K=" + std::to_string(K) +
+                                        " rows=" + std::to_string(rows) + (applyLow ? " lu" : " u") +
+                                        (next == LinearInput::Table16F ? "_table16f" : "");
+              const Guarded lowRef = bfloats(backend, lowVals);
+              const Guarded lowGot(backend, uint64_t{rows} * K * 2, 0x7F);
+              std::memcpy(lowGot.view.contents(), lowVals.data(), uint64_t{rows} * K * 2);
+              const uint64_t mixedAllocRows = next == LinearInput::Table16F ? storage : rows;
+              const Guarded gateRef(backend, uint64_t{storage} * kWidth * 2, 0x7F);
+              const Guarded mixedRef(backend, mixedAllocRows * kHidden * 2, 0x7F);
+              const Guarded mixedGot(backend, mixedAllocRows * kHidden * 2, 0x7F);
+              const Scratch scratchRef(backend, scSize), scratchGot(backend, scSize);
+              scratchRef.poison(kPoisonNaN);
+              scratchGot.poison(kPoisonNaN);
+              CommandGraph graph;
+              if (applyLow) HyperConnection::addLow(graph, lowRef.view, shape, rows);
+              (void)decodeLinear.add(
+                  graph, {.input = lowRef.view, .output = gateRef.view, .scratch = scratchRef.bindings()}, up, plainUp);
+              const PreparedInput prepRef = HyperConnection::addMix(
+                  graph, normBuf.view, gateRef.view, mixedRef.view, shape, rows, scratchRef.bindings(), next);
+              const Guarded lowGotInput = (next == LinearInput::Plain && !applyLow) ? bfloats(backend, lowVals) : lowGot;
+              const std::optional<PreparedInput> prepGot = decodeLinear.addHyperMix(
+                  graph,
+                  {.input = lowGotInput.view,
+                   .output = mixedGot.view,
+                   .residual = normBuf.view,
+                   .scratch = scratchGot.bindings()},
+                  up, rows, next, applyLow);
+              if (!prepGot || prepGot->layout != prepRef.layout) {
+                fail(label + ": addHyperMix returned unexpected layout");
+                continue;
+              }
+              const Guarded q4Ref(backend, uint64_t{storage} * 256 * 2, 0x7F),
+                  q4Got(backend, uint64_t{storage} * 256 * 2, 0x7F),
+                  q2Ref(backend, uint64_t{storage} * 256 * 2, 0x7F),
+                  q2Got(backend, uint64_t{storage} * 256 * 2, 0x7F);
+              if (next == LinearInput::Table16F) {
+                (void)decodeLinear.add(
+                    graph,
+                    {.input = mixedRef.view, .output = q4Ref.view, .scratch = scratchRef.bindings(), .prepared = prepRef},
+                    nextQ4, nextPlan);
+                (void)decodeLinear.add(
+                    graph,
+                    {.input = mixedRef.view, .output = q2Ref.view, .scratch = scratchRef.bindings(), .prepared = prepRef},
+                    nextQ2, nextPlan);
+                (void)decodeLinear.add(
+                    graph,
+                    {.input = mixedGot.view, .output = q4Got.view, .scratch = scratchGot.bindings(), .prepared = *prepGot},
+                    nextQ4, nextPlan);
+                (void)decodeLinear.add(
+                    graph,
+                    {.input = mixedGot.view, .output = q2Got.view, .scratch = scratchGot.bindings(), .prepared = *prepGot},
+                    nextQ2, nextPlan);
+              }
+              static_cast<void>(backend.submitCommandAsync(graph.dispatches()).wait());
+              if (!mixedRef.intact() || !mixedGot.intact() || !scratchGot.intact())
+                fail(label + ": buffer guard overwritten");
+              if (mixedRef.halves() != mixedGot.halves()) fail(label + ": mixed rows differ from unfused");
+              if (next == LinearInput::Table16F) {
+                if (!sameRows(q4Ref.halves(), 0, q4Got.halves(), 0, rows, 256) ||
+                    !sameRows(q2Ref.halves(), 0, q2Got.halves(), 0, rows, 256))
+                  fail(label + ": Table16F consumer outputs differ from unfused");
+              }
+              ++mixCases;
+            }
+        }
+      }
+    }
+  }
+
+  // 4. 8-row 4-column float projection (gguf_float_m8_*) vs 32-row 8-column tile (rows = 9's leading rows): bitwise.
+  uint32_t floatCases = 0;
+  {
+    constexpr uint32_t N0 = 256, N1 = 64, K = 512, kRefRows = 9;
+    const std::vector<float> x = activations(Inputs::Dense, kRefRows, K);
+    const Guarded inRef = bfloats(backend, storageRows(x, K, kRefRows, kRefRows));
+    for (const uint32_t fmt : {QuantizedSegment::kFloat32, uint32_t{BF16}, uint32_t{Q4K}, uint32_t{Q80},
+                               uint32_t{GGUF_FMT_AF4G64}}) {
+      if (fmt != QuantizedSegment::kFloat32 && !testedFormat(int(fmt))) continue;
+      const auto makeSeg = [&](uint32_t cols) {
+        if (fmt == QuantizedSegment::kFloat32) {
+          const std::vector<float> fw = activations(Inputs::Dense, cols, K);
+          std::vector<uint8_t> bytes(fw.size() * 4);
+          std::memcpy(bytes.data(), fw.data(), bytes.size());
+          return QuantizedSegment::floats(cols, K, upload(backend, bytes));
+        }
+        const std::vector<uint8_t> native = makeNative(Fmt(fmt), cols, K, rng);
+        return QuantizedSegment::rows(fmt, cols, K, upload(backend, native));
+      };
+      const QuantizedSegment w0 = makeSeg(N0), w1 = makeSeg(N1);
+      for (const FloatOutput outType : {FloatOutput::Float32, FloatOutput::BFloat16}) {
+        if (w0.quantizedRows() && outType != FloatOutput::Float32) continue;
+        const uint32_t elem = elementBytes(outType), stride0 = N0 + 32, off0 = 16;
+        const Guarded ref0(backend, uint64_t{kRefRows} * stride0 * elem, 0x7F),
+            ref1(backend, uint64_t{kRefRows} * N1 * elem, 0x7F);
+        {
+          CommandGraph g;
+          const std::array<FloatProjection, 2> pair{FloatProjection{&w0, ref0.view, stride0, off0},
+                                                    FloatProjection{&w1, ref1.view, N1, 0}};
+          addGgufFloat(g, inRef.view, pair, kRefRows, outType);
+          if (g.dispatches().size() != 1 || !g.dispatches()[0].pipelineName.starts_with("gguf_float_") ||
+              g.dispatches()[0].pipelineName.starts_with("gguf_float_m8_"))
+            fail("9-row float projection did not select 32-row gguf_float_*");
+          static_cast<void>(backend.submitCommandAsync(g.dispatches()).wait());
+        }
+        for (const uint32_t rows : {1u, 5u, 8u}) {
+          const Guarded inShort = bfloats(backend, storageRows(x, K, rows, rows));
+          const Guarded got0(backend, uint64_t{rows} * stride0 * elem, 0x7F),
+              got1(backend, uint64_t{rows} * N1 * elem, 0x7F);
+          CommandGraph g;
+          const std::array<FloatProjection, 2> pair{FloatProjection{&w0, got0.view, stride0, off0},
+                                                    FloatProjection{&w1, got1.view, N1, 0}};
+          addGgufFloat(g, inShort.view, pair, rows, outType);
+          if (g.dispatches().size() != 1 || !g.dispatches()[0].pipelineName.starts_with("gguf_float_m8_") ||
+              g.dispatches()[0].threadgroups.x != (N0 + N1) / 4)
+            fail("short-row float projection did not select 4-column gguf_float_m8_*");
+          static_cast<void>(backend.submitCommandAsync(g.dispatches()).wait());
+          if (!got0.intact() || !got1.intact()) fail("gguf_float_m8_* overwrote guard band");
+          if (std::memcmp(ref0.view.contents(), got0.view.contents(), got0.bytes) != 0 ||
+              std::memcmp(ref1.view.contents(), got1.view.contents(), got1.bytes) != 0)
+            fail("gguf_float_m8_* differs from 32-row gguf_float_* at rows=" + std::to_string(rows));
+          ++floatCases;
+        }
+      }
+    }
+  }
+  section("Apple7/8 extensions: 38-core 16-split narrow register grids, " + std::to_string(queryHeadCases) +
+          " interleaved query-head prefill formats, " + std::to_string(mixCases) +
+          " fused register HyperMix plans (_u/_lu/_u_table16f/_lu_table16f), and " + std::to_string(floatCases) +
+          " 8-row 4-column float projections bitwise equal");
+}
+
 // GGUF_PROJECTION_ONLY=name[,name...] runs the sections of those names alone (register, staged, matrix, spread,
 // column, ordered, side-by-side, four-segments, one-pass, prefill, int8, leading, row-views, split-visibility, narrow, float16,
 // groups128, gather, uniform): a long suite in calls of its own.
@@ -3486,6 +3707,7 @@ int main(int argc, char **argv) {
           prefillSplit(backend, linear);
           mmaFloatOutput(backend);
         }
+        apple78Extensions(backend);
       }
       if (wants("leading")) leadingInputs(backend, linear);
       if (wants("row-views")) rowViews(backend, linear);

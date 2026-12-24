@@ -372,12 +372,13 @@ inline void prefill_store(thread float2 (&acc)[FN][kPrefillSimdgroupRows / 8], s
 // o % QUANT_TILE_ROWS, as a row holds whole meta units. Three 64-bit plane pointers and the unit's number held seven
 // registers across the MMAs, where o holds one. A format of a header a group keeps the pointers: with o, Q8_0's
 // loop took 4 registers more (accumulators renamed across the MMAs), past an occupancy step.
-template <class F, bool Live>
+template <class F, bool Live, bool Mix = false>
 inline bool prefill_accumulate_rows(device const bfloat *x, device uchar *w0, device uchar *w1, device uchar *meta,
                                     uint input_size, uint origin, uint rows, uint step_begin, uint step_end,
                                     threadgroup half *stage, threadgroup half2 *tl, uint lane, uint simd_group,
-                                    thread float2 (&acc)[FN][kPrefillSimdgroupRows / 8]) {
+                                    thread float2 (&acc)[FN][kPrefillSimdgroupRows / 8], uint stream_stride = 0) {
   constexpr uint FM = kPrefillSimdgroupRows / 8;
+  constexpr uint kMixCols = GGUF_TILE_COLUMNS / HYPER_CONNECTION_MAXIMUM_STREAMS;
   const sgmatrix::Lane l = sgmatrix::lane_map(lane);
   const uint thread_index = simd_group * 32 + lane, column = thread_index % GGUF_TILE_COLUMNS;
   const uint half_n = simd_group & 1, half_m = simd_group >> 1;
@@ -388,7 +389,9 @@ inline bool prefill_accumulate_rows(device const bfloat *x, device uchar *w0, de
   zero(acc);
   if (step_begin >= step_end) return owns;
   const uint groups = input_size / 32, units = groups / F::MetaGroups;
-  const uint plane_tile = origin / QUANT_TILE_ROWS, plane_row = origin % QUANT_TILE_ROWS + column;
+  const uint weight_col = Mix ? (column / kMixCols) * stream_stride + origin + (column % kMixCols) : origin + column;
+  const uint plane_tile = Mix ? weight_col / QUANT_TILE_ROWS : origin / QUANT_TILE_ROWS,
+             plane_row = Mix ? weight_col % QUANT_TILE_ROWS : origin % QUANT_TILE_ROWS + column;
   constexpr bool Indexed = F::MetaGroups > 1;
   uint o = (plane_tile * groups + step_begin) * QUANT_TILE_ROWS + plane_row;
   device uchar *c0 = w0 + (ulong(plane_tile) * groups * QUANT_TILE_ROWS + plane_row) * F::P0;
@@ -447,16 +450,16 @@ inline bool prefill_accumulate_rows(device const bfloat *x, device uchar *w0, de
 // copies' barriers match: a tile of 32 rows or fewer clamps its live rows' loads, every other tile reads whole halves
 // (a half short of 32 shifted back, prefill_half) without a choice per step (the choice in the loop cost the 27B
 // Q4_0's 2048-row prefill 3.7% on an M2 Max).
-template <class F>
+template <class F, bool Mix = false>
 inline bool prefill_accumulate(device const bfloat *x, device uchar *w0, device uchar *w1, device uchar *meta,
                                uint input_size, uint origin, uint rows, uint step_begin, uint step_end,
                                threadgroup half *stage, threadgroup half2 *tl, uint lane, uint simd_group,
-                               thread float2 (&acc)[FN][kPrefillSimdgroupRows / 8]) {
+                               thread float2 (&acc)[FN][kPrefillSimdgroupRows / 8], uint stream_stride = 0) {
   if (rows > kPrefillSimdgroupRows)
-    return prefill_accumulate_rows<F, false>(x, w0, w1, meta, input_size, origin, rows, step_begin, step_end, stage,
-                                             tl, lane, simd_group, acc);
-  return prefill_accumulate_rows<F, true>(x, w0, w1, meta, input_size, origin, rows, step_begin, step_end, stage, tl,
-                                          lane, simd_group, acc);
+    return prefill_accumulate_rows<F, false, Mix>(x, w0, w1, meta, input_size, origin, rows, step_begin, step_end,
+                                                  stage, tl, lane, simd_group, acc, stream_stride);
+  return prefill_accumulate_rows<F, true, Mix>(x, w0, w1, meta, input_size, origin, rows, step_begin, step_end, stage,
+                                               tl, lane, simd_group, acc, stream_stride);
 }
 
 // The prefill tile of chunk rows [first, first + 64) and columns [origin, origin + 64) of one segment: threads 0-63
@@ -476,6 +479,42 @@ inline void prefill_tile(device const bfloat *x, device uchar *w0, device uchar 
   prefill_store(acc, sgmatrix::lane_map(lane), prefill_half(rows, half_m), [&](uint row, uint col, float v) {
     store(half_m * kPrefillSimdgroupRows + row, half_n * kColumns + col, v);
   });
+}
+
+// Fused hyper-connection up projection + stream average (LinearEpilogue::HyperMix) on the 64x64 MMA prefill tile:
+// the tile's 64 columns hold 16 hidden columns from `hidden0` across each of the 4 streams, rounded to bf16 into
+// `stage` after the K loop and folded with `normalized` in exact stream order 0..3 into `output`.
+template <class F>
+inline void prefill_mix_tile(device const bfloat *x, device uchar *w0, device uchar *w1, device uchar *meta,
+                             device const bfloat *normalized, device bfloat *output, uint input_size, uint width,
+                             uint hidden0, uint rows, threadgroup half *stage, threadgroup half2 *tl, uint lane,
+                             uint simd_group) {
+  constexpr uint FM = kPrefillSimdgroupRows / 8;
+  constexpr uint kMixCols = GGUF_TILE_COLUMNS / HYPER_CONNECTION_MAXIMUM_STREAMS;
+  static_assert(kPrefillRows * GGUF_TILE_COLUMNS <= 2 * kPrefillStage, "rounded bf16 gates fit in the shared stage");
+  const uint hidden = width / HYPER_CONNECTION_MAXIMUM_STREAMS;
+  float2 acc[FN][FM];
+  const bool owns = prefill_accumulate<F, true>(x, w0, w1, meta, input_size, hidden0, rows, 0, input_size / kStep,
+                                                stage, tl, lane, simd_group, acc, hidden);
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  threadgroup bfloat *gates = reinterpret_cast<threadgroup bfloat *>(stage);
+  const uint half_n = simd_group & 1, half_m = simd_group >> 1, thread_index = simd_group * 32 + lane;
+  if (owns) {
+    prefill_store(acc, sgmatrix::lane_map(lane), prefill_half(rows, half_m), [&](uint row, uint col, float v) {
+      gates[(half_m * kPrefillSimdgroupRows + row) * GGUF_TILE_COLUMNS + half_n * kColumns + col] = bfloat(v);
+    });
+  }
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  const uint live_rows = min(rows, uint(kPrefillRows));
+  for (uint idx = thread_index; idx < live_rows * kMixCols; idx += kPrefillThreads) {
+    const uint row = idx / kMixCols, d = idx % kMixCols;
+    device const bfloat *streams = normalized + ulong(row) * width + hidden0 + d;
+    threadgroup const bfloat *row_gates = gates + row * GGUF_TILE_COLUMNS + d;
+    float sum = 0.0f;
+    for (uint s = 0; s < HYPER_CONNECTION_MAXIMUM_STREAMS; ++s)
+      sum = hyper_mix_accum(sum, float(streams[s * hidden]), float(row_gates[s * kMixCols]));
+    output[ulong(row) * hidden + hidden0 + d] = hyper_mix_finish(sum);
+  }
 }
 
 // One K partition `split` of `splits` of the 64x64 prefill tile: accumulates [split * per, (split + 1) * per),
