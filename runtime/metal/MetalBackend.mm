@@ -419,7 +419,7 @@ struct CachedPipeline {
 
 bool concurrentEncoderEnabled() noexcept {
     const char *env = std::getenv("SPLASH_CONCURRENT_ENCODER");
-    if (!env || !*env) return true;
+    if (!env || !*env) return false;
     const std::string_view value(env);
     return value != "0" && value != "off" && value != "false";
 }

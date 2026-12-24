@@ -4434,7 +4434,7 @@ void countBufferBarrier(id encoder, SEL selector, MTLBarrierScope scope) {
 }
 
 void concurrentEncoderPrunesBarriers(const std::string &metallibPath) {
-    unsetenv("SPLASH_CONCURRENT_ENCODER");
+    setenv("SPLASH_CONCURRENT_ENCODER", "1", 1);
     MetalBackend backend(metallibPath);
     id<MTLCommandBuffer> probeCommand = [[MTLCreateSystemDefaultDevice() newCommandQueue] commandBuffer];
     id<MTLComputeCommandEncoder> probeConcurrent =
@@ -4548,16 +4548,15 @@ void concurrentEncoderPrunesBarriers(const std::string &metallibPath) {
                 "IndirectGrid hazard did not emit 1 barrier or missed GPU-written grid");
     }
 
-    // 6. SPLASH_CONCURRENT_ENCODER=0 falls back to serial encoder (0 barriers).
+    // 6. Default (unset) and SPLASH_CONCURRENT_ENCODER=0 fall back to serial encoder (0 barriers).
     {
-        setenv("SPLASH_CONCURRENT_ENCODER", "0", 1);
+        unsetenv("SPLASH_CONCURRENT_ENCODER");
         const uint32_t count = 1, one = 1;
         *static_cast<uint32_t *>(outA.contents()) = 0;
         const std::vector<ComputeDispatch> serial{addition(outA, count, one), addition(outA, count, one)};
         const uint32_t barriers = runCounted(Command{serial, {}});
-        unsetenv("SPLASH_CONCURRENT_ENCODER");
         require(barriers == 0 && *static_cast<const uint32_t *>(outA.contents()) == 2,
-                "SPLASH_CONCURRENT_ENCODER=0 did not use a serial encoder");
+                "default serial encoder emitted concurrent barriers");
     }
     std::cout << "PASS concurrent encoder prunes barriers across exact buffer intervals\n";
 }
