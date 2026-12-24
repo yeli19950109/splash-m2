@@ -92,7 +92,6 @@
 #include "ops/Lora.hpp"
 
 #import <Foundation/Foundation.h>
-#import <Metal/Metal.h>
 
 #include <algorithm>
 #include <array>
@@ -248,9 +247,7 @@ bool inside(float got, double exact, double bound) {
 bool mmaTiles(const MetalBackend &backend) { return backend.capabilities().appleGpuFamily < 9; }
 MoeGgufTile moeTile(const MetalBackend &backend) { return mmaTiles(backend) ? MoeGgufTile::Mma : MoeGgufTile::Staged; }
 MoeConfig moeConfig(const MetalBackend &backend, MoeExpertTile tile) {
-  return MoeConfig{.expertTile = tile,
-                   .ggufTile = moeTile(backend),
-                   .cores = mmaTiles(backend) ? backend.capabilities().plannedGpuCores() : 0};
+  return MoeConfig{.expertTile = tile, .ggufTile = moeTile(backend)};
 }
 std::vector<FloatTile> floatTiles(const MetalBackend &backend) {
   return mmaTiles(backend) ? std::vector<FloatTile>{FloatTile::Simdgroup}
@@ -796,7 +793,7 @@ std::vector<ComputeDispatch> fullGridsTwoPasses(const CommandGraph &graph, const
       if (withoutSlices(dispatch.pipelineName).ends_with("_down")) dispatch.threadgroups.x = kHidden / GGUF_TILE_COLUMNS;
     }
     const size_t merged = dispatch.pipelineName.rfind("_gate_up");
-    if (merged == std::string::npos || dispatch.pipelineName.starts_with("moe_expert_gguf_mma_") ||
+    if (merged == std::string::npos || dispatch.pipelineName.starts_with("moe_expert_gguf_mma_m") ||
         dispatch.pipelineName.starts_with("moe_expert_int8_")) {
       dispatches.push_back(std::move(dispatch));
       continue;
@@ -1060,7 +1057,7 @@ MoeRun runPlan(MetalBackend &backend, const Model &m, Buffers &b, const MoePlan 
                      : specializedTo(dispatch.constants, {m.formats[2], shared(2)}),
               label + ": " + dispatch.pipelineName + " bound other formats than the block's as its constants");
     if (!gateUp) continue;
-    const uint32_t params = pass.starts_with("moe_expert_gguf_mma_") ? 12 : 13;
+    const uint32_t params = pass.starts_with("moe_expert_gguf_mma_m") ? 12 : 13;
     require(dispatch.buffers.size() == params && dispatch.bytes.size() == 1 &&
                 dispatch.bytes[0].index == params && dispatch.addresses.index == params + 1,
             label + ": " + dispatch.pipelineName + " binds parameters or expert addresses at the wrong index");
@@ -1087,26 +1084,16 @@ MoeRun runPlan(MetalBackend &backend, const Model &m, Buffers &b, const MoePlan 
   // in one pass (_gate_up, _gate_up_mixed where their formats differ), then
   // down.
   // Chained passes run the live tiles' gate/up and down column tiles on a grid of one dimension.
-  uint32_t gateUpPasses = 0, downPasses = 0, int8Passes = 0, coldPasses = 0, hotPasses = 0;
-  const auto *coldCounts =
-      b.moe.scratch.tileCount.sizeBytes() >= sizeof(MoeTileCount) + sizeof(MoeColdTileCount)
-          ? reinterpret_cast<const MoeColdTileCount *>(
-                static_cast<const MoeTileCount *>(b.moe.scratch.tileCount.contents()) + 1)
-          : nullptr;
+  uint32_t gateUpPasses = 0, downPasses = 0, int8Passes = 0;
   for (const ComputeDispatch &dispatch : graph.dispatches()) {
     const uint32_t *grid = nullptr;
     if (const MetalBuffer &buffer = dispatch.indirectThreadgroups.buffer)
       grid = static_cast<const uint32_t *>(buffer.contents()) + dispatch.indirectThreadgroups.offsetBytes / 4;
     const bool chainedGrid = chainedPass(dispatch.pipelineName);
-    const bool isCold = dispatch.pipelineName.starts_with("moe_expert_gguf_mma_cold_");
-    const bool isHot = dispatch.pipelineName.starts_with("moe_expert_gguf_mma_m8_hot_");
-    const uint32_t expectedTiles = isCold && coldCounts  ? coldCounts->cold_resident
-                                   : isHot && coldCounts ? tiles - coldCounts->cold_resident
-                                                         : tiles;
     require(dispatch.pipelineName.starts_with("moe_expert_") == (grid != nullptr) &&
                 (!grid || ((chainedGrid ? grid[0] == dispatch.threadgroups.x / plan.maximumTiles() * tiles &&
                                               grid[1] == 1 && dispatch.threadgroups.y == 1
-                                        : grid[0] == dispatch.threadgroups.x && grid[1] == expectedTiles &&
+                                        : grid[0] == dispatch.threadgroups.x && grid[1] == tiles &&
                                               dispatch.threadgroups.y == plan.maximumTiles()) &&
                            grid[2] == 1)),
             label + ": " + dispatch.pipelineName + " runs another grid than its live tiles");
@@ -1114,23 +1101,10 @@ MoeRun runPlan(MetalBackend &backend, const Model &m, Buffers &b, const MoePlan 
     gateUpPasses += pass.ends_with("_gate_up") || pass.ends_with("_gate_up_mixed") || chainedGrid;
     downPasses += pass.ends_with("_down") || chainedGrid;
     int8Passes += pass.starts_with("moe_expert_int8_");
-    coldPasses += isCold;
-    hotPasses += isHot;
   }
   const bool int8 = int8Passes != 0;
-  const bool splitColdHot = coldPasses != 0 || hotPasses != 0;
-  if (splitColdHot) {
-    require(coldPasses == 2 && hotPasses == 2 && gateUpPasses == 2 && downPasses == 2 && coldCounts &&
-                coldCounts->cold_resident <= tiles,
-            label + ": cold and hot M8 dispatches are malformed");
-    const auto *descriptors = static_cast<const MoeTileDescriptor *>(b.moe.scratch.tileDescriptors.contents());
-    for (uint32_t t = 0; t < tiles; ++t)
-      require(moe_column_tile(descriptors, t) == (t < coldCounts->cold_resident),
-              label + ": cold/hot partition disagrees with moe_column_tile");
-  } else {
-    require(gateUpPasses == 1 && downPasses == 1 && (!int8 || int8Passes == 2),
-            label + ": gate and up do not run in one pass before down");
-  }
+  require(gateUpPasses == 1 && downPasses == 1 && (!int8 || int8Passes == 2),
+          label + ": gate and up do not run in one pass before down");
   // The int8 passes' intermediate: a grouped row's value n as the down pass takes it, its code times its group's
   // scale, which lies beside the scale times the sum of the group's codes.
   const uint32_t routes = rows * kRoutes;
@@ -1374,9 +1348,8 @@ void bufferExtents(MetalBackend &backend) {
   b.moe.input = zeros(backend, uint64_t{kMaximumRows} * kHidden * 2, "moe-input");
   b.moe.residual = zeros(backend, uint64_t{kMaximumRows} * kHidden * 2, "moe-residual");
   b.moe.output = zeros(backend, uint64_t{kMaximumRows} * kHidden * 2, "moe-output");
-  std::vector<MoePlan> plans{MoE::plan(shape, SPLASH_DRAFT_QUERY_ROWS, moeConfig(backend, MoeExpertTile::M8)),
-                             MoE::plan(shape, 33, moeConfig(backend, MoeExpertTile::M32))};
-  if (mmaTiles(backend)) plans.push_back(MoE::plan(shape, 65, moeConfig(backend, MoeExpertTile::M64)));
+  const std::vector<MoePlan> plans{MoE::plan(shape, SPLASH_DRAFT_QUERY_ROWS, moeConfig(backend, MoeExpertTile::M8)),
+                                   MoE::plan(shape, 33, moeConfig(backend, MoeExpertTile::M32))};
   for (const MoePlan &plan : plans) {
     allocate(backend, b, plan);
     splash::test::requireMoeExtents(backend, b.moe, m.weights, plan);
@@ -1644,7 +1617,6 @@ bool matrixTile(const MetalBackend &backend) {
 // tile and of several (MoeConfig::downColumnTiles).
 std::vector<MoeConfig> wideTilePasses(const MetalBackend &backend) {
   std::vector<MoeConfig> configs{moeConfig(backend, MoeExpertTile::M32)};
-  if (mmaTiles(backend)) configs.push_back(moeConfig(backend, MoeExpertTile::M64));
   if (matrixTile(backend))
     for (const uint8_t tiles : {uint8_t{1}, splash::ops::kMoeDownColumnTiles})
       configs.push_back({.expertTile = MoeExpertTile::M32, .matrixTile = true, .downColumnTiles = tiles});
@@ -1689,13 +1661,6 @@ int moe(MetalBackend &backend) {
         const std::string label = formats + " prefill rows=" + std::to_string(rows) +
                                   (router == FloatTile::NeuralAccelerator ? " (accelerator router)" : "");
         const MoeRun result = runPlan(backend, m, b, plan, products, stats, label);
-        if (router == FloatTile::Simdgroup && mmaTiles(backend)) {
-          MoeConfig m64 = moeConfig(backend, MoeExpertTile::M64);
-          m64.router.tile = router;
-          const std::string name64 = label + " (64-row MMA tiles)";
-          failures += compareRepeat(result, runPlan(backend, m, b, MoE::plan(shape, rows, m64), products, stats, name64),
-                                    name64);
-        }
         // Apple7/8's MMA expert passes have no chained kernel and never chain (kernel_selection_test chainedMoeSteps).
         const auto compareChained = [&](MoeConfig chain, const MoeRun &apart, const std::string &name) {
           if (mmaTiles(backend) || (!chain.matrixTile && rows > splash::ops::kMaximumDecodeTileRows)) return;
@@ -1830,22 +1795,18 @@ int moe(MetalBackend &backend) {
       }
       // Steps of 16 and 12 rows on 16-row tiles, the affine blocks' of a target of oQh experts (selectMoe): each pass
       // inside its fp64 interval and bitwise the passes apart (runPlan, gguf_moe_test_m16_*), a row bitwise where its
-      // routes ran the same tile kinds as in the widest step. Isolated in its own validation guard so Apple7/8 still
-      // validate M8, M32 and M64 when MPP's 16-row staged kernel cannot compile under shader validation.
-      if (kOqhTiles)
-        splash::test::unlessUnvalidatable(
-            "16-row tiles of format set " + std::to_string(&formatSet - models.data()), [&] {
-              MoeRun widest16;
-              for (const uint32_t rows : {16u, 12u}) {
-                const MoePlan plan = MoE::plan(shape, rows, MoeConfig{MoeExpertTile::M16});
-                const std::string label = formats + " decode rows=" + std::to_string(rows) + " on 16-row tiles";
-                const MoeRun run = runPlan(backend, m, b, plan, products, stats, label);
-                if (widest16.output.empty())
-                  widest16 = run;
-                else
-                  compareTo(run, widest16, label);
-              }
-            });
+      // routes ran the same tile kinds as in the widest step.
+      MoeRun widest16;
+      for (const uint32_t rows : {16u, 12u}) {
+        if (!kOqhTiles) break;
+        const MoePlan plan = MoE::plan(shape, rows, MoeConfig{MoeExpertTile::M16});
+        const std::string label = formats + " decode rows=" + std::to_string(rows) + " on 16-row tiles";
+        const MoeRun run = runPlan(backend, m, b, plan, products, stats, label);
+        if (widest16.output.empty())
+          widest16 = run;
+        else
+          compareTo(run, widest16, label);
+      }
       printf("%-20s staged   decode at the checked lanes of B1-%u (%s%u chained runs), prefill 263/27/9/8: gate/up "
              "%.2f%% and down "
              "%.2f%% of outputs differ from "
@@ -1962,13 +1923,6 @@ int routingLoads(MetalBackend &backend) {
       const MoePlan plan = MoE::plan(shape, rows, moeConfig(backend, MoeExpertTile::M32));
       const std::string label = formats + " " + name + " prefill rows=" + std::to_string(rows);
       const MoeRun result = runPlan(backend, m, b, plan, products, stats, label);
-      if (mmaTiles(backend)) {
-        const std::string name64 = label + " (64-row MMA tiles)";
-        failures += compareRepeat(
-            result, runPlan(backend, m, b, MoE::plan(shape, rows, moeConfig(backend, MoeExpertTile::M64)), products,
-                            stats, name64),
-            name64);
-      }
       const auto *selected = static_cast<const uint32_t *>(b.moe.scratch.selectedExperts.contents());
       for (uint32_t r = 0; r < rows; ++r) {
         const uint32_t first = load == Load::Concentrated || r % 8 < 6 ? 0 : r % kExperts;
@@ -2743,42 +2697,6 @@ int chainedStress(MetalBackend &backend, int iterations) {
   return failed;
 }
 
-void checkMmaOccupancy(const char *metallibPath, const MetalBackend &backend) {
-  if (!mmaTiles(backend) || splash::test::shaderValidation()) return;
-  id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-  require(device != nil, "Metal device unavailable");
-  NSError *error = nil;
-  NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:metallibPath]];
-  id<MTLLibrary> lib = [device newLibraryWithURL:url error:&error];
-  require(lib != nil, "failed to open metallib for occupancy check");
-  const Fmt af4 = Fmt(GGUF_FMT_AF4G64);
-  for (const Fmt fmt : {Q4K, IQ4XS, af4, Q5K, Q80, NVFP4}) {
-    const uint32_t f = uint32_t(fmt);
-    for (const char *kernel :
-         {"moe_expert_gguf_mma_cold_gate_up", "moe_expert_gguf_mma_cold_down", "moe_expert_gguf_mma_m8_hot_gate_up",
-          "moe_expert_gguf_mma_m8_hot_down", "moe_expert_gguf_mma_m32_gate_up", "moe_expert_gguf_mma_m32_down",
-          "moe_expert_gguf_mma_m64_gate_up", "moe_expert_gguf_mma_m64_down"}) {
-      MTLFunctionConstantValues *values = [[MTLFunctionConstantValues alloc] init];
-      for (uint32_t c = 0; c < 4; ++c) [values setConstantValue:&f type:MTLDataTypeUInt atIndex:c];
-      id<MTLFunction> fn = [lib newFunctionWithName:[NSString stringWithUTF8String:kernel]
-                                     constantValues:values
-                                              error:&error];
-      require(fn != nil, std::string("missing kernel ") + kernel);
-      id<MTLComputePipelineState> pso = [device newComputePipelineStateWithFunction:fn error:&error];
-      require(pso != nil, std::string("failed to compile ") + kernel);
-      if (fmt == Q4K || fmt == af4)
-        printf("occupancy %-34s %-7s: maxThreads=%4lu tgMem=%4lu\n", kernel, fmtName(fmt),
-               (unsigned long)pso.maxTotalThreadsPerThreadgroup, (unsigned long)pso.staticThreadgroupMemoryLength);
-      if (std::string_view(kernel).starts_with("moe_expert_gguf_mma_cold_down"))
-        require(pso.staticThreadgroupMemoryLength <= 1024,
-                std::string(kernel) + " allocated unexpected stage threadgroup memory");
-      if (std::string_view(kernel).starts_with("moe_expert_gguf_mma_cold_gate_up"))
-        require(pso.staticThreadgroupMemoryLength <= 2048,
-                std::string(kernel) + " allocated unexpected stage threadgroup memory");
-    }
-  }
-}
-
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
     const bool stress = argc == 4 && std::string(argv[2]) == "float-stress";
@@ -2804,7 +2722,6 @@ int main(int argc, const char *argv[]) {
         return failed ? 1 : 0;
       }
       bufferExtents(backend);
-      checkMmaOccupancy(argv[1], backend);
       sharedOutputScatter(backend);
       // The float projections and the router's formats are the same
       // whatever the routing: a biased routing's build runs its MoE alone.

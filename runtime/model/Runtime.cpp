@@ -855,8 +855,7 @@ struct Runtime::Impl {
                    geometry.target.narrowDraftVocabulary),
         aneFfn(value.aneFfn), aneMixer(value.aneMixer), blockCache(value.blockCache),
         historyStream(value.historyStream),
-        limits(splash::model::commandLimits(geometry, aneFfn ? aneFfn->minimumRows() : 0,
-                                            aneMixer ? aneMixer->minimumRows() : 0)) {
+        limits(splash::model::commandLimits(geometry, aneFfn ? aneFfn->minimumRows() : 0)) {
     if (states.layout() != model.stateLayout(states.layout().target.format, states.layout().target.cachedCodes) ||
         kvPages.layout() != model.targetKvLayout(kvPages.layout().format) || !blockCache != !historyStream) {
       throw std::invalid_argument(
@@ -4774,8 +4773,6 @@ CommandLimits Runtime::commandLimits() const noexcept {
   CommandLimits limits = impl_->limits;
   if (impl_->aneFfn && !impl_->aneFfn->splits(limits.minimumUnitRows))
     limits.minimumUnitRows = 1;
-  if (impl_->aneMixer && !impl_->aneFfn && !impl_->aneMixer->offloads(limits.minimumUnitRows))
-    limits.minimumUnitRows = 1;
   return limits;
 }
 
@@ -5007,7 +5004,6 @@ uint32_t Runtime::prefillCommandBuffers() const noexcept {
 }
 
 uint32_t Runtime::prefillTailAlignment() const noexcept {
-  if (impl_->aneMixer && impl_->geometry.target.ffnKind == QwenFfnKind::SparseMoe) return 0;
   return impl_->operators.calibration().simdgroupMma ? 128 : 0;
 }
 
@@ -5485,8 +5481,7 @@ ModelMemoryActual Runtime::actualRuntimeMemory() const {
 
 void Runtime::setAneFfn(ops::AneFfn *split) {
   impl_->aneFfn = split;
-  impl_->limits = splash::model::commandLimits(impl_->geometry, split ? split->minimumRows() : 0,
-                                               impl_->aneMixer ? impl_->aneMixer->minimumRows() : 0);
+  impl_->limits = splash::model::commandLimits(impl_->geometry, split ? split->minimumRows() : 0);
 }
 
 void Runtime::withPrefillFfn(const PrefillFfnUse &use) {

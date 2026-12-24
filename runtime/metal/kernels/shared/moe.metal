@@ -256,7 +256,7 @@ inline void moe_group_routes_phase(
     device const SplashLaneRows *lane_rows,
     constant MoeGroupParams &params, uint thread_index, uint simd_lane, uint simd_group,
     threadgroup atomic_uint *counts, threadgroup atomic_uint *cursors, threadgroup uint *first_rows,
-    threadgroup uint4 (*simd_totals)[Slots / 32]) {
+    threadgroup uint4 *simd_totals) {
   const uint routes_per_row = params.top_k + Shared;
   const uint routes = params.rows * routes_per_row;
   // A streamed grouping's slot, loaded before the counting: copied for the
@@ -291,48 +291,27 @@ inline void moe_group_routes_phase(
   }
   const uint expert_tiles = (count + params.tile_rows - 1) / params.tile_rows;
   const bool absent = first_rows[thread_index];
-  const bool cold_split = params.chained == MOE_GROUP_COLD_SPLIT;
-  const bool is_cold = cold_split && count > 0 && count <= GGUF_COLUMN_ROWS;
-  // The tiles and rows of the experts before this one, partitioned into cold
-  // (1-2 row single-tile experts) and hot when cold_split is active: resident
-  // experts in (x, z) and absent ones in (y, w).
-  const uint4 pair = absent ? uint4(0, expert_tiles, 0, count) : uint4(expert_tiles, 0, count, 0);
-  const uint4 own_cold = is_cold ? pair : uint4(0);
-  const uint4 own_hot = is_cold ? uint4(0) : pair;
-  uint4 prefix_cold = simd_prefix_exclusive_sum(own_cold);
-  uint4 prefix_hot = simd_prefix_exclusive_sum(own_hot);
-  if (simd_lane == 31) {
-    simd_totals[0][simd_group] = prefix_cold + own_cold;
-    simd_totals[1][simd_group] = prefix_hot + own_hot;
-  }
+  // The tiles and rows of the experts before this one: the resident
+  // experts' (x, z) and the absent ones' (y, w).
+  const uint4 own = absent ? uint4(0, expert_tiles, 0, count) : uint4(expert_tiles, 0, count, 0);
+  uint4 prefix = simd_prefix_exclusive_sum(own);
+  if (simd_lane == 31)
+    simd_totals[simd_group] = prefix + own;
   threadgroup_barrier(mem_flags::mem_threadgroup);
-  uint4 total_cold = 0, total_hot = 0;
+  uint4 total = 0;
   for (uint group = 0; group < Slots / 32; ++group) {
-    if (group < simd_group) {
-      prefix_cold += simd_totals[0][group];
-      prefix_hot += simd_totals[1][group];
-    }
-    total_cold += simd_totals[0][group];
-    total_hot += simd_totals[1][group];
+    if (group < simd_group)
+      prefix += simd_totals[group];
+    total += simd_totals[group];
   }
   const uint shared_tiles =
       (params.rows + params.tile_rows - 1) / params.tile_rows;
-  const bool shared_cold = cold_split && params.rows <= GGUF_COLUMN_ROWS;
-  const uint cold_resident = total_cold.x + (shared_cold ? Shared * shared_tiles : 0u);
-  const uint cold_resident_rows = total_cold.z + (shared_cold ? Shared * params.rows : 0u);
-  const uint resident = total_cold.x + total_hot.x + Shared * shared_tiles;
-  const uint resident_rows = total_cold.z + total_hot.z + Shared * params.rows;
-  const uint cold_loaded = total_cold.y;
-  // Within resident tiles [0, resident) the cold tiles come first, then the
-  // hot ones; shared slices join whichever bucket params.rows belongs to.
-  // Absent experts follow in [resident, live), cold then hot.
-  const uint shared_first_tile = shared_cold ? total_cold.x : cold_resident + total_hot.x;
-  const uint shared_first_row = shared_cold ? total_cold.z : cold_resident_rows + total_hot.z;
-  const uint tile_offset = absent ? (is_cold ? resident + prefix_cold.y : resident + cold_loaded + prefix_hot.y)
-                                  : (is_cold ? prefix_cold.x : cold_resident + prefix_hot.x);
-  const uint first_row = absent ? (is_cold ? resident_rows + prefix_cold.w
-                                           : resident_rows + total_cold.w + prefix_hot.w)
-                                : (is_cold ? prefix_cold.z : cold_resident_rows + prefix_hot.z);
+  const uint resident = total.x + Shared * shared_tiles;
+  // The shared slices' rows follow the resident experts', and the absent
+  // experts' theirs.
+  const uint shared_first_row = total.z;
+  const uint tile_offset = absent ? resident + prefix.y : prefix.x;
+  const uint first_row = absent ? shared_first_row + Shared * params.rows + prefix.w : prefix.z;
   first_rows[thread_index] = LastOnly && !count ? ~0u : first_row;
   for (uint tile = 0; tile < expert_tiles; ++tile) {
     tiles[tile_offset + tile] = MoeTileDescriptor{
@@ -361,7 +340,7 @@ inline void moe_group_routes_phase(
   // Slice s's tiles and grouped rows follow slice s - 1's.
   for (uint tile = thread_index; tile < shared_tiles; tile += Slots) {
     for (uint slice = 0; slice < Shared; ++slice)
-      tiles[shared_first_tile + slice * shared_tiles + tile] = MoeTileDescriptor{
+      tiles[total.x + slice * shared_tiles + tile] = MoeTileDescriptor{
           params.experts + slice,
           min(params.tile_rows, params.rows - tile * params.tile_rows),
           shared_first_row + slice * params.rows + tile * params.tile_rows};
@@ -374,33 +353,16 @@ inline void moe_group_routes_phase(
       route_rows[route] = grouped;
     }
   }
-  const uint loaded = total_cold.y + total_hot.y;
-  const uint live = resident + loaded;
+  const uint live = resident + total.y;
   if (thread_index == 0) {
     *tile_count = MoeTileCount{live, resident,
                                {params.gate_up_columns, live, 1}, {params.down_columns, live, 1},
                                {params.gate_up_columns, resident, 1}, {params.down_columns, resident, 1},
-                               {params.gate_up_columns, loaded, 1},
-                               {params.down_columns, loaded, 1},
+                               {params.gate_up_columns, total.y, 1},
+                               {params.down_columns, total.y, 1},
                                {live * (params.gate_up_columns + params.down_columns), 1, 1}};
-    if (cold_split) {
-      const uint hot_resident = resident - cold_resident;
-      const uint hot_loaded = loaded - cold_loaded;
-      const uint cold_gu_cols = 2 * params.gate_up_columns;
-      *reinterpret_cast<device MoeColdTileCount *>(tile_count + 1) = MoeColdTileCount{
-          cold_resident,
-          cold_loaded,
-          {cold_gu_cols, cold_resident, 1},
-          {params.gate_up_columns, hot_resident, 1},
-          {params.down_columns, cold_resident, 1},
-          {params.down_columns, hot_resident, 1},
-          {cold_gu_cols, cold_loaded, 1},
-          {params.gate_up_columns, hot_loaded, 1},
-          {params.down_columns, cold_loaded, 1},
-          {params.down_columns, hot_loaded, 1}};
-    }
   }
-  if (params.chained == MOE_GROUP_CHAINED) {
+  if (params.chained) {
     device uint *counters = reinterpret_cast<device uint *>(tile_count + 1);
     for (uint word = thread_index; word < live * moe_chained_tile_words(params.down_columns); word += Slots)
       counters[word] = 0;
@@ -411,7 +373,7 @@ inline void moe_group_routes_phase(
     threadgroup atomic_uint counts[Slots];                                     \
     threadgroup atomic_uint cursors[Slots];                                    \
     threadgroup uint first_rows[Slots];                                        \
-    threadgroup uint4 simd_totals[2][Slots / 32];                              \
+    threadgroup uint4 simd_totals[Slots / 32];                                 \
     moe_group_routes_phase<Slots, Shared, Verified, LastOnly>(                 \
         selected, tiles, tile_count, grouped_routes, route_rows, slots,        \
         expert_slots, lane_rows, params, thread_index, simd_lane, simd_group,  \

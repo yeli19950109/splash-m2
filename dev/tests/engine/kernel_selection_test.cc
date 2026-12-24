@@ -932,9 +932,9 @@ void matrixMoeSteps() {
 
 // A model with trellis (oQh) blocks plans every MoE block on one shape, whose
 // decode steps' 8-row tiles become 16-row ones (selectMoe). Apple7/8's MMA
-// passes have 8-, 32- and 64-row kernels only, so the blocks of such a model
-// run on the staged tiles, as upstream's do; without trellis blocks the plans
-// keep their MMA tiles.
+// passes have 8- and 32-row kernels only, so the blocks of such a model run on
+// the staged tiles, as upstream's do; without trellis blocks the plans keep
+// their MMA tiles.
 void trellisMoeTiles() {
   for (const auto [family, cores] : kDevices) {
     const ExecutionPlans plans(device(family, cores), Int8Activations::On);
@@ -948,8 +948,7 @@ void trellisMoeTiles() {
         for (const StepKind step : {StepKind::Decode, StepKind::Prefill})
           for (uint32_t rows = 1; rows <= 2 * kMaximumDecodeTileRows; ++rows) {
             const MoeConfig c = plans.moe(shape, QuantizedSegment::kFloat32, rows, step).configuration();
-            const bool mmaTile = c.expertTile == MoeExpertTile::M8 || c.expertTile == MoeExpertTile::M32 ||
-                                 c.expertTile == MoeExpertTile::M64;
+            const bool mmaTile = c.expertTile == MoeExpertTile::M8 || c.expertTile == MoeExpertTile::M32;
             test::require(c.ggufTile != MoeGgufTile::Mma || (mmaTile && !trellis),
                           std::to_string(family) + "," + std::to_string(cores) + " " + std::string(f.family) +
                               (trellis ? " with trellis blocks" : "") + ": " + std::to_string(rows) +
@@ -2286,8 +2285,8 @@ int main(int argc, char **argv) {
                  "8-row tiles, on "
               << std::size(kDevices) << " devices\n";
     trellisMoeTiles();
-    std::cout << "PASS kernel selection: a MoE plan takes MMA passes only on 8-, 32- and 64-row tiles and without "
-                 "trellis blocks, on "
+    std::cout << "PASS kernel selection: a MoE plan takes MMA passes only on 8- and 32-row tiles and without trellis "
+                 "blocks, on "
               << std::size(kDevices) << " devices\n";
     std::vector<std::string> misses;
     for (const auto [family, cores] : kDevices)

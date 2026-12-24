@@ -105,10 +105,7 @@ constant constexpr bool kInterleaveColumns = L == 2 || (Shape<F, true>::CG == 1 
 // Apple7/8 formats and lane counts whose F32 loop decodes each lane's own column coefficients directly in registers
 // without threadgroup coefficient staging or simdgroup barriers, keeping the next span's compressed chunks in flight.
 template <class F, uint L, bool F32>
-constant constexpr bool kDirectCoefs =
-    F32 && ((L <= 2 && (is_same_v<F, FmtQ80> || is_same_v<F, FmtQ6K> || is_same_v<F, FmtQ4K> ||
-                        is_same_v<F, FmtBF16> || is_same_v<F, FmtBF1664>)) ||
-            (L == 3 && is_same_v<F, FmtQ80>));
+constant constexpr bool kDirectCoefs = F32 && L <= 3 && is_same_v<F, FmtQ80>;
 // The coefficients of a threadgroup's simdgroups for one unit; the run-time-format kernels hold every format's in
 // storage of the largest size.
 template <class F, bool F32 = false> constant constexpr uint kCoefs = GGUF_TILE_COLUMNS * Shape<F, F32>::J;

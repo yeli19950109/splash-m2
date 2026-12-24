@@ -378,21 +378,18 @@ void ggufMoePlans() {
               "GGUF MoE decode plan left its tiles");
       covers(plans.moeWorkspace(shape, kRouterFormat, kStepRows, StepKind::Decode), plan.workspace(), 1, kMoeWorkspaceFields);
     }
-    // Prefill chunks take the same tiles, and 64-row MMA tiles on Apple7/8 from
-    // 512 rows on. The router's float tile follows selectFloatPlan and the
-    // router's format (32 assumed cores: the neural accelerator from 321 rows
-    // of BF16 values, 449 of F32 values and 705 of a quantized format's rows,
-    // never on Apple9).
-    const auto prefillTile = [&](uint32_t rows) { return family <= 8 && rows >= 512 ? 64U : tile(rows); };
+    // Prefill chunks take the same tiles. The router's float tile follows
+    // selectFloatPlan and the router's format (32 assumed cores: the neural
+    // accelerator from 321 rows of BF16 values, 449 of F32 values and 705 of
+    // a quantized format's rows, never on Apple9).
     for (const auto [routerFormat, first] :
          {std::pair{uint32_t{GGUF_FMT_BF16}, 321U}, std::pair{QuantizedSegment::kFloat32, 449U},
           std::pair{uint32_t{GGUF_FMT_AF8G64}, 705U}}) {
       const MoeWorkspace bound = plans.moeWorkspace(shape, routerFormat, 2048, StepKind::Prefill);
-      for (uint32_t rows :
-           {1U, 8U, 17U, 32U, 33U, 100U, 256U, 257U, 320U, 321U, 448U, 449U, 511U, 512U, 704U, 705U, 2048U}) {
+      for (uint32_t rows : {1U, 8U, 17U, 32U, 33U, 100U, 256U, 257U, 320U, 321U, 448U, 449U, 704U, 705U, 2048U}) {
         const MoePlan plan = plans.moe(shape, routerFormat, rows, StepKind::Prefill);
         const FloatTile router = family >= 10 && rows >= first ? FloatTile::NeuralAccelerator : FloatTile::Simdgroup;
-        require(plan.tileRows() == prefillTile(rows) && plan.configuration().router.tile == router &&
+        require(plan.tileRows() == tile(rows) && plan.configuration().router.tile == router &&
                     plan.configuration().ggufTile == expected,
                 "GGUF MoE prefill plan left its tiles");
         covers(bound, plan.workspace(), 1, kMoeWorkspaceFields);
@@ -443,11 +440,9 @@ void ggufMoePlans() {
     rejects([&] { (void)MoE::plan(block, 16, MoeConfig{MoeExpertTile::M16}); },
             "16-row passes run one shared slice alone",
             "a MoE plan of " + std::to_string(block.sharedSlices) + " shared slices on 16-row tiles was accepted");
-  // Apple7/8's MMA passes are compiled for 8-, 32- and 64-row tiles alone.
+  // Apple7/8's MMA passes are compiled for 8- and 32-row tiles alone.
   rejects([&] { (void)MoE::plan(shape, 8, {.expertTile = MoeExpertTile::M16, .ggufTile = MoeGgufTile::Mma}); },
           "no 16-row, matrix or int8 MMA passes", "a MoE plan on 16-row MMA tiles was accepted");
-  rejects([&] { (void)MoE::plan(shape, 64, {.expertTile = MoeExpertTile::M64, .ggufTile = MoeGgufTile::Staged}); },
-          "64-row passes run on MMA tiles alone", "a MoE plan on 64-row staged tiles was accepted");
 }
 
 // A dense decode lane of two tiles takes a history split per the device's

@@ -3410,15 +3410,7 @@ void apple78Extensions(MetalBackend &backend) {
   const Linear decodeLinear(apple8, Int8Activations::Off, StepKind::Decode);
   const Linear prefillLinear(apple8, Int8Activations::Off, StepKind::Prefill);
 
-  // 1. 38-core narrow register split-K check: [256 x 4096] and [256 x 8192] use 16 splits (64 TGs across 38 cores).
-  for (const uint32_t K : {4096u, 8192u}) {
-    const Projection narrow(256, K, BlockWeights{{QuantizedSegment::planes(Q80, 256, K, {}, {}, {})}});
-    const LinearPlan p = decodeLinear.plan(narrow, 8);
-    if (p.configuration().tile != LinearTile::GgufRegister || p.configuration().splits != 16)
-      fail("38-core Apple8 [256 x " + std::to_string(K) + "] did not select 16 register splits");
-  }
-
-  // 2. Interleaved query-head prefill across formats (only on native Apple7/8 where MMA prefill runs).
+  // 1. Interleaved query-head prefill across formats (only on native Apple7/8 where MMA prefill runs).
   uint32_t queryHeadCases = 0;
   if (backend.capabilities().isApple7Or8()) {
     constexpr uint32_t kHeadDim = 256, kHeads = 4, kQCols = kHeads * 2 * kHeadDim, kKvCols = 512,
@@ -3614,7 +3606,7 @@ void apple78Extensions(MetalBackend &backend) {
       }
     }
   }
-  section("Apple7/8 extensions: 38-core 16-split narrow register grids, " + std::to_string(queryHeadCases) +
+  section("Apple7/8 extensions: " + std::to_string(queryHeadCases) +
           " interleaved query-head prefill formats, " + std::to_string(mixCases) +
           " fused register HyperMix plans (_u/_lu/_u_table16f/_lu_table16f), and " + std::to_string(floatCases) +
           " 8-row 4-column float projections bitwise equal");

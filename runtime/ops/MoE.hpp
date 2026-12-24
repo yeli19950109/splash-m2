@@ -432,7 +432,7 @@ inline constexpr auto kMoeWorkspaceFields = [] {
 // the matrix tile's 16-row fragments sum its products in one order, but for the
 // grid lookup formats, which the matrix tile reads by entry
 // (kernels/common/quant_entries.h) and sums in an order of its own.
-enum class MoeExpertTile : uint8_t { M8 = 8, M16 = 16, M32 = 32, M64 = 64 };
+enum class MoeExpertTile : uint8_t { M8 = 8, M16 = 16, M32 = 32 };
 
 // The column tiles a down threadgroup on the matrix tile runs in turn on a
 // wide grid (selectMoe): a divisor of every hidden size's, a multiple of 256
@@ -478,9 +478,6 @@ struct MoeConfig final {
   // matrix tile or the int8 passes runs in turn, a divisor of the hidden
   // size's; one where the passes chain (selectMoe).
   uint8_t downColumnTiles = 1;
-  // The planned GPU core count on Apple7/8 MMA plans, used to switch
-  // moe_combine_vec once the step's 256-column row tiles fill the GPU.
-  uint32_t cores = 0;
   bool operator==(const MoeConfig &) const = default;
 };
 

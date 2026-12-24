@@ -854,7 +854,6 @@ MoeConfig selectMoe(const KernelCalibration &calibration, Int8Activations int8Ac
   const uint64_t routes = uint64_t{rows} * shape.expertsPerToken;
   MoeConfig config;
   config.ggufTile = calibration.simdgroupMma ? MoeGgufTile::Mma : MoeGgufTile::Staged;
-  if (config.ggufTile == MoeGgufTile::Mma) config.cores = calibration.cores;
   config.pairSingleRow = calibration.moe.pairSingleRow && step == StepKind::Decode && rows == 1 &&
                          shape.sharedSlices == 1 && !shape.gateSoftcap && !shape.trellisExperts &&
                          shape.hiddenSize % 64 == 0;
@@ -891,9 +890,6 @@ MoeConfig selectMoe(const KernelCalibration &calibration, Int8Activations int8Ac
   // step took 19.18 ms so against 20.10 in place on 16-row tiles (80-core M3
   // Ultra).
   config.expertTile = routes <= smallTileRoutes * shape.experts ? MoeExpertTile::M8 : MoeExpertTile::M32;
-  if (config.ggufTile == MoeGgufTile::Mma && step == StepKind::Prefill && rows >= 512 &&
-      config.expertTile == MoeExpertTile::M32 && !shape.trellisExperts)
-    config.expertTile = MoeExpertTile::M64;
   // A decode step of at most the decode tiles' rows (kMaximumDecodeTileRows,
   // 64) chains its passes here too. On the 35B UD-Q4_K_M's shape and formats 40
   // layers took 0.68, 0.50 and 0.24 ms less a cycle at 8, 12 and 16 rows routed
