@@ -265,7 +265,7 @@ void LinearPlan::requireConfiguration() const {
     throw std::invalid_argument("only the column, matrix and MMA prefill block tiles run the hyper-connection low step");
   if (workload_.epilogue == LinearEpilogue::HyperMix &&
       ((c.tile != LinearTile::GgufColumn && c.tile != LinearTile::GgufMatrix && c.tile != LinearTile::GgufPrefill &&
-        !(c.tile == LinearTile::GgufRegister && c.fp32Table)) ||
+        !(c.tile == LinearTile::GgufRegister && c.fp32Table && workload_.rows <= GGUF_TABLE16_ROWS)) ||
        c.splits != 1 || workload_.matrix.outputSize % (HYPER_CONNECTION_MAXIMUM_STREAMS * GGUF_TILE_COLUMNS)))
     throw std::invalid_argument(
         "only unsplit column, matrix, F32 register and prefill block tiles of whole stream tiles run the "
@@ -1230,6 +1230,7 @@ std::optional<PreparedInput> Linear::addHyperMix(metal::CommandGraph &graph, Lin
   if (!quant_register_tensor(s.formatId, s.inputSize)) return std::nullopt;
   const uint32_t hidden = n / HYPER_CONNECTION_MAXIMUM_STREAMS;
   const uint32_t lanes = tableTiles(rows);
+  if (lanes != 1) return std::nullopt;
   requireBytes(b.input, uint64_t{rows} * k * 2, "projection input");
   requireBytes(b.output, uint64_t{rows} * hidden * 2, "projection output");
   requireBytes(b.residual, uint64_t{rows} * n * 2, "projection normalized");
@@ -1253,7 +1254,8 @@ bool Linear::takesHyperMix(const LinearPlan &plan, const Projection &p) noexcept
   const LinearConfig &config = plan.configuration();
   const LinearTile tile = config.tile;
   const std::vector<QuantizedSegment> &segments = p.blocks().segments;
-  const bool registerMix = tile == LinearTile::GgufRegister && config.fp32Table;
+  const bool registerMix =
+      tile == LinearTile::GgufRegister && config.fp32Table && plan.workload().rows <= GGUF_TABLE16_ROWS;
   const bool plainTile =
       tile == LinearTile::GgufColumn || tile == LinearTile::GgufMatrix || tile == LinearTile::GgufPrefill;
   return (plainTile || registerMix) && config.splits == 1 &&

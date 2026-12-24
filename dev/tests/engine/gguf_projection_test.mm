@@ -3453,7 +3453,8 @@ void apple78Extensions(MetalBackend &backend) {
     }
   }
 
-  // 3. Fused F32 register HyperMix (_u, _lu, _u_table16f, _lu_table16f) across formats, lanes 1-4, and K = 256/320.
+  // 3. Fused F32 register HyperMix (_u, _lu, _u_table16f, _lu_table16f) across formats for B1 (rows <= 8, L == 1)
+  // and K = 256/320; verify wider batches (rows > 8, B2/B3/B4) stay on the unfused path.
   uint32_t mixCases = 0;
   {
     constexpr uint32_t kHidden = 512, kStreams = HYPER_CONNECTION_MAXIMUM_STREAMS, kWidth = kHidden * kStreams;
@@ -3465,7 +3466,13 @@ void apple78Extensions(MetalBackend &backend) {
         if (!testedFormat(f) || !quant_register_tensor(f, K)) continue;
         const Tensor upTensor = tensor(backend, f, kWidth, K);
         const Projection up = projection({&upTensor}, kWidth);
-        for (const uint32_t rows : {3u, 8u, 13u, 24u, 32u}) {
+        for (const uint32_t wideRows : {9u, 16u, 24u}) {
+          CommandGraph unused;
+          if (decodeLinear.addHyperMix(unused, {}, up, wideRows, LinearInput::Table16F, true).has_value() ||
+              decodeLinear.hyperMixPlan(up, wideRows, true).has_value())
+            fail("register HyperMix did not stay B1-only at rows=" + std::to_string(wideRows));
+        }
+        for (const uint32_t rows : {3u, 8u}) {
           const uint32_t storage = tableTiles(rows) * GGUF_TABLE16_ROWS;
           const std::vector<uint16_t> lowVals = storageRows(activations(Inputs::Dense, rows, K), K, rows, storage);
           const std::vector<uint16_t> normVals =
