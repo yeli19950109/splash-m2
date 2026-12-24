@@ -1122,10 +1122,12 @@ inline constexpr DraftKernelCalibration kApple10Draft{.topThreadgroupsPerFourCor
 // Below 32 rows no GPU gains.
 inline constexpr GdnKernelCalibration kApple10Gdn{.ownCoreSimdgroups = 16, .prefillBlockRowsPerCore = 2};
 inline constexpr GdnKernelCalibration kApple9Gdn{.ownCoreSimdgroups = 8, .prefillBlockRowsPerCore = 2};
-// Apple7/8 have no table kernel of sixteen (gdn.metal's Table16F). They take
+// Apple7/8 instantiate the sixteen-simdgroup Table16F kernels in
+// decode/gdn_sg16.metal so a value head with a core of its own halves its
+// serial state-row chain (32 value heads on 38-core M2 Max). They take
 // Apple9's block rows unmeasured: the blocks run on the ALUs'
 // simdgroup_matrix kernels (prefill/gdn_blocks_alu.metal).
-inline constexpr GdnKernelCalibration kApple7Gdn{.ownCoreSimdgroups = 8, .prefillBlockRowsPerCore = 2};
+inline constexpr GdnKernelCalibration kApple7Gdn{.ownCoreSimdgroups = 16, .prefillBlockRowsPerCore = 2};
 
 // ---- Hyper-connection mix norm ------------------------------------------------
 

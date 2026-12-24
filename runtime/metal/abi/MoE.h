@@ -140,8 +140,13 @@ constexpr inline bool moe_mma_split_format(uint32_t format, uint32_t tile_rows) 
 // Only a streamed grouping, of a step whose passes run around its load, reads
 // the MoE block's slot table (MoeTileCount) and copies it for the passes
 // beside the load.
-// A grouping for chained passes (ops::MoeConfig::chainedPasses) zeroes their
-// counters (MoeTileCount).
+// A grouping for chained passes (MOE_GROUP_CHAINED, ops::MoeConfig::chainedPasses)
+// zeroes their counters (MoeTileCount); one for Apple7/8's cold/hot split
+// (MOE_GROUP_COLD_SPLIT) partitions resident and loaded tiles into 1-2 row
+// cold tiles followed by 3-8 row hot tiles and writes MoeColdTileCount past
+// MoeTileCount.
+#define MOE_GROUP_CHAINED 1u
+#define MOE_GROUP_COLD_SPLIT 2u
 struct MoeGroupParams {
   uint32_t rows;
   uint32_t top_k;
@@ -190,6 +195,29 @@ struct MoeTileCount {
 static_assert(sizeof(MoeTileCount) == 92,
               "the MoE tile count is 92 bytes on both sides");
 
+// Cold (1-2 live rows, an expert's only tile) and hot (all other tiles) counts
+// and indirect dispatch grids written past MoeTileCount when MoeGroupParams's
+// chained field is MOE_GROUP_COLD_SPLIT (Apple7/8 M8 MMA passes). Within
+// resident tiles [0, resident) the cold tiles [0, cold_resident) come first
+// and the hot tiles [cold_resident, resident) follow; within loaded tiles
+// [resident, tiles) the cold tiles [resident, resident + cold_loaded) come
+// first and the hot tiles [resident + cold_loaded, tiles) follow.
+struct MoeColdTileCount {
+  uint32_t cold_resident;
+  uint32_t cold_loaded;
+  uint32_t cold_gate_up_grid[3];
+  uint32_t hot_gate_up_grid[3];
+  uint32_t cold_down_grid[3];
+  uint32_t hot_down_grid[3];
+  uint32_t loaded_cold_gate_up_grid[3];
+  uint32_t loaded_hot_gate_up_grid[3];
+  uint32_t loaded_cold_down_grid[3];
+  uint32_t loaded_hot_down_grid[3];
+};
+
+static_assert(sizeof(MoeColdTileCount) == 104,
+              "the MoE cold/hot tile counts and grids are 104 bytes on both sides");
+
 // A chained pass's counters of a tile (kernels/shared/moe_gguf.metal): the
 // arrivals of its gate/up threadgroups, then a word per down column tile, at
 // most MOE_CHAINED_MAX_DOWN_COLUMNS (a hidden size of 4096).
@@ -214,6 +242,25 @@ inline uint32_t moe_first_tile(Count count, uint32_t tiles) {
 }
 template <typename Count>
 inline uint32_t moe_end_tile(Count count, uint32_t tiles) {
+  return count[tiles == MOE_TILES_RESIDENT ? 1 : 0];
+}
+template <typename Count>
+inline uint32_t moe_cold_first_tile(Count count, uint32_t tiles) {
+  uint32_t first = 0;
+  if (tiles == MOE_TILES_LOADED) first = count[1];
+  return first;
+}
+template <typename Count>
+inline uint32_t moe_cold_end_tile(Count count, uint32_t tiles) {
+  constexpr uint32_t kBase = sizeof(MoeTileCount) / sizeof(uint32_t);
+  return tiles == MOE_TILES_LOADED ? count[1] + count[kBase + 1] : count[kBase];
+}
+template <typename Count>
+inline uint32_t moe_hot_first_tile(Count count, uint32_t tiles) {
+  return moe_cold_end_tile(count, tiles);
+}
+template <typename Count>
+inline uint32_t moe_hot_end_tile(Count count, uint32_t tiles) {
   return count[tiles == MOE_TILES_RESIDENT ? 1 : 0];
 }
 

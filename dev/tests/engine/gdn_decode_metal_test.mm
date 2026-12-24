@@ -1866,8 +1866,9 @@ void sixteenSimdgroups(MetalBackend &backend, const GdnShape &shape, bool float3
   const uint32_t width = shape.valueHeads * shape.headDimension;
   Random random(0x5E1E + shape.valueHeads + lanes + cap + float32 + 2 * (format == GdnStateFormat::BFloat16));
   Fixture eight(backend, shape, lanes, float32), sixteen(backend, shape, lanes, float32);
-  const PreparedTables eightTables(backend, LinearInput::Table16, width, lanes),
-      sixteenTables(backend, LinearInput::Table16, width, lanes);
+  const LinearInput tableLayout = layout == LinearInput::Plain ? LinearInput::Table16 : layout;
+  const PreparedTables eightTables(backend, tableLayout, width, lanes),
+      sixteenTables(backend, tableLayout, width, lanes);
   for (Fixture *fixture : {&eight, &sixteen})
     if (format == GdnStateFormat::BFloat16) narrowCells(*fixture, cell);
   std::array<uint32_t, kMaxLanes> accepted{};
@@ -2418,9 +2419,21 @@ void bfloatState(MetalBackend &backend, const GdnShape &shape, uint32_t lanes, b
 
 int main(int argc, char **argv) {
   try {
-    if (argc != 2)
-      throw std::invalid_argument("usage: gdn-decode METALLIB");
+    const bool sg16Only = argc == 3 && std::string_view(argv[2]) == "--sg16";
+    if (argc != 2 && !sg16Only)
+      throw std::invalid_argument("usage: gdn-decode METALLIB [--sg16]");
     MetalBackend backend(argv[1]);
+    if (sg16Only) {
+      for (const GdnShape &shape : kShapes)
+        for (bool float32 : familyNorms(shape))
+          for (GdnStateFormat format : {GdnStateFormat::Float32, GdnStateFormat::BFloat16})
+            for (LinearInput layout : {LinearInput::Plain, LinearInput::Table16F})
+              for (const uint32_t lanes : {1U, 4U})
+                for (const uint32_t cap : {SPLASH_GDN_NARROW_ROWS, kRows})
+                  sixteenSimdgroups(backend, shape, float32, format, layout, lanes, cap);
+      std::cout << "gdn_decode_metal_test (--sg16): PASS\n";
+      return 0;
+    }
     rejectsInvalid(backend);
     for (const GdnShape &shape : kShapes)
       for (const uint32_t lanes : {1U, kMaxLanes})
@@ -2483,14 +2496,14 @@ int main(int argc, char **argv) {
         narrowKernelsFoldPathsPastTheirRows(backend, shape, format);
     for (const GdnShape &shape : kShapes)
       for (bool float32 : familyNorms(shape)) chainHalves(backend, shape, float32);
-    // Apple7/8 never take sixteen simdgroups (kApple7Gdn), and the pipeline's thread limit there can be under 512.
     for (const GdnShape &shape : kShapes)
       for (bool float32 : familyNorms(shape))
         for (GdnStateFormat format : {GdnStateFormat::Float32, GdnStateFormat::BFloat16})
-          for (LinearInput layout : {LinearInput::Plain, LinearInput::Table16})
+          for (LinearInput layout : {LinearInput::Plain, LinearInput::Table16, LinearInput::Table16F})
             for (const uint32_t lanes : {1U, kMaxLanes})
               for (const uint32_t cap : {SPLASH_GDN_NARROW_ROWS, kRows})
-                if (backend.capabilities().appleGpuFamily >= 9)
+                if (backend.capabilities().appleGpuFamily >= 9 ? layout != LinearInput::Table16F
+                                                               : (layout == LinearInput::Table16F && lanes == 1U))
                   sixteenSimdgroups(backend, shape, float32, format, layout, lanes, cap);
     std::cout << "gdn_decode_metal_test: PASS\n";
     return 0;
