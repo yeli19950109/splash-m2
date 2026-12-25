@@ -933,7 +933,7 @@ PreparedInput PagedAttention::addAttention(metal::CommandGraph &graph, const Att
 
 void PagedAttention::addBlockLists(metal::CommandGraph &graph, const metal::MetalBuffer &mask, uint32_t maskWords,
                                    std::span<const BlockListRows> sequences, const AttentionRows &rows,
-                                   const AttentionBlocks &blocks) {
+                                   const AttentionBlocks &blocks, AttentionOutput output) {
   // The sparse kernels read a list's rows as an attention tile's part's, each
   // a bit of an entry.
   static_assert(kv::kAttentionListRows <= SPLASH_ATTENTION_BLOCK_ROW_BITS, "a block list entry holds a bit per row");
@@ -964,6 +964,19 @@ void PagedAttention::addBlockLists(metal::CommandGraph &graph, const metal::Meta
   requireBytes(mask, uint64_t{rows.rows} * maskWords * sizeof(uint32_t), "attention block mask");
   requireBytes(blocks.lists, lists * blocks.stride * sizeof(uint32_t), "attention block lists");
   requireBytes(blocks.counts, lists * sizeof(uint32_t), "attention block list counts");
+  if (output == AttentionOutput::Last) {
+    auto &sequence = params.sequence[0];
+    if (sequences.size() != 1 || sequence.sequence || sequence.row_bound != rows.rows || rows.tree)
+      throw std::invalid_argument("last tile block lists require a single prompt sequence");
+    const uint32_t skip = kv::lastTileBegin(rows.rows);
+    sequence.row_bound -= skip;
+    sequence.first_position += skip;
+    sequence.list += skip / kv::kAttentionListRows;
+    graph.add("attention_block_lists", {mask, blocks.lists, blocks.counts}, SplashLaneRows{skip, sequence.row_bound},
+              {SPLASH_SPARSE_PARTS, 1, 1}, {SPLASH_ATTENTION_BLOCK_LIST_THREADS, 1, 1});
+    graph.alsoBind(params);
+    return;
+  }
   graph.add("attention_block_lists", {mask, blocks.lists, blocks.counts, rows.layout}, params,
             {widest, sequences.size(), 1}, {SPLASH_ATTENTION_BLOCK_LIST_THREADS, 1, 1});
 }

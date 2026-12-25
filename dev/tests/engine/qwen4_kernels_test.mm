@@ -3444,6 +3444,55 @@ void hyperExtentsTest(MetalBackend &backend) {
   check(refused.empty(), "hyper-connection buffers at their extents, and bf16 norm weights refused");
 }
 
+void hyperKeepLoadedOrderParityTest(MetalBackend &backend) {
+  constexpr uint32_t rows = HYPER_CONNECTION_NORM_STREAM_ROWS + 1, hidden = 2048, streams = 4, rank = 256,
+                     width = hidden * streams;
+  const ops::HyperShape shape{hidden, streams, rank};
+  std::vector<float> initStreams(uint64_t{rows} * width), normW(width), injectW(uint64_t{streams} * width),
+      initWeights(uint64_t{rows} * streams);
+  std::vector<uint16_t> branchW(uint64_t{rows} * hidden);
+  for (size_t i = 0; i < initStreams.size(); ++i) initStreams[i] = float(int(i % 97) - 48) * 0.03125f;
+  for (size_t i = 0; i < normW.size(); ++i) normW[i] = 0.75f + float(i % 19) * 0.025f;
+  for (size_t i = 0; i < injectW.size(); ++i) injectW[i] = float(int(i % 41) - 20) * 0.015625f;
+  for (size_t i = 0; i < initWeights.size(); ++i) initWeights[i] = float(int(i % 13) - 6) * 0.125f;
+  for (size_t i = 0; i < branchW.size(); ++i) branchW[i] = bf16(float(int(i % 53) - 26) * 0.0625f);
+
+  const MetalBuffer fullStreams = upload(backend, initStreams), lastStreams = upload(backend, initStreams),
+                    normBuf = upload(backend, normW), injectBuf = upload(backend, injectW),
+                    fullWeights = upload(backend, initWeights), lastWeights = upload(backend, initWeights),
+                    branchBuf = upload(backend, branchW),
+                    fullNorm = scratch(backend, uint64_t{rows} * width * 2),
+                    lastNorm = scratch(backend, uint64_t{width} * 2);
+
+  CommandGraph graph;
+  ops::HyperConnection::addNorm(graph, fullStreams, {normBuf, true}, injectBuf, fullNorm, fullWeights, shape, rows,
+                                branchBuf, {}, 0);
+  ops::HyperConnection::addNorm(
+      graph, backend.view(lastStreams, uint64_t{rows - 1} * width * sizeof(float), uint64_t{width} * sizeof(float)),
+      {normBuf, true}, injectBuf, lastNorm,
+      backend.view(lastWeights, uint64_t{rows - 1} * streams * sizeof(float), uint64_t{streams} * sizeof(float)),
+      shape, 1,
+      backend.view(branchBuf, uint64_t{rows - 1} * hidden * sizeof(uint16_t), uint64_t{hidden} * sizeof(uint16_t)),
+      {}, 1, true);
+  static_cast<void>(backend.submitCommandAsync(graph.dispatches()).wait());
+
+  const auto gotFullStreams = download<uint32_t>(fullStreams, uint64_t{rows} * width);
+  const auto gotLastStreams = download<uint32_t>(lastStreams, uint64_t{rows} * width);
+  const auto gotFullNorm = download<uint16_t>(fullNorm, uint64_t{rows} * width);
+  const auto gotLastNorm = download<uint16_t>(lastNorm, width);
+  const auto gotFullWeights = download<uint32_t>(fullWeights, uint64_t{rows} * streams);
+  const auto gotLastWeights = download<uint32_t>(lastWeights, uint64_t{rows} * streams);
+
+  const bool exactStreams = std::equal(gotFullStreams.begin() + uint64_t{rows - 1} * width, gotFullStreams.end(),
+                                       gotLastStreams.begin() + uint64_t{rows - 1} * width);
+  const bool exactNorm = std::equal(gotFullNorm.begin() + uint64_t{rows - 1} * width, gotFullNorm.end(),
+                                    gotLastNorm.begin());
+  const bool exactWeights = std::equal(gotFullWeights.begin() + uint64_t{rows - 1} * streams, gotFullWeights.end(),
+                                       gotLastWeights.begin() + uint64_t{rows - 1} * streams);
+  check(exactStreams && exactNorm && exactWeights,
+        "one-row keepLoadedOrder hyper-connection combine-norm matches full-chunk last row bit-for-bit");
+}
+
 // Each buffer the PLE kernels reach, over seven rows of four streams of 256
 // values and a history of three taps three rows apart: the gate's key, value
 // and stream rows, its three F32 norms, gated values and convolution input;
@@ -3683,6 +3732,7 @@ int main(int argc, const char *argv[]) {
         pleHashTreeRows(backend);
         prefillStagesInItsCommand(backend);
         hyperExtentsTest(backend);
+        hyperKeepLoadedOrderParityTest(backend);
         pleExtentsTest(backend);
       }
     } catch (const std::exception &error) {

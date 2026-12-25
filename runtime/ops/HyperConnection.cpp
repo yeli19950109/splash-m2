@@ -61,7 +61,7 @@ void HyperConnection::addInit(metal::CommandGraph &graph, metal::MetalBuffer emb
 void HyperConnection::addNorm(metal::CommandGraph &graph, metal::MetalBuffer streams, const NormWeights &norm,
                               metal::MetalBuffer inject, metal::MetalBuffer normalized, metal::MetalBuffer weights,
                               HyperShape shape, uint32_t rows, metal::MetalBuffer branch,
-                              const HyperNormScratch &scratch, uint32_t groupRows) {
+                              const HyperNormScratch &scratch, uint32_t groupRows, bool keepLoadedOrder) {
   requireShape(shape);
   if (shape.streams != HYPER_CONNECTION_MAXIMUM_STREAMS || !hyper_connection_norm_compiled(shape.hidden))
     throw std::invalid_argument("no hyper-connection norm kernel for the shape");
@@ -84,7 +84,7 @@ void HyperConnection::addNorm(metal::CommandGraph &graph, metal::MetalBuffer str
                                            combines ? branch : norm.buffer};
   // Decode's few rows run a threadgroup per stream of groupRows rows, the
   // rest one per row (kernels/shared/hyper_connection.metal).
-  if (rows > HYPER_CONNECTION_NORM_STREAM_ROWS) {
+  if (keepLoadedOrder || rows > HYPER_CONNECTION_NORM_STREAM_ROWS) {
     graph.add(hyperNormKernel(0, shape.hidden, combines), std::move(bindings), hyperParams(shape, rows, injects),
               {rows, 1, 1}, {kThreads, 1, 1});
     return;

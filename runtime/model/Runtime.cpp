@@ -2234,6 +2234,14 @@ struct Runtime::Impl {
     SpilledKvReads reads;
     static_cast<void>(targetModel->addPrefill(graph, std::span(&chunk, 1), kvPages, reads,
                                               {0, geometry.target.layers}, nullptr));
+    if (operators.calibration().simdgroupMma && geometry.target.hyperConnected()) {
+      QwenTargetPrefillChunk nonFinal = chunk;
+      nonFinal.finishesPrompt = false;
+      CommandGraph pruned;
+      static_cast<void>(targetModel->addPrefill(pruned, std::span(&nonFinal, 1), kvPages, reads,
+                                                {geometry.target.layers - 1, geometry.target.layers}, nullptr));
+      backend.preparePipelines(pruned.dispatches());
+    }
     backend.preparePipelines(graph.dispatches());
   }
 
@@ -2414,14 +2422,15 @@ struct Runtime::Impl {
     std::vector<DispatchDraftCaptureSpan> captures;
     std::vector<PrefillStateCapture> stateCaptures;
     MetalBuffer lastRow;
+    ops::FloatOutput element = ops::FloatOutput::BFloat16;
   };
 
-  // Whether every value of a row of the residual stream's element is
-  // finite: a bf16's bits are the top 16 of an fp32's.
-  bool finiteRow(const MetalBuffer &row) const {
+  // Whether every value of a row of `element` is finite: a bf16's bits are
+  // the top 16 of an fp32's.
+  bool finiteRow(const MetalBuffer &row, ops::FloatOutput element) const {
     const uint16_t *bits = contents<uint16_t>(row, "final prefill row");
     const uint64_t words = row.sizeBytes() / sizeof(uint16_t),
-                   step = ops::elementBytes(geometry.target.residualElement()) / sizeof(uint16_t);
+                   step = ops::elementBytes(element) / sizeof(uint16_t);
     for (uint64_t top = step - 1; top < words; top += step)
       if ((bits[top] & 0x7F80) == 0x7F80) return false;
     return true;
@@ -2532,6 +2541,13 @@ struct Runtime::Impl {
       QwenTargetPrefillChunk &model = modelChunks.emplace_back();
       model.buffers = prefillBuffers(*prefillArena, c);
       model.rows = chunk.rows;
+      // Keep every final mix unless this target can return the raw streams
+      // and no sequence in the chunk needs a selection (finishPrompt).
+      if (operators.calibration().simdgroupMma && geometry.target.hyperConnected())
+        model.finishesPrompt = std::ranges::any_of(chunk.sequences, [](const PrefillSequence &sequence) {
+          return !sequence.entry->replayingGeneration &&
+                 sequence.part.logicalPosition + sequence.part.tokenCount == sequence.entry->promptTokens;
+        });
       if (begins) {
         addRopeTables(graph, p(PrefillTensor::TargetPositions), chunk.rows, p(PrefillTensor::DraftPositions),
                       chunk.capturedRows, model.buffers.ropeCos, model.buffers.ropeSin,
@@ -2593,11 +2609,16 @@ struct Runtime::Impl {
       if (ends) {
         const auto [c, s] = parts[lane].back();
         const PrefillSequence &last = chunks[c].sequences[s];
-        const MetalBuffer lastRow =
-            prefillOutputRows(finalHidden[c], last.rowBegin + last.part.tokenCount - 1, 1);
+        const uint32_t rowIndex = last.rowBegin + last.part.tokenCount - 1;
+        const bool streamRows = !modelChunks[c].finishesPrompt && geometry.target.hyperConnected();
+        const uint64_t streamRow = uint64_t{geometry.target.streamWidth()} * sizeof(float);
+        const MetalBuffer lastRow = streamRows
+            ? backend.view(finalHidden[c], rowIndex * streamRow, streamRow)
+            : prefillOutputRows(finalHidden[c], rowIndex, 1);
         if (const auto selection = finishPrompt(graph, *entries[lane], items[lane], lastRow, lane))
           selections[selectionCount++] = *selection;
         outputs[lane].lastRow = lastRow;
+        outputs[lane].element = streamRows ? ops::FloatOutput::Float32 : geometry.target.residualElement();
       }
       for (const auto [partChunk, partSequence] : parts[lane]) {
         const PrefillSequence &part = chunks[partChunk].sequences[partSequence];
@@ -4236,7 +4257,7 @@ Runtime::prefillAsync(const BatchPlan &plan,
     // lane commits nothing of the chunk.
     std::array<bool, kLaneCount> finite{};
     for (uint32_t lane = 0; lane < items.size(); ++lane)
-      finite[lane] = impl->finiteRow(outputs[lane].lastRow);
+      finite[lane] = impl->finiteRow(outputs[lane].lastRow, outputs[lane].element);
 
     std::vector<ModelStepResult> results;
     results.reserve(items.size());
