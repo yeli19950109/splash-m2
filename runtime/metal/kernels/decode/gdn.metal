@@ -85,15 +85,8 @@ inline void gdn_fold_phase(device const uchar *state, device uchar *fold,
   GDN_DECODE_STATES(GDN_DECODE_TABLE_KERNEL, Name, KeyHeads, ValueHeads, HeadDim, ConvDim, PackedWidth, \
                     kDecodeSimdgroups, Layout, W)
 GDN_DECODE_SHAPES(GDN_DECODE_ENTRY, GDN_DECODE_TABLE_ENTRY)
-// Table16F: the fp32 table of Apple7/8's register tile, whose GDN runs eight
-// simdgroups at any lanes (ops::kApple7Gdn), so it has no _sg16 entries.
-GDN_DECODE_TABLE_ENTRY(verify_gdn_fused_table16f, 16, 48, 128, 10240, 16640, gguf_sg::Table16F, bfloat)
-GDN_DECODE_TABLE_ENTRY(verify_gdn_fused_table16f_vh32, 16, 32, 128, 8192, 12544, gguf_sg::Table16F, bfloat)
-GDN_DECODE_TABLE_ENTRY(verify_gdn_fused_table16f_f32, 16, 48, 128, 10240, 16640, gguf_sg::Table16F, float)
-GDN_DECODE_TABLE_ENTRY(verify_gdn_fused_table16f_vh32_f32, 16, 32, 128, 8192, 12544, gguf_sg::Table16F, float)
-GDN_DECODE_TABLE_ENTRY(verify_gdn_fused_table16f_vh64, 16, 64, 128, 12288, 20736, gguf_sg::Table16F, bfloat)
-GDN_DECODE_TABLE_ENTRY(verify_gdn_fused_table16f_vh64_f32, 16, 64, 128, 12288, 20736, gguf_sg::Table16F, float)
-GDN_DECODE_TABLE_ENTRY(verify_gdn_fused_table16f_p16512_f32, 16, 48, 128, 10240, 16512, gguf_sg::Table16F, float)
+GDN_DECODE_TABLE16F_SHAPES(GDN_DECODE_TABLE_ENTRY)
+#undef GDN_DECODE_TABLE16F_SHAPES
 
 // The fold of a step's rows alone (GDN::addFold), over an fp32 state and, as
 // Name_bf16_state, a bf16 one, for each head layout (SPLASH_GDN_HEAD_LAYOUTS):

@@ -716,3 +716,13 @@ inline void gdn_decode_batch_phase(
   TableEntry(verify_gdn_fused_table16_vh64_f32, 16, 64, 128, 12288, 20736, gguf_sg::Table16, float) \
   Entry(verify_gdn_fused_p16512_f32, 16, 48, 128, 10240, 16512, float) \
   TableEntry(verify_gdn_fused_table16_p16512_f32, 16, 48, 128, 10240, 16512, gguf_sg::Table16, float)
+
+// Both threadgroup sizes can write the fp32 table of the Apple7/8 register tile.
+#define GDN_DECODE_TABLE16F_SHAPES(TableEntry) \
+  TableEntry(verify_gdn_fused_table16f, 16, 48, 128, 10240, 16640, gguf_sg::Table16F, bfloat) \
+  TableEntry(verify_gdn_fused_table16f_vh32, 16, 32, 128, 8192, 12544, gguf_sg::Table16F, bfloat) \
+  TableEntry(verify_gdn_fused_table16f_f32, 16, 48, 128, 10240, 16640, gguf_sg::Table16F, float) \
+  TableEntry(verify_gdn_fused_table16f_vh32_f32, 16, 32, 128, 8192, 12544, gguf_sg::Table16F, float) \
+  TableEntry(verify_gdn_fused_table16f_vh64, 16, 64, 128, 12288, 20736, gguf_sg::Table16F, bfloat) \
+  TableEntry(verify_gdn_fused_table16f_vh64_f32, 16, 64, 128, 12288, 20736, gguf_sg::Table16F, float) \
+  TableEntry(verify_gdn_fused_table16f_p16512_f32, 16, 48, 128, 10240, 16512, gguf_sg::Table16F, float)

@@ -361,6 +361,9 @@ NSUInteger apple7Or8ThreadLimit(std::string_view name) noexcept {
         return SPLASH_TARGET_VOCABULARY_THREADS;
     if (name == "block_indexer_select" || name == "block_indexer_select_tree")
         return BLOCK_INDEXER_SELECT_THREADS;
+    // The wide GDN step assigns sixteen simdgroups to each value head.
+    if (name.starts_with("verify_gdn_fused") && name.find("_sg16") != std::string_view::npos)
+        return 16 * 32;
     if (name == "norm_rms_staged" || name == "norm_rms_staged_f32")
         return SPLASH_STAGED_NORM_THREADS;
     if (name == "moe_combine_convolution")
