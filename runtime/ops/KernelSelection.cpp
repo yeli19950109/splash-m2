@@ -711,7 +711,8 @@ FloatPlan selectFloatPlan(const KernelCalibration &calibration, uint32_t rows, u
   const bool accelerator =
       tiles && 2 * tiles >= uint64_t{halves} * calibration.cores && floatAcceleratorRuns(rows, inputSize);
   return {accelerator ? FloatTile::NeuralAccelerator : FloatTile::Simdgroup,
-          uint64_t{rows} * inputSize * sizeof(uint16_t) >= f.rowsFirstFromBytes};
+          uint64_t{rows} * inputSize * sizeof(uint16_t) >= f.rowsFirstFromBytes,
+          calibration.simdgroupMma && !accelerator && rows <= GGUF_FLOAT_SHORT_ROWS};
 }
 
 uint32_t floatTileRows(const KernelCalibration &calibration, uint32_t rows) noexcept {

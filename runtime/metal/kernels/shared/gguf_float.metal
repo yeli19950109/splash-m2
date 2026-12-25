@@ -117,11 +117,14 @@ template <typename F> struct Eight<Native<F>> {
 // K (a multiple of 8) start 16-byte aligned in page-aligned buffers.
 // Fragments and Splits are the threadgroup's 8-row fragments and K parts: kFragments and GGUF_FLOAT_SPLITS, or those
 // of a decode step's few rows (gguf_float_few_*).
-template <typename W, typename T, uint Fragments = kFragments, uint Splits = GGUF_FLOAT_SPLITS>
+template <typename W, typename T, uint Fragments = kFragments, uint Splits = GGUF_FLOAT_SPLITS,
+          uint Columns = GGUF_FLOAT_COLUMNS>
 inline void project(device const bfloat *input, FloatProjection<T> projection, constant GgufFloatParams &p, uint y,
                     uint sg, uint lane, threadgroup float2 *parts) {
+  static_assert(Columns == GGUF_FLOAT_COLUMNS || Columns == GGUF_FLOAT_SHORT_COLUMNS, "simdgroup float tile computes 4 or 8 columns");
   const sgmatrix::Lane l = sgmatrix::lane_map(lane);
-  const uint K = p.input_size, runs = K / 8, column = projection.tile * GGUF_FLOAT_COLUMNS + l.fn,
+  const bool active_col = l.fn < Columns;
+  const uint K = p.input_size, runs = K / 8, column = projection.tile * Columns + (active_col ? l.fn : 0u),
              row0 = y * (8 * Fragments);
   const uint live = min(8 * Fragments, p.rows - row0);
   const uint steps = (K + kStep - 1) / kStep, first = sg * steps / Splits, last = (sg + 1) * steps / Splits;
@@ -129,8 +132,9 @@ inline void project(device const bfloat *input, FloatProjection<T> projection, c
                      *w1 = float_row<W>(projection.weights, column + 1, K);
   const auto load = [&](uint step, thread Eight<W> (&b)[2]) {
     const uint run = step * 8 + l.fm;
-    b[0] = Eight<W>::load(w0, run * 8, run < runs);
-    b[1] = Eight<W>::load(w1, run * 8, run < runs);
+    const bool inside = active_col && run < runs;
+    b[0] = Eight<W>::load(w0, run * 8, inside);
+    b[1] = Eight<W>::load(w1, run * 8, inside);
   };
   float2 acc[Fragments][2];
 #pragma unroll
@@ -161,7 +165,7 @@ inline void project(device const bfloat *input, FloatProjection<T> projection, c
   for (uint f = 0; f < Fragments; ++f) parts[(sg * Fragments + f) * 32 + lane] = acc[f][0] + acc[f][1];
   threadgroup_barrier(mem_flags::mem_threadgroup);
   const uint f = sg, row = f * 8 + l.fm;
-  if (f >= Fragments || row >= live) return;
+  if (f >= Fragments || row >= live || !active_col) return;
   float2 total = float2(0);
   for (uint s = 0; s < Splits; ++s) total += parts[(s * Fragments + f) * 32 + lane];
   device T *out = projection.output + ulong(row0 + row) * projection.out_stride + projection.out_offset + column;
@@ -215,6 +219,31 @@ GGUF_FLOAT_FEW_KERNEL(gguf_float_few_bf16_bf16, bfloat, bfloat)
 GGUF_QUANTIZED_EMBEDDING_FORMATS(GGUF_FLOAT_NATIVE)
 #undef GGUF_FLOAT_NATIVE
 #undef GGUF_FLOAT_KERNEL
+
+// Decode's 1-8 row specialization (gguf_float_m8_*): one 8-row fragment (4 accumulator registers instead of 16,
+// 2 KiB of parts instead of 8 KiB) and 4 output columns per threadgroup across all GGUF_FLOAT_SPLITS simdgroups,
+// doubling the grid of narrow N = 256 MoE routers from 32 to 64 threadgroups across 38 cores while preserving the
+// exact 8-split fp32 reduction order bit for bit.
+#define GGUF_FLOAT_M8_KERNEL(Name, W, T)                                                                       \
+  kernel void Name(device const bfloat *input [[buffer(0)]], device const uchar *weights0 [[buffer(1)]],      \
+                   device T *output0 [[buffer(2)]], device const uchar *weights1 [[buffer(3)]],               \
+                   device T *output1 [[buffer(4)]], constant GgufFloatParams &p [[buffer(5)]],                \
+                   uint2 tg [[threadgroup_position_in_grid]], uint sg [[simdgroup_index_in_threadgroup]],     \
+                   uint lane [[thread_index_in_simdgroup]]) {                                                 \
+    threadgroup float2 parts[GGUF_FLOAT_SPLITS * 32];                                                         \
+    const uint2 at = p.rows_first ? tg.yx : tg;                                                               \
+    gguf_float::project<W, T, 1, GGUF_FLOAT_SPLITS, GGUF_FLOAT_SHORT_COLUMNS>(                                \
+        input, float_projection(p, at.x, GGUF_FLOAT_SHORT_COLUMNS, weights0, output0, weights1, output1),     \
+        p, at.y, sg, lane, parts);                                                                            \
+  }
+GGUF_FLOAT_M8_KERNEL(gguf_float_m8_f32_bf16, float, bfloat)
+GGUF_FLOAT_M8_KERNEL(gguf_float_m8_f32_f32, float, float)
+GGUF_FLOAT_M8_KERNEL(gguf_float_m8_bf16_bf16, bfloat, bfloat)
+GGUF_FLOAT_M8_KERNEL(gguf_float_m8_bf16_f32, bfloat, float)
+#define GGUF_FLOAT_M8_NATIVE(f, F) GGUF_FLOAT_M8_KERNEL(gguf_float_m8_##f##_f32, Native<F>, float)
+GGUF_QUANTIZED_EMBEDDING_FORMATS(GGUF_FLOAT_M8_NATIVE)
+#undef GGUF_FLOAT_M8_NATIVE
+#undef GGUF_FLOAT_M8_KERNEL
 
 // The same projections on the neural accelerator (ops::FloatTile::NeuralAccelerator), whose matmul takes bf16 operands:
 // each F32 weight is split into three bf16 parts, its leading 8 significant bits, the next 8 and the last 8, so

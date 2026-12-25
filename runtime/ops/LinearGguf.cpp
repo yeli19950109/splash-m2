@@ -1233,8 +1233,9 @@ void addGgufFloat(metal::CommandGraph &graph, metal::MetalBuffer input, std::spa
            projections[first + count].plan == lead.plan)
       ++count;
     const bool accelerator = lead.plan.tile == FloatTile::NeuralAccelerator;
-    const uint32_t columns = accelerator ? GGUF_FLOAT_NA_COLUMNS : GGUF_FLOAT_COLUMNS,
-                   tileRows = accelerator ? GGUF_FLOAT_NA_ROWS : GGUF_FLOAT_ROWS;
+    const bool shortRows = lead.plan.shortRows;
+    const uint32_t columns = accelerator ? GGUF_FLOAT_NA_COLUMNS : shortRows ? GGUF_FLOAT_SHORT_COLUMNS : GGUF_FLOAT_COLUMNS,
+                   tileRows = accelerator ? GGUF_FLOAT_NA_ROWS : shortRows ? GGUF_FLOAT_SHORT_ROWS : GGUF_FLOAT_ROWS;
     GgufFloatParams params{rows, k, {}, {}, {}, lead.plan.rowsFirst};
     metal::BufferList bindings{input};
     uint32_t tiles = 0;
@@ -1248,8 +1249,8 @@ void addGgufFloat(metal::CommandGraph &graph, metal::MetalBuffer input, std::spa
       tiles += (p.weights->outputSize + columns - 1) / columns;
     }
     const uint32_t rowTiles = (rows + tileRows - 1) / tileRows;
-    graph.add(std::string(accelerator ? "gguf_float_na_" : "gguf_float_") + lead.weights->name() + "_" +
-                  (type == FloatOutput::Float32 ? "f32" : "bf16"),
+    graph.add(std::string(accelerator ? "gguf_float_na_" : shortRows ? "gguf_float_m8_" : "gguf_float_") +
+                  lead.weights->name() + "_" + (type == FloatOutput::Float32 ? "f32" : "bf16"),
               std::move(bindings), params,
               lead.plan.rowsFirst ? metal::DispatchSize{rowTiles, tiles, 1} : metal::DispatchSize{tiles, rowTiles, 1},
               {accelerator ? GGUF_FLOAT_NA_THREADS : GGUF_FLOAT_THREADS, 1, 1});

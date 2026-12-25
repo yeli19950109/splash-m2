@@ -3399,9 +3399,71 @@ void uniformQ4K(MetalBackend &backend, const Linear &linear) {
   section("uniform Q4_K projection bits, alone, fused and over leading inputs");
 }
 
+void shortFloatProjections(MetalBackend &backend) {
+  DeviceCapabilities apple8 = backend.capabilities();
+  apple8.appleGpuFamily = 8;
+  const Linear linear(apple8, Int8Activations::Off, StepKind::Decode);
+  uint32_t floatCases = 0;
+  {
+    constexpr uint32_t N0 = 256, N1 = 64, K = 512, kRefRows = 9;
+    const std::vector<float> x = activations(Inputs::Dense, kRefRows, K);
+    const Guarded inRef = bfloats(backend, storageRows(x, K, kRefRows, kRefRows));
+    for (const uint32_t fmt : {QuantizedSegment::kFloat32, uint32_t{BF16}, uint32_t{Q4K}, uint32_t{Q80},
+                               uint32_t{GGUF_FMT_AF4G64}}) {
+      if (fmt != QuantizedSegment::kFloat32 && !testedFormat(int(fmt))) continue;
+      const auto makeSeg = [&](uint32_t cols) {
+        if (fmt == QuantizedSegment::kFloat32) {
+          const std::vector<float> fw = activations(Inputs::Dense, cols, K);
+          std::vector<uint8_t> bytes(fw.size() * 4);
+          std::memcpy(bytes.data(), fw.data(), bytes.size());
+          return QuantizedSegment::floats(cols, K, upload(backend, bytes));
+        }
+        const std::vector<uint8_t> native = makeNative(Fmt(fmt), cols, K, rng);
+        return QuantizedSegment::rows(fmt, cols, K, upload(backend, native));
+      };
+      const QuantizedSegment w0 = makeSeg(N0), w1 = makeSeg(N1);
+      for (const FloatOutput outType : {FloatOutput::Float32, FloatOutput::BFloat16}) {
+        if (w0.quantizedRows() && outType != FloatOutput::Float32) continue;
+        const uint32_t elem = elementBytes(outType), stride0 = N0 + 32, off0 = 16;
+        const Guarded ref0(backend, uint64_t{kRefRows} * stride0 * elem, 0x7F),
+            ref1(backend, uint64_t{kRefRows} * N1 * elem, 0x7F);
+        {
+          CommandGraph g;
+          const std::array<FloatProjection, 2> pair{FloatProjection{&w0, ref0.view, stride0, off0, linear.floatPlan(kRefRows, w0)},
+                                                    FloatProjection{&w1, ref1.view, N1, 0, linear.floatPlan(kRefRows, w1)}};
+          addGgufFloat(g, inRef.view, pair, kRefRows, outType);
+          if (g.dispatches().size() != 1 || !g.dispatches()[0].pipelineName.starts_with("gguf_float_") ||
+              g.dispatches()[0].pipelineName.starts_with("gguf_float_m8_"))
+            fail("9-row float projection did not select 32-row gguf_float_*");
+          static_cast<void>(backend.submitCommandAsync(g.dispatches()).wait());
+        }
+        for (const uint32_t rows : {1u, 5u, 8u}) {
+          const Guarded inShort = bfloats(backend, storageRows(x, K, rows, rows));
+          const Guarded got0(backend, uint64_t{rows} * stride0 * elem, 0x7F),
+              got1(backend, uint64_t{rows} * N1 * elem, 0x7F);
+          CommandGraph g;
+          const std::array<FloatProjection, 2> pair{FloatProjection{&w0, got0.view, stride0, off0, linear.floatPlan(rows, w0)},
+                                                    FloatProjection{&w1, got1.view, N1, 0, linear.floatPlan(rows, w1)}};
+          addGgufFloat(g, inShort.view, pair, rows, outType);
+          if (g.dispatches().size() != 1 || !g.dispatches()[0].pipelineName.starts_with("gguf_float_m8_") ||
+              g.dispatches()[0].threadgroups.x != (N0 + N1) / 4)
+            fail("short-row float projection did not select 4-column gguf_float_m8_*");
+          static_cast<void>(backend.submitCommandAsync(g.dispatches()).wait());
+          if (!got0.intact() || !got1.intact()) fail("gguf_float_m8_* overwrote guard band");
+          if (std::memcmp(ref0.view.contents(), got0.view.contents(), got0.bytes) != 0 ||
+              std::memcmp(ref1.view.contents(), got1.view.contents(), got1.bytes) != 0)
+            fail("gguf_float_m8_* differs from 32-row gguf_float_* at rows=" + std::to_string(rows));
+          ++floatCases;
+        }
+      }
+    }
+  }
+  section(std::to_string(floatCases) + " short float projections match the full tile bit for bit");
+}
+
 // GGUF_PROJECTION_ONLY=name[,name...] runs the sections of those names alone (register, staged, matrix, spread,
 // column, ordered, side-by-side, four-segments, one-pass, prefill, int8, leading, row-views, split-visibility, narrow, float16,
-// groups128, gather, uniform): a long suite in calls of its own.
+// groups128, gather, uniform, apple7-float): a long suite in calls of its own.
 bool wants(const char *name) {
   const char *only = std::getenv("GGUF_PROJECTION_ONLY");
   if (!only) return true;
@@ -3467,6 +3529,7 @@ int main(int argc, char **argv) {
         prefillInt8(backend, linear);
         prefillInt8Edges(backend, linear);
       }
+      if (wants("apple7-float")) shortFloatProjections(backend);
       if (wants("apple7")) {
         DeviceCapabilities apple7 = backend.capabilities();
         apple7.appleGpuFamily = std::min(apple7.appleGpuFamily, 8u);

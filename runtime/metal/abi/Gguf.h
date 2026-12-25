@@ -358,6 +358,8 @@ static_assert(sizeof(GgufRotationParams) == 4, "GGUF rotation parameters are 4 b
 // threadgroup in GGUF_FLOAT_FEW_SPLITS parts.
 #define GGUF_FLOAT_COLUMNS 8u
 #define GGUF_FLOAT_ROWS 32u
+#define GGUF_FLOAT_SHORT_ROWS 8u
+#define GGUF_FLOAT_SHORT_COLUMNS 4u
 #define GGUF_FLOAT_SPLITS 8u
 #define GGUF_FLOAT_THREADS (GGUF_FLOAT_SPLITS * 32u)
 #define GGUF_FLOAT_FEW_ROWS 8u

@@ -44,6 +44,7 @@ enum class FloatTile : uint8_t { Simdgroup, NeuralAccelerator };
 struct FloatPlan final {
   FloatTile tile = FloatTile::Simdgroup;
   bool rowsFirst = false;
+  bool shortRows = false;  // Apple7/8: four columns of eight rows.
   bool operator==(const FloatPlan &) const = default;
 };
 // out[r][outOffset + n] = sum_k input[r][k] W[n][k] for rows r < `rows` of a
