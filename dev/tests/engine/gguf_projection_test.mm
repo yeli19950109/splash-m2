@@ -3444,6 +3444,117 @@ void mmaHyperEpilogues(MetalBackend &backend) {
   section(std::to_string(cases) + " MMA hyper-connection epilogues match standalone kernels");
 }
 
+// Compare the register epilogues with the standalone low step and mix,
+// including two consumers of the prepared table and the wider fallback.
+void registerHyperMix(MetalBackend &backend) {
+  DeviceCapabilities apple8 = backend.capabilities();
+  apple8.appleGpuFamily = 8;
+  apple8.gpuCoreCount = 38;
+  const Linear decodeLinear(apple8, Int8Activations::Off, StepKind::Decode);
+  uint32_t mixCases = 0;
+  {
+    constexpr uint32_t kHidden = 512, kStreams = HYPER_CONNECTION_MAXIMUM_STREAMS, kWidth = kHidden * kStreams;
+    const Tensor consumerQ4 = tensor(backend, Q4K, 256, kHidden), consumerQ2 = tensor(backend, Q2K, 256, kHidden);
+    const Projection nextQ4 = projection({&consumerQ4}, 256), nextQ2 = projection({&consumerQ2}, 256);
+    for (const uint32_t K : {256u, 320u}) {
+      const HyperShape shape{kHidden, kStreams, K};
+      for (const Fmt f : {Q80, BF16, BF1664, Fmt(GGUF_FMT_AF4G64), Q4K, Q6K}) {
+        if (!testedFormat(f) || !quant_register_tensor(f, K)) continue;
+        const Tensor upTensor = tensor(backend, f, kWidth, K);
+        const Projection up = projection({&upTensor}, kWidth);
+        for (const uint32_t wideRows : {9u, 16u, 24u}) {
+          CommandGraph unused;
+          if (decodeLinear.addHyperMix(unused, {}, up, wideRows, LinearInput::Table16F, true).has_value() ||
+              decodeLinear.hyperMixPlan(up, wideRows, true).has_value())
+            fail("register HyperMix did not stay B1-only at rows=" + std::to_string(wideRows));
+        }
+        for (const uint32_t rows : {3u, 8u}) {
+          const uint32_t storage = tableTiles(rows) * GGUF_TABLE16_ROWS;
+          const std::vector<uint16_t> lowVals = storageRows(activations(Inputs::Dense, rows, K), K, rows, storage);
+          const std::vector<uint16_t> normVals =
+              storageRows(residuals(rows, kWidth), kWidth, rows, rows);
+          const Guarded normBuf = bfloats(backend, normVals);
+          const LinearPlan plainUp =
+              Linear::plan({{kWidth, K}, rows, LinearEpilogue::None},
+                           {.tile = LinearTile::GgufRegister, .splits = 1, .fp32Table = true}, FloatOutput::BFloat16);
+          const LinearPlan nextPlan =
+              Linear::plan({{256, kHidden}, rows, LinearEpilogue::None},
+                           {.tile = LinearTile::GgufRegister, .splits = 1, .fp32Table = true}, FloatOutput::BFloat16);
+          LinearScratchSize scSize = plainUp.scratchSize();
+          scSize.include(nextPlan.scratchSize());
+          for (const bool applyLow : {false, true})
+            for (const LinearInput next : {LinearInput::Plain, LinearInput::Table16F}) {
+              const std::string label = std::string("register HyperMix ") + fmtName(f) + " K=" + std::to_string(K) +
+                                        " rows=" + std::to_string(rows) + (applyLow ? " lu" : " u") +
+                                        (next == LinearInput::Table16F ? "_table16f" : "");
+              const Guarded lowRef = bfloats(backend, lowVals);
+              const Guarded lowGot(backend, uint64_t{rows} * K * 2, 0x7F);
+              std::memcpy(lowGot.view.contents(), lowVals.data(), uint64_t{rows} * K * 2);
+              const uint64_t mixedAllocRows = next == LinearInput::Table16F ? storage : rows;
+              const Guarded gateRef(backend, uint64_t{storage} * kWidth * 2, 0x7F);
+              const Guarded mixedRef(backend, mixedAllocRows * kHidden * 2, 0x7F);
+              const Guarded mixedGot(backend, mixedAllocRows * kHidden * 2, 0x7F);
+              const Scratch scratchRef(backend, scSize), scratchGot(backend, scSize);
+              scratchRef.poison(kPoisonNaN);
+              scratchGot.poison(kPoisonNaN);
+              CommandGraph graph;
+              if (applyLow) HyperConnection::addLow(graph, lowRef.view, shape, rows);
+              (void)decodeLinear.add(
+                  graph, {.input = lowRef.view, .output = gateRef.view, .scratch = scratchRef.bindings()}, up, plainUp);
+              const PreparedInput prepRef = HyperConnection::addMix(
+                  graph, normBuf.view, gateRef.view, mixedRef.view, shape, rows, scratchRef.bindings(), next);
+              const Guarded lowGotInput = (next == LinearInput::Plain && !applyLow) ? bfloats(backend, lowVals) : lowGot;
+              const std::optional<PreparedInput> prepGot = decodeLinear.addHyperMix(
+                  graph,
+                  {.input = lowGotInput.view,
+                   .output = mixedGot.view,
+                   .residual = normBuf.view,
+                   .scratch = scratchGot.bindings()},
+                  up, rows, next, applyLow);
+              if (!prepGot || prepGot->layout != prepRef.layout) {
+                fail(label + ": addHyperMix returned unexpected layout");
+                continue;
+              }
+              const Guarded q4Ref(backend, uint64_t{storage} * 256 * 2, 0x7F),
+                  q4Got(backend, uint64_t{storage} * 256 * 2, 0x7F),
+                  q2Ref(backend, uint64_t{storage} * 256 * 2, 0x7F),
+                  q2Got(backend, uint64_t{storage} * 256 * 2, 0x7F);
+              if (next == LinearInput::Table16F) {
+                (void)decodeLinear.add(
+                    graph,
+                    {.input = mixedRef.view, .output = q4Ref.view, .scratch = scratchRef.bindings(), .prepared = prepRef},
+                    nextQ4, nextPlan);
+                (void)decodeLinear.add(
+                    graph,
+                    {.input = mixedRef.view, .output = q2Ref.view, .scratch = scratchRef.bindings(), .prepared = prepRef},
+                    nextQ2, nextPlan);
+                (void)decodeLinear.add(
+                    graph,
+                    {.input = mixedGot.view, .output = q4Got.view, .scratch = scratchGot.bindings(), .prepared = *prepGot},
+                    nextQ4, nextPlan);
+                (void)decodeLinear.add(
+                    graph,
+                    {.input = mixedGot.view, .output = q2Got.view, .scratch = scratchGot.bindings(), .prepared = *prepGot},
+                    nextQ2, nextPlan);
+              }
+              static_cast<void>(backend.submitCommandAsync(graph.dispatches()).wait());
+              if (!mixedRef.intact() || !mixedGot.intact() || !scratchGot.intact())
+                fail(label + ": buffer guard overwritten");
+              if (mixedRef.halves() != mixedGot.halves()) fail(label + ": mixed rows differ from unfused");
+              if (next == LinearInput::Table16F) {
+                if (!sameRows(q4Ref.halves(), 0, q4Got.halves(), 0, rows, 256) ||
+                    !sameRows(q2Ref.halves(), 0, q2Got.halves(), 0, rows, 256))
+                  fail(label + ": Table16F consumer outputs differ from unfused");
+              }
+              ++mixCases;
+            }
+        }
+      }
+    }
+  }
+  section(std::to_string(mixCases) + " register HyperMix projections match unfused kernels");
+}
+
 void shortFloatProjections(MetalBackend &backend) {
   DeviceCapabilities apple8 = backend.capabilities();
   apple8.appleGpuFamily = 8;
@@ -3508,7 +3619,7 @@ void shortFloatProjections(MetalBackend &backend) {
 
 // GGUF_PROJECTION_ONLY=name[,name...] runs the sections of those names alone (register, staged, matrix, spread,
 // column, ordered, side-by-side, four-segments, one-pass, prefill, int8, leading, row-views, split-visibility, narrow, float16,
-// groups128, gather, uniform, apple7-float, apple7-hyper): a long suite in calls of its own.
+// groups128, gather, uniform, apple7-float, apple7-hyper, apple7-mix): a long suite in calls of its own.
 bool wants(const char *name) {
   const char *only = std::getenv("GGUF_PROJECTION_ONLY");
   if (!only) return true;
@@ -3574,6 +3685,7 @@ int main(int argc, char **argv) {
         prefillInt8(backend, linear);
         prefillInt8Edges(backend, linear);
       }
+      if (wants("apple7-mix")) registerHyperMix(backend);
       if (wants("apple7-hyper")) mmaHyperEpilogues(backend);
       if (wants("apple7-float")) shortFloatProjections(backend);
       if (wants("apple7")) {

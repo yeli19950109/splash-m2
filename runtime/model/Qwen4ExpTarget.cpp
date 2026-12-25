@@ -204,6 +204,12 @@ ops::PreparedInput Qwen4ExpTarget::addMix(PrefillStep &step, const Qwen4HyperWei
       upPlan.input() == ops::LinearInput::Plain && ops::Linear::takesHyperLow(downPlan, hyper.down);
   linear.add(step.graph, {.input = h.normalized, .output = h.low, .scratch = scratch}, hyper.down,
              lowInDown ? linear.plan(hyper.down, step.rows, ops::LinearEpilogue::HyperLow) : downPlan);
+  if (step.decode && upPlan.input() == ops::LinearInput::Table16F) {
+    if (const std::optional<ops::PreparedInput> fused = linear.addHyperMix(
+            step.graph, {.input = h.low, .output = output, .residual = h.normalized, .scratch = scratch},
+            hyper.up, step.rows, next, !lowInDown))
+      return *fused;
+  }
   ops::PreparedInput prepared =
       lowInDown ? ops::PreparedInput{}
                 : ops::HyperConnection::addLow(step.graph, h.low, hs, step.rows, scratch, upPlan.input());

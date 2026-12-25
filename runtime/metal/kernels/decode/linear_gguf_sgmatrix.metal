@@ -1045,6 +1045,419 @@ inline void decode_fragment_paired(device const TableElem<F32> *table, device co
   }
 }
 
+// B1-only (L == 1, F32 = true) activation readers and fused HyperMix accumulator.
+struct DeviceSpanInputF32 {
+  device const vec<float, 8> *xt;
+  device const float *seeds;
+  device const float *s32;
+  __attribute__((always_inline)) void prepare(uint) const {}
+  __attribute__((always_inline)) vec<float, 8> bq(uint span, uint idx) const {
+    return xt[ulong(span) * (GGUF_TABLE16_SPAN_VALUES / 8) + idx];
+  }
+  __attribute__((always_inline)) float2 seed(uint span, uint idx) const {
+    return *(device const float2 *)(seeds + ulong(span) * GGUF_TABLE16_SPAN_SEEDS + idx);
+  }
+  __attribute__((always_inline)) float2 sum32(uint span, uint idx) const {
+    return *(device const float2 *)(s32 + ulong(span) * GGUF_TABLE16_SPAN_SUMS + idx);
+  }
+};
+
+template <uint StageSpans, uint NumSGs, bool ApplyLow> struct StagedSpanInputF32 {
+  device const bfloat *low;
+  threadgroup float *tg_xt;
+  threadgroup float *tg_seeds;
+  threadgroup float *tg_s32;
+  uint K, rows, total_spans, sg, lane;
+
+  __attribute__((always_inline)) void prepare(uint span) const {
+    if (span % StageSpans != 0) return;
+    if (span > 0) threadgroup_barrier(mem_flags::mem_threadgroup);
+    const uint batch = min(StageSpans, total_spans - span);
+    for (uint idx = sg; idx < batch * kRows; idx += NumSGs) {
+      const uint s_local = idx / kRows, row = idx % kRows;
+      bfloat a = bfloat(0), b = bfloat(0);
+      if (row < rows) {
+        const ulong off = ulong(row) * K + ulong(span + s_local) * GGUF_TABLE16_SPAN_INPUTS + 2 * lane;
+        a = low[off];
+        b = low[off + 1];
+        if constexpr (ApplyLow) {
+          a = gguf_epilogue<EpHyperLow>(float(a), nullptr, 0);
+          b = gguf_epilogue<EpHyperLow>(float(b), nullptr, 0);
+        }
+      }
+      const uint2 kl = klogical(2 * lane);
+      const float scale = kl.x & 1 ? 0.0625f : 1.0f;
+      threadgroup float *xt_dst = tg_xt + s_local * GGUF_TABLE16_SPAN_VALUES;
+      xt_dst[xt_offset(kl.x, kl.y, row)] = float(a) * scale;
+      xt_dst[xt_offset(kl.x, kl.y + 1, row)] = float(b) * scale;
+      float s = float(a) + float(b);
+      s += simd_shuffle_xor(s, 1u);
+      s += simd_shuffle_xor(s, 2u);
+      s += simd_shuffle_xor(s, 4u);
+      if ((lane & 7) == 0)
+        tg_seeds[s_local * GGUF_TABLE16_SPAN_SEEDS + (lane / 8) * kRows + row] = -float(kZeroPointOffset) * s;
+      const float sum = s + simd_shuffle_xor(s, 8u);
+      if ((lane & 15) == 0) tg_s32[s_local * GGUF_TABLE16_SPAN_SUMS + (lane / 16) * kRows + row] = sum;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+  }
+  __attribute__((always_inline)) vec<float, 8> bq(uint span, uint idx) const {
+    return reinterpret_cast<threadgroup const vec<float, 8> *>(
+        tg_xt)[(span % StageSpans) * (GGUF_TABLE16_SPAN_VALUES / 8) + idx];
+  }
+  __attribute__((always_inline)) float2 seed(uint span, uint idx) const {
+    return *(threadgroup const float2 *)(tg_seeds + (span % StageSpans) * GGUF_TABLE16_SPAN_SEEDS + idx);
+  }
+  __attribute__((always_inline)) float2 sum32(uint span, uint idx) const {
+    return *(threadgroup const float2 *)(tg_s32 + (span % StageSpans) * GGUF_TABLE16_SPAN_SUMS + idx);
+  }
+};
+
+template <class F, class SpanIn>
+inline void decode_hyper_mix_accumulate(thread const SpanIn &in, device uchar *w0, device uchar *w1,
+                                        device uchar *meta, uint groups, uint units, uint base, uint sg, uint lane,
+                                        threadgroup const LutPair<F, true> *lut, threadgroup Coef<F> *coefs,
+                                        thread float2 (&acc)[2]) {
+  typedef Shape<F, true> S;
+  typedef Coef<F> C;
+  constexpr uint FG = 4 / S::CG;
+  constexpr uint NC = GGUF_REGISTER_COLUMNS;
+  const sgmatrix::Lane l = sgmatrix::lane_map(lane);
+  const uint fm = l.fm, fn = l.fn, c = fn / 2;
+  const uint plane_tile = base / QUANT_TILE_ROWS, plane_row = base % QUANT_TILE_ROWS;
+  device uchar *p0[2], *p1[2];
+#pragma unroll
+  for (uint nf = 0; nf < 2; ++nf) {
+    const ulong at = (ulong(plane_tile) * groups) * QUANT_TILE_ROWS + plane_row + nf * 8 + fm;
+    p0[nf] = w0 + at * F::P0;
+    p1[nf] = w1 + at * F::P1;
+  }
+  acc[0] = acc[1] = float2(0);
+
+  if constexpr (F::Id == GGUF_FMT_Q80) {
+    static_assert(S::UnitSpans == 1 && S::CG == 1 && !S::HasMin && !S::Seeded && !S::SpanChain,
+                  "Q8_0: one span a unit, one chain per 32 inputs, closed by its scale alone");
+    if (units > 0) {
+      device uchar *pm[2];
+#pragma unroll
+      for (uint nf = 0; nf < 2; ++nf) {
+        const ulong at = (ulong(plane_tile) * groups) * QUANT_TILE_ROWS + plane_row + nf * 8 + fm;
+        pm[nf] = meta + at * F::MetaBytes;
+      }
+      typename F::Chunk ch[2][2];
+      typename F::Meta mt[2][2];
+      const auto fetch = [&](uint i) __attribute__((always_inline)) {
+#pragma unroll
+        for (uint nf = 0; nf < 2; ++nf)
+#pragma unroll
+          for (uint q = 0; q < 2; ++q) {
+            const ulong g = 2 * ulong(i) + q;
+            ch[nf][q] = F::loadChunk(p0[nf] + g * QUANT_TILE_ROWS * F::P0, p1[nf] + g * QUANT_TILE_ROWS * F::P1, c);
+            mt[nf][q] = F::loadMeta(pm[nf] + g * QUANT_TILE_ROWS * F::MetaBytes);
+          }
+      };
+      fetch(0);
+      for (uint i = 0; i < units; ++i) {
+        in.prepare(i);
+        vec<OperandType<F, true>, 2> a[2][2][4];
+        float cs[2][2];
+#pragma unroll
+        for (uint q = 0; q < 2; ++q)
+#pragma unroll
+          for (uint nf = 0; nf < 2; ++nf) {
+#pragma unroll
+            for (uint f = 0; f < 4; ++f) a[q][nf][f] = operand_f32<F>(ch[nf][q], f, lut);
+            cs[nf][q] = F::coef(mt[nf][q], 0).s.x;
+          }
+        if (i + 1 < units) fetch(i + 1);
+#pragma unroll
+        for (uint q = 0; q < 2; ++q) {
+          const vec<float, 8> bq = in.bq(i, (8 * q + fm) * 4 + c);
+          float2 bv[4];
+#pragma unroll
+          for (uint f = 0; f < 4; ++f) bv[f] = reinterpret_cast<thread const float2 *>(&bq)[f];
+#pragma unroll
+          for (uint nf = 0; nf < 2; ++nf) {
+            float2 dot = float2(0);
+#pragma unroll
+            for (uint f = 0; f < 4; ++f) sgmatrix::mma_mixed(dot, a[q][nf][f], bv[f]);
+            acc[nf] = fma(dot, cs[nf][q], acc[nf]);
+          }
+        }
+      }
+    }
+  } else {
+    threadgroup C *cu = coefs + sg * NC * S::J;
+    typename F::Chunk cur[2][2];
+    const auto load = [&](thread typename F::Chunk (&ch)[2][2]) __attribute__((always_inline)) {
+#pragma unroll
+      for (uint nf = 0; nf < 2; ++nf) {
+        ch[nf][0] = F::loadChunk(p0[nf], p1[nf], c);
+        ch[nf][1] = F::loadChunk(p0[nf] + QUANT_TILE_ROWS * F::P0, p1[nf] + QUANT_TILE_ROWS * F::P1, c);
+      }
+    };
+    if (units > 0) load(cur);
+    for (uint u = 0; u < units; ++u) {
+      constexpr uint JS = S::SpanChain ? 2 : 1;
+      constexpr uint I = (NC * S::J / JS + 31) / 32;
+      CoefSource<F> src[I];
+#pragma unroll
+      for (uint i = 0; i < I; ++i) {
+        const uint e = lane + 32 * i;
+        if (e < NC * S::J / JS)
+          src[i] = coefficient_source<F, true>(w0, w1, meta, plane_tile, groups, plane_row + e % NC, u, JS * (e / NC));
+      }
+      simdgroup_barrier(mem_flags::mem_threadgroup);
+#pragma unroll
+      for (uint i = 0; i < I; ++i) {
+        const uint e = lane + 32 * i;
+        if (e < NC * S::J / JS) {
+          C k = coefficient<F, true>(src[i], u, JS * (e / NC));
+          if constexpr (NibbleChunk<F>::value) k = float2(64 * k.x, fma(64.0f, k.x, k.y));
+          if constexpr (CenteredChunk<F>::value) k = CenteredChunk<F>::Scale * k;
+          cu[JS * (e / NC) * NC + e % NC] = k;
+        }
+      }
+      simdgroup_barrier(mem_flags::mem_threadgroup);
+#pragma unroll
+      for (uint us = 0; us < S::UnitSpans; ++us) {
+        const uint span = u * S::UnitSpans + us;
+        const bool more = us + 1 < S::UnitSpans || u + 1 < units;
+        in.prepare(span);
+#pragma unroll
+        for (uint nf = 0; nf < 2; ++nf) {
+          p0[nf] += 2 * QUANT_TILE_ROWS * F::P0;
+          p1[nf] += 2 * QUANT_TILE_ROWS * F::P1;
+        }
+        if constexpr (S::SpanChain) {
+          float2 dot[2] = {float2(0), float2(0)};
+#pragma unroll
+          for (uint q = 0; q < 2; ++q) {
+            vec<OperandType<F, true>, 2> a[2][4];
+#pragma unroll
+            for (uint nf = 0; nf < 2; ++nf)
+#pragma unroll
+              for (uint f = 0; f < 4; ++f) {
+                if constexpr (NibbleSpan<F>::value) a[nf][f] = nibble_subnormal(cur[nf][q], f);
+                else a[nf][f] = operand_f32<F>(cur[nf][q], f, lut);
+              }
+            const vec<float, 8> bq = in.bq(span, (8 * q + fm) * 4 + c);
+#pragma unroll
+            for (uint f = 0; f < 4; ++f) {
+              const float2 b = reinterpret_cast<thread const float2 *>(&bq)[f];
+#pragma unroll
+              for (uint nf = 0; nf < 2; ++nf) sgmatrix::mma_mixed(dot[nf], a[nf][f], b);
+            }
+          }
+          C cs[2];
+#pragma unroll
+          for (uint nf = 0; nf < 2; ++nf) cs[nf] = cu[us * 2 * NC + nf * 8 + fm];
+          const float2 sum = in.sum32(span, fn) + in.sum32(span, fn + 8);
+#pragma unroll
+          for (uint nf = 0; nf < 2; ++nf) {
+            if constexpr (NibbleSpan<F>::value) {
+              acc[nf] = fma(dot[nf], 16777216.0f * cs[nf].x, acc[nf]);
+              acc[nf] = fma(sum, fma(128.0f, cs[nf].x, cs[nf].y), acc[nf]);
+            } else {
+              acc[nf] = fma(dot[nf], cs[nf].x, acc[nf]);
+              acc[nf] = fma(sum, cs[nf].y, acc[nf]);
+            }
+          }
+        } else
+#pragma unroll
+          for (uint q = 0; q < 2; ++q) {
+            constexpr bool nibbles = NibbleChunk<F>::value;
+            static_assert(!nibbles || (S::HasMin && !S::Seeded && !S::Wide), "nibble chains close against a min");
+            constexpr bool centered = CenteredChunk<F>::value;
+            static_assert(!centered || (!S::HasMin && S::Seeded), "centered chains take a zero point");
+            vec<OperandType<F, true>, 2> a[2][4];
+            C cs[S::CG][2];
+#pragma unroll
+            for (uint nf = 0; nf < 2; ++nf) {
+#pragma unroll
+              for (uint f = 0; f < 4; ++f) {
+                if constexpr (nibbles) a[nf][f] = nibble_operand(cur[nf][q], f);
+                else if constexpr (centered) a[nf][f] = CenteredChunk<F>::operand(cur[nf][q], f);
+                else a[nf][f] = operand_f32<F>(cur[nf][q], f, lut);
+              }
+#pragma unroll
+              for (uint h = 0; h < S::CG; ++h) cs[h][nf] = cu[((us * 2 + q) * S::CG + h) / S::CPG * NC + nf * 8 + fm];
+            }
+            const bool closes = ((us * 2 + q) * S::CG + S::CG) % S::MinChains == 0;
+            const vec<float, 8> bq = in.bq(span, (8 * q + fm) * 4 + c);
+            float2 b[4];
+#pragma unroll
+            for (uint f = 0; f < 4; ++f) b[f] = reinterpret_cast<thread const float2 *>(&bq)[f];
+            float2 sum = float2(0), seed[S::CG];
+            if ((S::HasMin || S::Seeded) && S::CG == 1 && closes) {
+              sum = in.sum32(span, q * 8 + fn);
+#pragma unroll
+              for (uint t = 1; t < S::MinChains; ++t) {
+                const int earlier = int(q) - int(t);
+                sum += in.sum32(span, uint(int(fn) + earlier * 8));
+              }
+            }
+#pragma unroll
+            for (uint h = 0; h < S::CG; ++h)
+              seed[h] = !S::Seeded || centered ? float2(0)
+                        : S::CG == 2           ? in.seed(span, (2 * q + h) * 8 + fn)
+                                               : -float(kZeroPointOffset) * sum;
+#pragma unroll
+            for (uint h = 0; h < S::CG; ++h) {
+              if constexpr (kInterleaveColumns<F, 1>) {
+                float2 dot[2] = {seed[h], seed[h]};
+#pragma unroll
+                for (uint f = h * FG; f < (h + 1) * FG; ++f)
+#pragma unroll
+                  for (uint nf = 0; nf < 2; ++nf) sgmatrix::mma_mixed(dot[nf], a[nf][f], b[f]);
+#pragma unroll
+                for (uint nf = 0; nf < 2; ++nf) {
+                  if constexpr (S::HasMin) {
+                    acc[nf] = fma(dot[nf], cs[h][nf].x, acc[nf]);
+                    if (S::Seeded || closes) acc[nf] = fma(S::Seeded ? seed[h] : sum, cs[h][nf].y, acc[nf]);
+                  } else {
+                    acc[nf] = fma(dot[nf], float(cs[h][nf]), acc[nf]);
+                  }
+                }
+              } else {
+#pragma unroll
+                for (uint nf = 0; nf < 2; ++nf) {
+                  float2 dot = seed[h];
+#pragma unroll
+                  for (uint f = h * FG; f < (h + 1) * FG; ++f) sgmatrix::mma_mixed(dot, a[nf][f], b[f]);
+                  if constexpr (S::HasMin) {
+                    acc[nf] = fma(dot, cs[h][nf].x, acc[nf]);
+                    if (S::Seeded || closes) acc[nf] = fma(S::Seeded ? seed[h] : sum, cs[h][nf].y, acc[nf]);
+                  } else {
+                    acc[nf] = fma(dot, float(cs[h][nf]), acc[nf]);
+                  }
+                }
+              }
+            }
+          }
+        if (more) load(cur);
+      }
+    }
+  }
+}
+
+// Fused hyper-connection up projection + stream average (LinearEpilogue::HyperMix) on Apple7/8's F32 register tile,
+// B1-only (L == 1, rows <= 8) and unsplit: each simdgroup computes one stream's 16 hidden columns, rounds its gates
+// to bf16 into threadgroup scratch, and folds the four streams in exact stream order 0..3 with `normalized` into `out`
+// (and, when WriteTable holds, directly writes the next projection's Table16F and sums across 32 hidden columns).
+template <class F>
+inline void decode_hyper_mix(device const float *table, device const float *sums, device uchar *w0, device uchar *w1,
+                             device uchar *meta, device bfloat *out, device const bfloat *normalized,
+                             const GgufColumnParams p, uint tile, uint tid, uint sg, uint lane,
+                             threadgroup const LutPair<F, true> *lut, threadgroup Coef<F> *coefs,
+                             threadgroup bfloat *gates) {
+  typedef Shape<F, true> S;
+  constexpr uint Cols = GGUF_REGISTER_COLUMNS;
+  const uint K = p.input_size, spans = K / GGUF_TABLE16_SPAN_INPUTS, groups = K / 32;
+  const uint units = spans / S::UnitSpans;
+  const uint width = p.out_stride, hidden = width / HYPER_CONNECTION_MAXIMUM_STREAMS;
+  const uint hidden0 = tile * Cols, base = sg * hidden + hidden0;
+  const DeviceSpanInputF32 in{reinterpret_cast<device const vec<float, 8> *>(table), sums,
+                              sums + table16_sums32_offset(K)};
+  float2 acc[2];
+  decode_hyper_mix_accumulate<F>(in, w0, w1, meta, groups, units, base, sg, lane, lut, coefs, acc);
+  const sgmatrix::Lane l = sgmatrix::lane_map(lane);
+  const uint fm = l.fm, fn = l.fn;
+#pragma unroll
+  for (uint nf = 0; nf < 2; ++nf) {
+    const uint d = nf * 8 + fm;
+    gates[(sg * kRows + fn) * Cols + d] = bfloat(acc[nf].x);
+    gates[(sg * kRows + fn + 1) * Cols + d] = bfloat(acc[nf].y);
+  }
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  for (uint idx = tid; idx < p.rows * Cols; idx += GGUF_REGISTER_THREADS) {
+    const uint row = idx / Cols, d = idx % Cols;
+    device const bfloat *streams = normalized + ulong(row) * width + hidden0 + d;
+    float sum = 0.0f;
+    for (uint s = 0; s < HYPER_CONNECTION_MAXIMUM_STREAMS; ++s)
+      sum = hyper_mix_accum(sum, float(streams[s * hidden]), float(gates[(s * kRows + row) * Cols + d]));
+    out[ulong(row) * hidden + hidden0 + d] = hyper_mix_finish(sum);
+  }
+}
+
+template <class F, bool ApplyLow, bool WriteTable>
+inline void decode_hyper_mix_raw(device const bfloat *low, device uchar *w0, device uchar *w1, device uchar *meta,
+                                 device bfloat *out, device const bfloat *normalized, device float *out_table,
+                                 device float *out_sums, const GgufColumnParams p, uint tile, uint tid, uint sg,
+                                 uint lane, threadgroup const LutPair<F, true> *lut, threadgroup Coef<F> *coefs,
+                                 threadgroup float *tg_xt, threadgroup float *tg_seeds, threadgroup float *tg_s32) {
+  typedef Shape<F, true> S;
+  constexpr uint NumSGs = WriteTable ? 8 : 4;
+  constexpr uint Cols = WriteTable ? 32 : 16;
+  constexpr uint StageSpans = 4;
+  const uint K = p.input_size, spans = K / GGUF_TABLE16_SPAN_INPUTS, groups = K / 32;
+  const uint units = spans / S::UnitSpans;
+  const uint width = p.out_stride, hidden = width / HYPER_CONNECTION_MAXIMUM_STREAMS;
+  const uint stream = WriteTable ? (sg >> 1) : sg, sub = WriteTable ? (sg & 1) : 0;
+  const uint hidden0 = tile * Cols, base = stream * hidden + hidden0 + sub * GGUF_REGISTER_COLUMNS;
+  const StagedSpanInputF32<StageSpans, NumSGs, ApplyLow> in{low, tg_xt, tg_seeds, tg_s32, K, p.rows, spans, sg, lane};
+  float2 acc[2];
+  decode_hyper_mix_accumulate<F>(in, w0, w1, meta, groups, units, base, sg, lane, lut, coefs, acc);
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  threadgroup bfloat *gates = reinterpret_cast<threadgroup bfloat *>(tg_xt);
+  const sgmatrix::Lane l = sgmatrix::lane_map(lane);
+  const uint fm = l.fm, fn = l.fn;
+#pragma unroll
+  for (uint nf = 0; nf < 2; ++nf) {
+    const uint d = sub * GGUF_REGISTER_COLUMNS + nf * 8 + fm;
+    gates[(stream * kRows + fn) * Cols + d] = bfloat(acc[nf].x);
+    gates[(stream * kRows + fn + 1) * Cols + d] = bfloat(acc[nf].y);
+  }
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  if constexpr (!WriteTable) {
+    for (uint idx = tid; idx < p.rows * Cols; idx += NumSGs * 32) {
+      const uint row = idx / Cols, d = idx % Cols;
+      device const bfloat *streams = normalized + ulong(row) * width + hidden0 + d;
+      float sum = 0.0f;
+      for (uint s = 0; s < HYPER_CONNECTION_MAXIMUM_STREAMS; ++s)
+        sum = hyper_mix_accum(sum, float(streams[s * hidden]), float(gates[(s * kRows + row) * Cols + d]));
+      out[ulong(row) * hidden + hidden0 + d] = hyper_mix_finish(sum);
+    }
+  } else {
+    const uint span = tile >> 1, q = tile & 1;
+    const uint sub_lane = lane & 15, row_half = lane >> 4, virtual_lane = 16 * q + sub_lane;
+    const uint2 kl = klogical(2 * virtual_lane);
+    const float scale = kl.x & 1 ? 0.0625f : 1.0f;
+    const ulong s32_base = table16_sums32_offset(hidden);
+    const uint row = sg * 2 + row_half;
+    bfloat val0 = bfloat(0), val1 = bfloat(0);
+    if (row < p.rows) {
+      const uint d0 = 2 * sub_lane, d1 = d0 + 1;
+      device const bfloat *streams = normalized + ulong(row) * width + hidden0;
+      threadgroup const bfloat *row_gates = gates + row * Cols;
+      float sum0 = 0.0f, sum1 = 0.0f;
+      for (uint s = 0; s < HYPER_CONNECTION_MAXIMUM_STREAMS; ++s) {
+        sum0 = hyper_mix_accum(sum0, float(streams[s * hidden + d0]), float(row_gates[s * kRows * Cols + d0]));
+        sum1 = hyper_mix_accum(sum1, float(streams[s * hidden + d1]), float(row_gates[s * kRows * Cols + d1]));
+      }
+      val0 = hyper_mix_finish(sum0);
+      val1 = hyper_mix_finish(sum1);
+      out[ulong(row) * hidden + hidden0 + d0] = val0;
+      out[ulong(row) * hidden + hidden0 + d1] = val1;
+    }
+    float s = float(val0) + float(val1);
+    s += simd_shuffle_xor(s, 1u);
+    s += simd_shuffle_xor(s, 2u);
+    s += simd_shuffle_xor(s, 4u);
+    const float sum32 = s + simd_shuffle_xor(s, 8u);
+    if (row < p.rows) {
+      device float *tile_table = out_table + span * GGUF_TABLE16_SPAN_VALUES;
+      tile_table[xt_offset(kl.x, kl.y, row)] = float(val0) * scale;
+      tile_table[xt_offset(kl.x, kl.y + 1, row)] = float(val1) * scale;
+      if ((sub_lane & 7) == 0)
+        out_sums[(span * (GGUF_TABLE16_SPAN_SEEDS / kRows) + 2 * q + (sub_lane >> 3)) * kRows + row] =
+            -float(kZeroPointOffset) * s;
+      if (sub_lane == 0)
+        out_sums[s32_base + (span * (GGUF_TABLE16_SPAN_SUMS / kRows) + q) * kRows + row] = sum32;
+    }
+  }
+}
+
 } // namespace gguf_sg
 
 // Table16 for `lanes` eight-row tiles of `width` inputs: one simdgroup per (span, row).
@@ -1137,6 +1550,57 @@ GGUF_SG_FORMAT(FmtQ4KUniform, q4ku)
     gguf_sg::decode_fragment_paired<F, L, true, bfloat>(table, sums, g0, g1, gm, u0, u1, um, out, partials,     \
                                                         counters, p, tg, tid, sg, lane, lut, coefs, &arrival);  \
   }
+#define GGUF_SGF_MIX_KERNEL(Name, F)                                                                            \
+  kernel void Name(device const float *table [[buffer(0)]], device const float *sums [[buffer(1)]],             \
+                   device uchar *w0 [[buffer(2)]], device uchar *w1 [[buffer(3)]],                              \
+                   device uchar *meta [[buffer(4)]], device bfloat *out [[buffer(5)]],                          \
+                   device const bfloat *normalized [[buffer(6)]], constant GgufColumnParams &p [[buffer(7)]],   \
+                   uint2 tg [[threadgroup_position_in_grid]], uint tid [[thread_index_in_threadgroup]],         \
+                   uint sg [[simdgroup_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]]) {       \
+    threadgroup gguf_sg::LutPair<F, true> lut[gguf_sg::kLutEntries<F, true>];                                   \
+    threadgroup gguf_sg::Coef<F> coefs[F::Id == GGUF_FMT_Q80 ? 1 : gguf_sg::kCoefs<F, true>];                   \
+    threadgroup bfloat gates[HYPER_CONNECTION_MAXIMUM_STREAMS * gguf_sg::kRows * GGUF_REGISTER_COLUMNS];        \
+    gguf_sg::lut_table<F, true>(lut, tid, GGUF_REGISTER_THREADS);                                               \
+    gguf_sg::decode_hyper_mix<F>(table, sums, w0, w1, meta, out, normalized, p, tg.x, tid, sg, lane, lut,       \
+                                 coefs, gates);                                                                 \
+  }
+#define GGUF_SGF_MIX_RAW_KERNEL(Name, F, ApplyLow)                                                              \
+  kernel void Name(device const bfloat *low [[buffer(0)]], device uchar *w0 [[buffer(1)]],                      \
+                   device uchar *w1 [[buffer(2)]], device uchar *meta [[buffer(3)]],                            \
+                   device bfloat *out [[buffer(4)]], device const bfloat *normalized [[buffer(5)]],             \
+                   constant GgufColumnParams &p [[buffer(6)]], uint2 tg [[threadgroup_position_in_grid]],       \
+                   uint tid [[thread_index_in_threadgroup]], uint sg [[simdgroup_index_in_threadgroup]],        \
+                   uint lane [[thread_index_in_simdgroup]]) {                                                   \
+    constexpr uint StageSpans = 4;                                                                              \
+    threadgroup gguf_sg::LutPair<F, true> lut[gguf_sg::kLutEntries<F, true>];                                   \
+    threadgroup gguf_sg::Coef<F> coefs[F::Id == GGUF_FMT_Q80 ? 1 : gguf_sg::kCoefs<F, true>];                   \
+    threadgroup float tg_xt[StageSpans * GGUF_TABLE16_SPAN_VALUES];                                             \
+    threadgroup float tg_seeds[StageSpans * GGUF_TABLE16_SPAN_SEEDS];                                           \
+    threadgroup float tg_s32[StageSpans * GGUF_TABLE16_SPAN_SUMS];                                              \
+    gguf_sg::lut_table<F, true>(lut, tid, GGUF_REGISTER_THREADS);                                               \
+    gguf_sg::decode_hyper_mix_raw<F, ApplyLow, false>(low, w0, w1, meta, out, normalized, nullptr, nullptr,     \
+                                                      p, tg.x, tid, sg, lane, lut, coefs, tg_xt, tg_seeds,      \
+                                                      tg_s32);                                                  \
+  }
+#define GGUF_SGF_MIX_TABLE_KERNEL(Name, F, ApplyLow)                                                            \
+  [[max_total_threads_per_threadgroup(256)]] kernel void Name(                                                  \
+      device const bfloat *low [[buffer(0)]], device uchar *w0 [[buffer(1)]], device uchar *w1 [[buffer(2)]],   \
+      device uchar *meta [[buffer(3)]], device bfloat *out [[buffer(4)]],                                       \
+      device const bfloat *normalized [[buffer(5)]], device float *out_table [[buffer(6)]],                     \
+      device float *out_sums [[buffer(7)]], constant GgufColumnParams &p [[buffer(8)]],                         \
+      uint2 tg [[threadgroup_position_in_grid]], uint tid [[thread_index_in_threadgroup]],                      \
+      uint sg [[simdgroup_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]]) {                    \
+    constexpr uint StageSpans = 4;                                                                              \
+    threadgroup gguf_sg::LutPair<F, true> lut[gguf_sg::kLutEntries<F, true>];                                   \
+    threadgroup gguf_sg::Coef<F> coefs[F::Id == GGUF_FMT_Q80 ? 1 : 2 * gguf_sg::kCoefs<F, true>];               \
+    threadgroup float tg_xt[StageSpans * GGUF_TABLE16_SPAN_VALUES];                                             \
+    threadgroup float tg_seeds[StageSpans * GGUF_TABLE16_SPAN_SEEDS];                                           \
+    threadgroup float tg_s32[StageSpans * GGUF_TABLE16_SPAN_SUMS];                                              \
+    gguf_sg::lut_table<F, true>(lut, tid, 256);                                                                 \
+    gguf_sg::decode_hyper_mix_raw<F, ApplyLow, true>(low, w0, w1, meta, out, normalized, out_table,             \
+                                                     out_sums, p, tg.x, tid, sg, lane, lut, coefs, tg_xt,       \
+                                                     tg_seeds, tg_s32);                                         \
+  }
 #define GGUF_SGF_EPILOGUES(F, f, L)                                                                             \
   GGUF_SGF_KERNEL(gguf_decode_sgf_##f##_l##L##_a, F, L, GGUF_DECODE_PLAIN, bfloat)                              \
   GGUF_SGF_KERNEL(gguf_decode_sgf_##f##_l##L##_a_f32, F, L, GGUF_DECODE_FLOAT32, float)                         \
@@ -1144,6 +1608,10 @@ GGUF_SG_FORMAT(FmtQ4KUniform, q4ku)
   GGUF_SGF_KERNEL(gguf_decode_sgf_##f##_l##L##_g, F, L, GGUF_DECODE_UP_WITH_GATE, bfloat)
 #define GGUF_SGF_LANES(F, f)                                                                                    \
   GGUF_SGF_EPILOGUES(F, f, 1) GGUF_SGF_EPILOGUES(F, f, 2) GGUF_SGF_EPILOGUES(F, f, 3) GGUF_SGF_EPILOGUES(F, f, 4) \
+  GGUF_SGF_MIX_KERNEL(gguf_decode_sgf_##f##_l1_u, F)                                                            \
+  GGUF_SGF_MIX_RAW_KERNEL(gguf_decode_sgf_##f##_l1_lu, F, true)                                                 \
+  GGUF_SGF_MIX_TABLE_KERNEL(gguf_decode_sgf_##f##_l1_u_table16f, F, false)                                      \
+  GGUF_SGF_MIX_TABLE_KERNEL(gguf_decode_sgf_##f##_l1_lu_table16f, F, true)                                      \
   GGUF_SGF_GATE_UP_KERNEL(gguf_decode_sgf_##f##_l1_gu, F, 1) GGUF_SGF_GATE_UP_KERNEL(gguf_decode_sgf_##f##_l2_gu, F, 2) \
   GGUF_SGF_GATE_UP_KERNEL(gguf_decode_sgf_##f##_l3_gu, F, 3) GGUF_SGF_GATE_UP_KERNEL(gguf_decode_sgf_##f##_l4_gu, F, 4)
 #define GGUF_SGF_FORMAT(F, f) GGUF_SGF_LANES(gguf_sg::F32Format<F>::type, f)
@@ -1151,6 +1619,9 @@ QUANT_REGISTER_FORMATS(GGUF_SGF_FORMAT)
 #undef GGUF_SGF_FORMAT
 #undef GGUF_SGF_LANES
 #undef GGUF_SGF_EPILOGUES
+#undef GGUF_SGF_MIX_TABLE_KERNEL
+#undef GGUF_SGF_MIX_RAW_KERNEL
+#undef GGUF_SGF_MIX_KERNEL
 #undef GGUF_SGF_GATE_UP_KERNEL
 #undef GGUF_SGF_KERNEL
 

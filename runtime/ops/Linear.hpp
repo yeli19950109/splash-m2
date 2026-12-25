@@ -660,8 +660,19 @@ public:
   // stream average as its epilogue (HyperMix), where a tile takes it: the
   // policy's of the plain projection, but the prefill tile's where that runs
   // the staged tile past kMostStagedMixRows (Apple9's), whose mix takes a
-  // dispatch of its own.
-  [[nodiscard]] std::optional<LinearPlan> hyperMixPlan(const Projection &up, uint32_t rows) const;
+  // dispatch of its own. `allowRegister` includes Apple7/8's Table16F register
+  // tile, which requires the register table scratch (addHyperMix).
+  [[nodiscard]] std::optional<LinearPlan> hyperMixPlan(const Projection &up, uint32_t rows,
+                                                       bool allowRegister = false) const;
+  // Encodes a fused hyper-connection up projection + stream average where the
+  // tile takes it, including Apple7/8's F32 register tile (with optional
+  // low-step activation `applyLow` on `buffers.input` and optional Table16F
+  // output for `next` in `buffers.scratch`), returning what `buffers.scratch`
+  // holds after the dispatch; nullopt leaves `graph` untouched.
+  [[nodiscard]] std::optional<PreparedInput> addHyperMix(metal::CommandGraph &graph, LinearBuffers buffers,
+                                                         const Projection &up, uint32_t rows,
+                                                         LinearInput next = LinearInput::Plain,
+                                                         bool applyLow = false) const;
   // Returns what the scratch table describes after the dispatch. For an
   // updated projection, lora_tile adds B(Ax) to the base plan's FP32 sums
   // before applying the epilogue and rounding once. A gate/up plan takes
