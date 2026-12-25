@@ -261,8 +261,8 @@ void LinearPlan::requireConfiguration() const {
     throw std::invalid_argument(
         "only a staged block plan in bf16 activations, a gate/up pair's in two passes, holds whole 8 rows");
   if (workload_.epilogue == LinearEpilogue::HyperLow && c.tile != LinearTile::GgufColumn &&
-      c.tile != LinearTile::GgufMatrix)
-    throw std::invalid_argument("only the column and matrix block tiles run the hyper-connection low step");
+      c.tile != LinearTile::GgufMatrix && !(c.tile == LinearTile::GgufPrefill && c.mmaPrefill))
+    throw std::invalid_argument("only the column, matrix and MMA prefill block tiles run the hyper-connection low step");
   if (workload_.epilogue == LinearEpilogue::HyperMix &&
       ((c.tile != LinearTile::GgufColumn && c.tile != LinearTile::GgufMatrix && c.tile != LinearTile::GgufPrefill) ||
        c.splits != 1 || workload_.matrix.outputSize % (HYPER_CONNECTION_MAXIMUM_STREAMS * GGUF_TILE_COLUMNS)))
@@ -754,16 +754,17 @@ void Linear::addGgufPrefill(metal::CommandGraph &graph, const LinearBuffers &b,
 // above run, runs far below the simdgroup MMA rate: a dispatch per segment over 64-row tiles of the chunk that stop at
 // its last row (a 64-row tile past it would stream the weights for no row, which on an M1 Max made a 136-row chunk's
 // projection cost 1.5 times a 128-row one's), split along K where the plan says (LinearConfig::splits), a view of
-// leading inputs on its own kernels. No hyper-connection mix runs here (takesHyperMix).
+// leading inputs on its own kernels, and unsplit hyper-connection mix projections on gguf_prefill_mma_<format>_u.
 void Linear::addGgufPrefillMma(metal::CommandGraph &graph, const LinearBuffers &b, const Projection &p,
                                const LinearPlan &plan) const {
   const LinearWorkload w = plan.workload();
   const auto [n, k] = w.matrix;
   const char epilogue = epilogueSuffix(w.epilogue);
-  if (w.epilogue == LinearEpilogue::HyperMix) throw std::invalid_argument("the fused prefill mix requires the tensor tile");
+  const uint32_t splits = plan.configuration().splits;
+  if (w.epilogue == LinearEpilogue::HyperMix && (splits != 1 || p.blocks().segments.size() != 1 || p.planeInputs()))
+    throw std::invalid_argument("hyper-connection mix takes an unsplit single quantized segment of whole rows");
   if (plan.destination() == FloatOutput::Float32 && p.planeInputs())
     throw std::invalid_argument("an fp32 prefill projection reads its planes' whole rows");
-  const uint32_t splits = plan.configuration().splits;
   const uint32_t rowTiles = (w.rows + kMmaPrefillRows - 1) / kMmaPrefillRows;
   const auto [partials, counters] = splitScratch(b, splits);
   for (const QuantizedSegment &s : p.blocks().segments) {
@@ -1149,11 +1150,16 @@ void Linear::addGgufFloatSegment(metal::CommandGraph &graph, const LinearBuffers
 }
 
 bool Linear::takesHyperLow(const LinearPlan &plan, const Projection &p) noexcept {
-  const LinearTile tile = plan.configuration().tile;
+  if (!plan.passes().empty() || plan.destination() != FloatOutput::BFloat16 || p.planeInputs()) return false;
+  const LinearConfig &config = plan.configuration();
+  const LinearTile tile = config.tile;
+  if (tile != LinearTile::GgufColumn && tile != LinearTile::GgufMatrix &&
+      !(tile == LinearTile::GgufPrefill && config.mmaPrefill))
+    return false;
   const std::vector<QuantizedSegment> &segments = p.blocks().segments;
-  return (tile == LinearTile::GgufColumn || tile == LinearTile::GgufMatrix) &&
-         plan.destination() == FloatOutput::BFloat16 &&
-         std::none_of(segments.begin(), segments.end(), [](const QuantizedSegment &s) { return s.isFloat(); });
+  return std::none_of(segments.begin(), segments.end(), [&](const QuantizedSegment &s) {
+    return s.isFloat() || (config.mmaPrefill && s.uniformQ4K);
+  });
 }
 
 std::optional<LinearPlan> Linear::hyperMixPlan(const Projection &up, uint32_t rows) const {
@@ -1161,8 +1167,8 @@ std::optional<LinearPlan> Linear::hyperMixPlan(const Projection &up, uint32_t ro
   LinearPlan plain = plan(up, rows);
   if (rows > kMostStagedMixRows && plain.configuration().tile == LinearTile::GgufStaged)
     plain = plan({matrix, rows, LinearEpilogue::None}, {.tile = LinearTile::GgufPrefill}, up.destination);
-  // Apple7/8's MMA prefill tile has no mix (addGgufPrefillMma).
-  if (!takesHyperMix(plain, up) || (mma() && plain.configuration().tile == LinearTile::GgufPrefill))
+  if (!takesHyperMix(plain, up) ||
+      (mma() && step_ == StepKind::Decode && plain.configuration().tile == LinearTile::GgufPrefill))
     return std::nullopt;
   return plan({matrix, rows, LinearEpilogue::HyperMix}, plain.configuration(), up.destination);
 }
@@ -1172,9 +1178,10 @@ bool Linear::takesHyperMix(const LinearPlan &plan, const Projection &p) noexcept
   const LinearTile tile = config.tile;
   const std::vector<QuantizedSegment> &segments = p.blocks().segments;
   return (tile == LinearTile::GgufColumn || tile == LinearTile::GgufMatrix || tile == LinearTile::GgufPrefill) &&
-         !config.mmaPrefill && config.splits == 1 && plan.input() == LinearInput::Plain &&
+         plan.passes().empty() && config.splits == 1 && plan.input() == LinearInput::Plain &&
          plan.destination() == FloatOutput::BFloat16 &&
          segments.size() == 1 && !segments.front().isFloat() && !p.planeInputs() &&
+         !(config.mmaPrefill && segments.front().uniformQ4K) &&
          p.outputSize % (HYPER_CONNECTION_MAXIMUM_STREAMS * GGUF_TILE_COLUMNS) == 0;
 }
 

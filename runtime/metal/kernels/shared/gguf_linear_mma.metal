@@ -141,11 +141,27 @@ inline void gguf_prefill_mma(device bfloat *input, device uchar *w0, device ucha
     GGUF_PREFILL_MMA_TABLES(F);                                                                                    \
     gguf_prefill_mma<F, Ep>(input, w0, w1, meta, output, aux, p, group, simd_lane, simd_group, stage, tl);         \
   }
+#define GGUF_PREFILL_MMA_MIX(F, f)                                                                                 \
+  kernel void gguf_prefill_mma_##f##_u(GGUF_PREFILL_MMA_BUFFERS(bfloat),                                           \
+                                       device const bfloat *normalized [[buffer(5)]],                              \
+                                       constant GgufPrefillMmaParams &p [[buffer(6)]],                             \
+                                       GGUF_PREFILL_MMA_THREAD) {                                                  \
+    GGUF_PREFILL_MMA_TABLES(F);                                                                                    \
+    quant_pair_table<F>(tl, simd_group * 32 + simd_lane, kPrefillThreads);                                         \
+    const uint width = p.out_stride, hidden = width / HYPER_CONNECTION_MAXIMUM_STREAMS;                            \
+    const uint first = group.x * kPrefillRows, rows = p.rows > first ? p.rows - first : 0;                         \
+    const uint hidden0 = group.y * (GGUF_TILE_COLUMNS / HYPER_CONNECTION_MAXIMUM_STREAMS);                         \
+    prefill_mix_tile<F>(input + ulong(first) * p.input_size, w0, w1, meta, normalized + ulong(first) * width,      \
+                        output + ulong(first) * hidden, p.input_size, width, hidden0, rows, stage, tl, simd_lane,  \
+                        simd_group);                                                                               \
+  }
 #define GGUF_PREFILL_MMA_FORMAT(F, f)                                                                              \
   GGUF_PREFILL_MMA(F, f, a, bfloat) GGUF_PREFILL_MMA(F, f, a_f32, float)                                           \
-      GGUF_PREFILL_MMA_EPILOGUE(F, f, r, EpResidual) GGUF_PREFILL_MMA_EPILOGUE(F, f, g, EpUpWithGate)
+      GGUF_PREFILL_MMA_EPILOGUE(F, f, r, EpResidual) GGUF_PREFILL_MMA_EPILOGUE(F, f, g, EpUpWithGate)              \
+      GGUF_PREFILL_MMA_EPILOGUE(F, f, l, EpHyperLow) GGUF_PREFILL_MMA_MIX(F, f)
 QUANT_FORMATS(GGUF_PREFILL_MMA_FORMAT)
 #undef GGUF_PREFILL_MMA_FORMAT
+#undef GGUF_PREFILL_MMA_MIX
 
 // The residual kernels over a view of the leading inputs of wider weight rows, for the Neural Engine FFN split's down
 // projection, one per format: the planes advance past the groups and meta units the view leaves unread in the rows of
@@ -205,7 +221,8 @@ inline void gguf_prefill_mma_split(device bfloat *input, device uchar *w0, devic
   }
 #define GGUF_PREFILL_MMA_SPLIT_FORMAT(F, f)                                                                        \
   GGUF_PREFILL_MMA_SPLIT(F, f, a, EpNone, bfloat) GGUF_PREFILL_MMA_SPLIT(F, f, a_f32, EpNone, float)               \
-      GGUF_PREFILL_MMA_SPLIT(F, f, r, EpResidual, bfloat) GGUF_PREFILL_MMA_SPLIT(F, f, g, EpUpWithGate, bfloat)
+      GGUF_PREFILL_MMA_SPLIT(F, f, r, EpResidual, bfloat) GGUF_PREFILL_MMA_SPLIT(F, f, g, EpUpWithGate, bfloat)    \
+      GGUF_PREFILL_MMA_SPLIT(F, f, l, EpHyperLow, bfloat)
 QUANT_FORMATS(GGUF_PREFILL_MMA_SPLIT_FORMAT)
 #undef GGUF_PREFILL_MMA_SPLIT_FORMAT
 #undef GGUF_PREFILL_MMA_SPLIT

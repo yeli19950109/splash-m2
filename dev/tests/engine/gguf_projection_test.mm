@@ -58,6 +58,7 @@
 #include "metal/abi/HyperConnection.h"
 #include "model/SparseRowStore.hpp"
 #include "ops/Embedding.hpp"
+#include "ops/HyperConnection.hpp"
 #include "ops/KernelCalibration.hpp"
 #include "ops/KernelSelection.hpp"
 #include "ops/Linear.hpp"
@@ -3399,6 +3400,50 @@ void uniformQ4K(MetalBackend &backend, const Linear &linear) {
   section("uniform Q4_K projection bits, alone, fused and over leading inputs");
 }
 
+// Compare both MMA epilogues against their standalone kernels, including
+// a partial second tile and a full tile. Keep the projection and its order.
+void mmaHyperEpilogues(MetalBackend &backend) {
+  if (!backend.capabilities().isApple7Or8()) return;
+  const Linear linear(backend.capabilities(), Int8Activations::Off, StepKind::Prefill);
+  constexpr uint32_t hidden = 512, streams = HYPER_CONNECTION_MAXIMUM_STREAMS, width = hidden * streams;
+  const HyperShape shape{hidden, streams, width};
+  uint32_t cases = 0;
+  for (const Fmt f : {Q80, Q4K, IQ4XS}) {
+    if (!testedFormat(f)) continue;
+    constexpr uint32_t k = 256;
+    const Tensor tensorUp = tensor(backend, f, width, k);
+    const Projection up = projection({&tensorUp}, width);
+    for (const uint32_t rows : {64u, 77u}) {
+      const Guarded input = bfloats(backend, storageRows(activations(Inputs::Dense, rows, k), k, rows, rows));
+      const Guarded normalized = bfloats(backend, storageRows(residuals(rows, width), width, rows, rows));
+      const auto plan = [&](LinearEpilogue ep) {
+        return Linear::plan({{width, k}, rows, ep}, {.tile = LinearTile::GgufPrefill, .splits = 1, .mmaPrefill = true},
+                            FloatOutput::BFloat16);
+      };
+      for (const auto ep : {LinearEpilogue::HyperLow, LinearEpilogue::HyperMix}) {
+        const bool mix = ep == LinearEpilogue::HyperMix;
+        const uint64_t bytes = uint64_t{rows} * (mix ? hidden : width) * 2;
+        const Guarded projectionOut(backend, uint64_t{rows} * width * 2, 0x7F);
+        const Guarded reference(backend, bytes, 0x7F), fused(backend, bytes, 0x7F);
+        CommandGraph graph;
+        (void)linear.add(graph, {.input = input.view, .output = mix ? projectionOut.view : reference.view},
+                         up, plan(LinearEpilogue::None));
+        if (mix)
+          (void)HyperConnection::addMix(graph, normalized.view, projectionOut.view, reference.view, shape, rows);
+        else
+          (void)HyperConnection::addLow(graph, reference.view, shape, rows);
+        (void)linear.add(graph, {.input = input.view, .output = fused.view,
+                                 .residual = mix ? normalized.view : metal::MetalBuffer{}}, up, plan(ep));
+        static_cast<void>(backend.submitCommandAsync(graph.dispatches()).wait());
+        if (!reference.intact() || !fused.intact() || !projectionOut.intact() || reference.halves() != fused.halves())
+          fail(std::string("MMA hyper epilogue differs from standalone for ") + fmtName(f));
+        ++cases;
+      }
+    }
+  }
+  section(std::to_string(cases) + " MMA hyper-connection epilogues match standalone kernels");
+}
+
 void shortFloatProjections(MetalBackend &backend) {
   DeviceCapabilities apple8 = backend.capabilities();
   apple8.appleGpuFamily = 8;
@@ -3463,7 +3508,7 @@ void shortFloatProjections(MetalBackend &backend) {
 
 // GGUF_PROJECTION_ONLY=name[,name...] runs the sections of those names alone (register, staged, matrix, spread,
 // column, ordered, side-by-side, four-segments, one-pass, prefill, int8, leading, row-views, split-visibility, narrow, float16,
-// groups128, gather, uniform, apple7-float): a long suite in calls of its own.
+// groups128, gather, uniform, apple7-float, apple7-hyper): a long suite in calls of its own.
 bool wants(const char *name) {
   const char *only = std::getenv("GGUF_PROJECTION_ONLY");
   if (!only) return true;
@@ -3529,6 +3574,7 @@ int main(int argc, char **argv) {
         prefillInt8(backend, linear);
         prefillInt8Edges(backend, linear);
       }
+      if (wants("apple7-hyper")) mmaHyperEpilogues(backend);
       if (wants("apple7-float")) shortFloatProjections(backend);
       if (wants("apple7")) {
         DeviceCapabilities apple7 = backend.capabilities();
