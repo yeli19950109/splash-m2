@@ -13,7 +13,7 @@
 inline ulong gdn_block_token(uint first, uint token, uint tokens) { return min(first + token, tokens - 1); }
 
 // Solves every block of the chunk for the scan, a key head's block a
-// threadgroup and a value head of it a simdgroup: the first multiplies the
+// threadgroup and a value head of it a simdgroup: the first two multiply the
 // block's keys and queries by its keys, and each then solves its head's.
 template <uint KeyHeads, uint ValueHeads>
 inline void gdn_solve_blocks_alu(device const bfloat *q, device const bfloat *k, device const float *decay,
@@ -21,30 +21,32 @@ inline void gdn_solve_blocks_alu(device const bfloat *q, device const bfloat *k,
                                  threadgroup float4 (&products)[2][kGdnBlockRows][kGdnBlockRows / 4], uint2 group,
                                  uint simd_group, uint lane) {
   constexpr uint HeadDim = 128, HeadsPerKey = ValueHeads / KeyHeads;
+  static_assert(HeadsPerKey >= 2, "two simdgroups split the key and query products");
   const uint first = group.y * kGdnBlockRows;
-  if (simd_group == 0) {
+  if (simd_group < 2) {
     const sgmatrix::Lane at = sgmatrix::lane_map(lane);
     const auto row = [&](device const bfloat *rows, uint token) {
       return rows + (gdn_block_token(first, token, tokens) * KeyHeads + group.x) * HeadDim;
     };
-    // sums[n]: tokens 8 (n / 2 % 2) on of the keys (n < 4) or the queries by tokens 8 (n % 2) on of the keys.
-    float2 sums[8] = {};
+    device const bfloat *lhs = simd_group == 0 ? k : q;
+    // simd_group 0 computes K * K^T (products[0]); simd_group 1 computes Q * K^T (products[1]).
+    float2 sums[4] = {};
 #pragma clang loop unroll(full)
     for (uint column = 0; column < HeadDim; column += 8) {
-      float2 left[4], right[2];
+      float2 left[2], right[2];
 #pragma clang loop unroll(full)
       for (uint i = 0; i < 2; ++i) {
-        left[i] = float2(*reinterpret_cast<device const bfloat2 *>(row(k, 8 * i + at.fm) + column + at.fn));
-        left[2 + i] = float2(*reinterpret_cast<device const bfloat2 *>(row(q, 8 * i + at.fm) + column + at.fn));
+        left[i] = float2(*reinterpret_cast<device const bfloat2 *>(row(lhs, 8 * i + at.fm) + column + at.fn));
         right[i] = float2(float(row(k, 8 * i + at.fn)[column + at.fm]), float(row(k, 8 * i + at.fn + 1)[column + at.fm]));
       }
 #pragma clang loop unroll(full)
-      for (uint n = 0; n < 8; ++n) sgmatrix::mma_acc<float>(sums[n], left[n / 2], right[n % 2]);
+      for (uint n = 0; n < 4; ++n) sgmatrix::mma_acc<float>(sums[n], left[n / 2], right[n % 2]);
     }
 #pragma clang loop unroll(full)
-    for (uint n = 0; n < 8; ++n)
+    for (uint n = 0; n < 4; ++n)
       *reinterpret_cast<threadgroup float2 *>(
-          reinterpret_cast<threadgroup float *>(products[n / 4][8 * (n / 2 % 2) + at.fm]) + 8 * (n % 2) + at.fn) = sums[n];
+          reinterpret_cast<threadgroup float *>(products[simd_group][8 * (n / 2) + at.fm]) + 8 * (n % 2) + at.fn) =
+          sums[n];
   }
   threadgroup_barrier(mem_flags::mem_threadgroup);
   if (lane >= kGdnBlockRows) return;
@@ -76,18 +78,22 @@ SPLASH_GDN_HEAD_LAYOUTS(GDN_SOLVE_ENTRY)
 
 // One simdgroup carries SPLASH_GDN_BLOCK_SCAN_ALU_STATE_ROWS rows of a value
 // head's 128 x 128 state through the chunk in its registers, a block at a
-// time, alone: it meets no other at a barrier. A lane holds row fm, columns
-// fn and fn + 1 of each 8 x 8 block of the state and of every product
-// (sgmatrix::lane_map), so each product's sums are the next one's operand.
-// `solutions` is the head's first block's.
+// time, while the threadgroup stages the key head's 16-row k and q block once
+// in threadgroup memory. A lane holds row fm, columns fn and fn + 1 of each
+// 8 x 8 block of the state and of every product (sgmatrix::lane_map), so each
+// product's sums are the next one's operand. `solutions` is the head's first
+// block's.
 template <uint KeyHeads, uint ValueHeads, class State>
 inline void gdn_scan_blocks_alu(device const bfloat *q, device const bfloat *k, device const bfloat *v,
                                 device const GDNBlockSolutionAlu *solutions, device const State *state_in,
                                 device State *state_out, device bfloat *output, uint tokens, uint value_head,
-                                uint first_row, uint lane) {
+                                uint first_row, uint simd_group, uint simdgroups, uint lane,
+                                threadgroup bfloat (&stage_k)[kGdnBlockRows][128],
+                                threadgroup bfloat (&stage_q)[kGdnBlockRows][128]) {
   constexpr uint HeadDim = 128, KeyWidth = KeyHeads * HeadDim, ValueWidth = ValueHeads * HeadDim, Steps = HeadDim / 8;
   static_assert(SPLASH_GDN_BLOCK_SCAN_ALU_STATE_ROWS == 8, "a simdgroup's state rows are an 8 x 8 matrix's rows");
   const sgmatrix::Lane at = sgmatrix::lane_map(lane);
+  const uint thread_index = simd_group * 32 + lane, threads = simdgroups * 32;
   const uint key_column = value_head / (ValueHeads / KeyHeads) * HeadDim;
   const uint value_column = value_head * HeadDim + first_row + at.fm;
   const ulong cell = ulong(value_column) * HeadDim + at.fn;
@@ -97,16 +103,20 @@ inline void gdn_scan_blocks_alu(device const bfloat *q, device const bfloat *k, 
     state[step] = float2(*reinterpret_cast<device const vec<State, 2> *>(state_in + cell + 8 * step));
   float carry = 0.0f;
   for (uint first = 0; first < tokens; first += kGdnBlockRows, solutions += ValueHeads) {
-    const auto row = [&](device const bfloat *rows, uint token) {
-      return rows + gdn_block_token(first, token, tokens) * KeyWidth + key_column;
-    };
+    for (uint idx = thread_index; idx < kGdnBlockRows * (HeadDim / 8); idx += threads) {
+      const uint token = idx / (HeadDim / 8), col = (idx % (HeadDim / 8)) * 8;
+      const ulong src = gdn_block_token(first, token, tokens) * KeyWidth + key_column + col;
+      *reinterpret_cast<threadgroup uint4 *>(stage_k[token] + col) = *reinterpret_cast<device const uint4 *>(k + src);
+      *reinterpret_cast<threadgroup uint4 *>(stage_q[token] + col) = *reinterpret_cast<device const uint4 *>(q + src);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
     // [M | O] = S [K Q]': sums[n] tokens 8 (n % 2) on of M (n < 2) or O.
     float2 sums[4] = {};
-    device const bfloat *rows[4][2];
+    threadgroup const bfloat *rows[4][2];
 #pragma clang loop unroll(full)
     for (uint n = 0; n < 4; ++n)
 #pragma clang loop unroll(full)
-      for (uint i = 0; i < 2; ++i) rows[n][i] = row(n < 2 ? k : q, 8 * (n % 2) + at.fn + i) + at.fm;
+      for (uint i = 0; i < 2; ++i) rows[n][i] = (n < 2 ? stage_k : stage_q)[8 * (n % 2) + at.fn + i] + at.fm;
 #pragma clang loop unroll(full)
     for (uint step = 0; step < Steps; ++step)
 #pragma clang loop unroll(full)
@@ -145,21 +155,22 @@ inline void gdn_scan_blocks_alu(device const bfloat *q, device const bfloat *k, 
     const GdnBlockDecay block_decay = gdn_block_decay(*solutions, carry);
     const float decayed = block_decay.decay;
     carry = block_decay.carry;
-    device const bfloat *low = row(k, at.fm) + at.fn, *high = row(k, 8 + at.fm) + at.fn;
+    threadgroup const bfloat *low = stage_k[at.fm] + at.fn, *high = stage_k[8 + at.fm] + at.fn;
 #pragma clang loop unroll(full)
     for (uint step = 0; step < Steps; ++step) {
       float2 sum = 0.0f;
-      sgmatrix::mma_acc<float>(sum, updates[0], float2(*reinterpret_cast<device const bfloat2 *>(low + 8 * step)));
-      sgmatrix::mma_acc<float>(sum, updates[1], float2(*reinterpret_cast<device const bfloat2 *>(high + 8 * step)));
+      sgmatrix::mma_acc<float>(sum, updates[0], float2(*reinterpret_cast<threadgroup const bfloat2 *>(low + 8 * step)));
+      sgmatrix::mma_acc<float>(sum, updates[1], float2(*reinterpret_cast<threadgroup const bfloat2 *>(high + 8 * step)));
       state[step] = fma(state[step], decayed, sum);
     }
+    if (first + kGdnBlockRows < tokens) threadgroup_barrier(mem_flags::mem_threadgroup);
   }
 #pragma clang loop unroll(full)
   for (uint step = 0; step < Steps; ++step)
     *reinterpret_cast<device vec<State, 2> *>(state_out + cell + 8 * step) = vec<State, 2>(state[step]);
 }
 // Grid: the value heads' groups of SPLASH_GDN_BLOCK_SCAN_ALU_STATE_ROWS rows,
-// over any simdgroups a threadgroup.
+// over any simdgroups a threadgroup that share a key head.
 #define GDN_SCAN_BLOCKS_KERNEL(Name, KeyHeads, ValueHeads, State)                                                  \
   kernel void Name(device const bfloat *q [[buffer(0)]], device const bfloat *k [[buffer(1)]],                     \
                    device const bfloat *v [[buffer(2)]], device const GDNBlockSolutionAlu *solutions [[buffer(3)]], \
@@ -167,10 +178,13 @@ inline void gdn_scan_blocks_alu(device const bfloat *q, device const bfloat *k, 
                    device bfloat *output [[buffer(6)]], constant GDNPrefillParams &params [[buffer(7)]],           \
                    uint group [[threadgroup_position_in_grid]], uint simd_group [[simdgroup_index_in_threadgroup]], \
                    uint simdgroups [[simdgroups_per_threadgroup]], uint lane [[thread_index_in_simdgroup]]) {      \
+    alignas(16) threadgroup bfloat stage_k[kGdnBlockRows][128];                                                    \
+    alignas(16) threadgroup bfloat stage_q[kGdnBlockRows][128];                                                    \
     constexpr uint Rows = SPLASH_GDN_BLOCK_SCAN_ALU_STATE_ROWS, HeadGroups = 128 / Rows;                           \
     const uint index = group * simdgroups + simd_group, value_head = index / HeadGroups;                           \
     gdn_scan_blocks_alu<KeyHeads, ValueHeads, State>(q, k, v, solutions + value_head, state_in, state_out, output, \
-                                                     params.tokens, value_head, index % HeadGroups * Rows, lane);  \
+                                                     params.tokens, value_head, index % HeadGroups * Rows,         \
+                                                     simd_group, simdgroups, lane, stage_k, stage_q);              \
   }
 // Each head layout's scan (SPLASH_GDN_HEAD_LAYOUTS) over an fp32 state and,
 // as ..._bf16_state, a bf16 one.
