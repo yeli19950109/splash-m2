@@ -275,8 +275,13 @@ void Qwen4ExpTarget::addPrefillLayer(PrefillStep &step, uint32_t index) const {
     if (!step.decode && !step.singleStep)
       steps_.addPrefillStage(step.graph, h, rows * geometry_.pleHeads(), std::move(step.readAhead));
     addPleGather(step.graph, h, rows * geometry_.pleHeads());
-    linear.addProjection(step.graph, h.pleRows, ple.key, h.gate, rows, b.linearScratch);
-    linear.addProjection(step.graph, h.pleRows, ple.value, h.pleValue, rows, b.linearScratch);
+    ops::PreparedInput pleInput =
+        linear.add(step.graph, {.input = h.pleRows, .output = h.gate, .scratch = b.linearScratch}, ple.key,
+                   linear.plan(ple.key, rows));
+    if (!operators_.calibration().simdgroupMma) pleInput = {};
+    linear.add(step.graph,
+               {.input = h.pleRows, .output = h.pleValue, .scratch = b.linearScratch, .prepared = pleInput},
+               ple.value, linear.plan(ple.value, rows));
     ops::NgramEmbedding::addGate(step.graph, h.gate, h.pleValue, h.streams, ple.keyNorm, ple.queryNorm,
                                  ple.convolutionNorm, h.pleGated, h.pleConvolution, ps, rows);
     // Every sequence's rows after its history, the start of its auxiliary
