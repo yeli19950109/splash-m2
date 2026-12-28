@@ -581,6 +581,7 @@ std::string persistentCacheNamespace(const RuntimeCacheIdentity &identity,
     canonical << "mixer v1 " << (!m->minimumRows ? "gpu" : m->split ? "vq_gates" : "gates")
               << ' ' << m->minimumRows << '\n';
     if (m->minimumRows && m->gpuPrefixTokens) canonical << "mixer gpu prefix " << m->gpuPrefixTokens << '\n';
+    if (m->minimumRows && !gdn.cachedCodes) canonical << "mixer exact replay v1\n";
   }
   // 128 bits name it.
   return model::weightDigest(canonical.str()).substr(0, CacheDirectory::kNamespaceDigits);
