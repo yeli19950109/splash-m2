@@ -2406,8 +2406,14 @@ attention output gate projections during prefill. This separate FP16 path
 (`runtime/ops/AneMixer.cpp`) runs when the dense FFN split is neither active
 nor pending. The default minimum is 256 rows in a single chunk. The GPU runs
 the other projections and waits for the gate before using it. Set
-`SPLASH_ANE_MIXER=0` to disable just this path. See the
-[Qwen4 measurements](m2max-1.9.2.md).
+`SPLASH_ANE_MIXER=0` to disable just this path.
+
+For block-sparse targets the GPU computes the gates of the initial dense
+history. On Qwen4-35B-A3B this covers 512 blocks of 4 tokens. A chunk can
+use the ANE once every sequence has that many committed tokens, including
+tokens restored from cache. This keeps FP16 gate rounding out of the
+initial state and block index. Later gates can still change greedy output.
+See the [Qwen4 measurements](m2max-1.9.2.md).
 
 A dense FFN whose output passes a post norm before it adds to the residual
 (Muse Glimmer's) splits too (`AneFfn::End::PostNorm`, from the layout's

@@ -94,5 +94,20 @@ for n in (1024, 8192, 32768, 131072):
     body = speed.request_body(model, text, 32, args)
     row = speed.measure(speed.stream(url, None, body, 650))
     assert row["cached_tokens"] == 0
-    print(row["prompt_tokens"], row["ttft_s"], row["prefill_tps"])
+    print(row["prompt_tokens"], row["ttft_s"], row["prefill_tps"], row["output_sha256"])
 ```
+
+## 后续修正与生成对照
+
+上面的性能数据保留了当时的门控策略。后续复测发现，固定 `--verify-rows all` 后，开启 ANE 门控时，8K 的首个 token 和 32K 的第 25 个 token 仍与纯 GPU 不同。
+
+[门控调度](../runtime/model/QwenTarget.hpp)现在按模型的索引预算判断何时开始使用 ANE。Qwen4-35B-A3B 的预算是 512 个块，每块 4 个 token。只要有一条序列尚未处理完前 2,048 个 token，整个分块的门控就留在 GPU。缓存恢复后按已处理的位置判断。没有块索引的模型沿用原规则。
+
+复测时，把上面 `speed.request_body` 的输出上限从 32 改为 128，循环只保留 `(1024, 8192, 32768)`。固定 `--verify-rows all`，分别以 `SPLASH_ANE_MIXER=0` 和 `1` 启动服务，每次启动后运行一次客户端，对比最后一列。两组请求均未命中前缀缓存。
+
+| 输入 token | 修正后 ANE 调用 | 两条路径的输出 SHA-256 前 16 位 |
+|---:|---:|---|
+| 8,444 | 117 | `72f0e0293f62057f` |
+| 33,172 | 624 | `d772c4906ea34e9a` |
+
+两组生成文本均逐字节一致。后续分块仍会引入 FP16 舍入，其他提示、更长输出和[缓存恢复](server.md#state-precision)仍可能产生差异。

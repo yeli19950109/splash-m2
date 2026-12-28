@@ -304,6 +304,13 @@ struct QwenTargetPrefillChunk final {
   std::span<const QwenTargetPrefillSequence> sequences;
   uint32_t rows = 0;
   const QwenTargetDecodeBuffers *decode = nullptr;
+
+  // Keep FP16 gate rounding out of the dense history that seeds block selection
+  // (2,048 tokens on Qwen4). All sequences in a chunk share one projection.
+  [[nodiscard]] bool pastDensePrefix(const QwenTargetDimensions &target) const noexcept {
+    const uint32_t prefix = target.indexerTokens();
+    return std::ranges::all_of(sequences, [prefix](const auto &s) { return s.chunk.committed_tokens >= prefix; });
+  }
 };
 
 // The layers [first, end) of one pass; the first pass begins the chunks' rows and the last ends them.

@@ -186,7 +186,8 @@ ops::AneFfn *QwenTarget::splitOf(std::span<const QwenTargetPrefillChunk> chunks,
 
 ops::AneMixer *QwenTarget::mixerOf(std::span<const QwenTargetPrefillChunk> chunks, QwenPrefillLayers layers,
                                    ops::AneMixer *aneMixer) const {
-  if (!aneMixer || chunks.size() != 1 || chunks.front().decode) return nullptr;
+  if (!aneMixer || chunks.size() != 1 || chunks.front().decode || !chunks.front().pastDensePrefix(geometry_))
+    return nullptr;
   const uint32_t span = layers.end > layers.first ? layers.end - layers.first : 0;
   if (uint64_t{span} * (aneMixer->split() ? 2ULL : 1ULL) > ops::AneMixer::kMostInFlight) return nullptr;
   return aneMixer->offloads(chunks.front().rows) ? aneMixer : nullptr;

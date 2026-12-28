@@ -1395,9 +1395,11 @@ resolved sources and each linked file's path, size, modification time and digest
 
 On `m2max`, models with GDN layers also key the persistent directory by
 the mixer setting (GPU, FP16 gates, or FP16 V/Q and gates) and its minimum
-chunk size. Existing untagged directories stay separate, so the first
-start after this change rebuilds prefixes. Switching back to a previous
-setting can reuse its prefixes while the cache still holds them.
+chunk size. With FP16 offload, the key also includes the length of the
+initial dense history kept on the GPU for block-sparse models. Their first
+run with this change rebuilds prefixes. GPU-only cache keys stay the same.
+Switching back to a previous setting can reuse its prefixes while the cache
+still holds them.
 If the mixer fails to start or stops while serving, GPU fallback has its
 own page keys within the selected directory. A request that spans the
 change keeps its new pages private. A pending disk restore rechecks the

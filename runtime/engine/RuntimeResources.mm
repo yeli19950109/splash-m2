@@ -580,6 +580,7 @@ std::string persistentCacheNamespace(const RuntimeCacheIdentity &identity,
   if (const auto &m = identity.mixer) {
     canonical << "mixer v1 " << (!m->minimumRows ? "gpu" : m->split ? "vq_gates" : "gates")
               << ' ' << m->minimumRows << '\n';
+    if (m->minimumRows && m->gpuPrefixTokens) canonical << "mixer gpu prefix " << m->gpuPrefixTokens << '\n';
   }
   // 128 bits name it.
   return model::weightDigest(canonical.str()).substr(0, CacheDirectory::kNamespaceDigits);
@@ -1053,8 +1054,10 @@ RuntimeResources::create(const RuntimeResourcesConfig &config,
     const model::GdnStateLayout &gdn = stateLayout.target;
     cacheIdentity.cachedStates = !gdn.layers ? "none" : gdn.cachedCodes ? "int8" : "exact";
     cacheIdentity.activations = operators.linear().int8Activations();
-    if (config.persistentCache && gdn.layers)
-      cacheIdentity.mixer = RuntimeCacheIdentity::Mixer{mixerSplit, minRows};
+    if (config.persistentCache && gdn.layers) {
+      const auto &sparse = config.model.capabilities.sparseKv;
+      cacheIdentity.mixer = RuntimeCacheIdentity::Mixer{mixerSplit, minRows, sparse ? sparse->denseHistoryTokens : 0};
+    }
   } catch (const std::exception &error) {
     throw RuntimeResourcesError(RuntimeResourceStage::ModelLoading, error.what(), memoryPlan.breakdown().describe());
   }

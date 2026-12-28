@@ -25,6 +25,9 @@ static_assert(kHandoffBound < supervision::kGpuWaitLimit);
 constexpr auto kProgramLimit = std::chrono::seconds(210);
 constexpr auto kReloadLimit = std::chrono::seconds(10);
 constexpr uint64_t kWaitBufBytes = 2048;
+constexpr const char *kRowScale = "ane_mixer_row_scale";
+constexpr const char *kPack = "ane_mixer_pack";
+constexpr const char *kUnpack = "ane_mixer_unpack";
 
 uint64_t alignUp(uint64_t bytes) noexcept { return (bytes + 16383ULL) & ~16383ULL; }
 
@@ -291,6 +294,12 @@ AneMixer::AneMixer(metal::MetalBackend &backend, std::span<const MixerOffloadLay
   }
   static_cast<void>(backend_.submitCommandAsync(dequant.dispatches()).wait());
 
+  // The dense prefix can cover the entire warmup. Compile the three packing
+  // pipelines here without queuing an evaluation or touching the surfaces.
+  metal::CommandGraph packing;
+  for (const char *kernel : {kRowScale, kPack, kUnpack}) packing.add(kernel, {}, {1, 1, 1});
+  backend_.preparePipelines(packing.dispatches());
+
   const std::string mil =
       buildMixerProgram(hidden_, gateWidth_, memory_.input, layerWeights_[0].wB, memory_.outputB, functionRows_);
   program_ = std::make_unique<ane::Program>(mil, std::span<const uint8_t>{},
@@ -355,9 +364,9 @@ void AneMixer::start(metal::CommandGraph &graph, uint32_t layer, const metal::Me
   const auto evalIndex = static_cast<uint32_t>(found - functionRows_.begin());
 
   const uint32_t inputStrideHalves = memory_.input.strideBytes / uint32_t{sizeof(_Float16)};
-  graph.add("ane_mixer_row_scale", {normalized, memory_.sxF32}, AneMixerRowScaleParams{hidden_, rows}, {funcRows, 1, 1},
+  graph.add(kRowScale, {normalized, memory_.sxF32}, AneMixerRowScaleParams{hidden_, rows}, {funcRows, 1, 1},
             {256, 1, 1});
-  graph.add("ane_mixer_pack", {normalized, memory_.sxF32, memory_.input.buffer},
+  graph.add(kPack, {normalized, memory_.sxF32, memory_.input.buffer},
             AneMixerPackParams{hidden_, rows, inputStrideHalves},
             {funcRows / ANE_FFN_TILE, hidden_ / ANE_FFN_TILE, 1}, {ANE_FFN_TILE, ANE_FFN_TILE_ROWS, 1});
 
@@ -403,7 +412,7 @@ void AneMixer::addUnpack(metal::CommandGraph &graph, const ane::Surface &src, co
       blockStride,
   };
   const uint32_t rowTiles = (rows + ANE_FFN_TILE - 1u) / ANE_FFN_TILE;
-  graph.add("ane_mixer_unpack", {src.buffer, memory_.sxF32, dst, memory_.status}, params,
+  graph.add(kUnpack, {src.buffer, memory_.sxF32, dst, memory_.status}, params,
             {rowTiles, gateWidth_ / ANE_FFN_TILE, 1}, {ANE_FFN_TILE, ANE_FFN_TILE_ROWS, 1});
 }
 

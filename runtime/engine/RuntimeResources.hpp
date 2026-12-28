@@ -69,6 +69,7 @@ struct RuntimeCacheIdentity {
   struct Mixer {
     bool split;
     uint32_t minimumRows;
+    uint32_t gpuPrefixTokens = 0;
   };
   std::optional<Mixer> mixer = std::nullopt;
 };

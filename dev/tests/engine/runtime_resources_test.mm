@@ -517,13 +517,18 @@ void testPersistentCacheNamespace() {
           "a cache namespace is not 32 lowercase hex digits");
   auto hybrid = identity('a', "build", kv::Format::Int8);
   std::set<std::string> modes{name};
-  for (auto setting : {RuntimeCacheIdentity::Mixer{false, 0}, {false, 256}, {true, 256}, {false, 640}}) {
+  for (auto setting : {RuntimeCacheIdentity::Mixer{false, 0}, {false, 256}, {true, 256}, {false, 640},
+                       {false, 256, 2048}, {true, 256, 2048}, {false, 256, 4096}}) {
     hybrid.mixer = setting;
     const auto key = persistentCacheNamespace(hybrid, model.stateLayout);
     require(modes.insert(key).second, "a prefill mode or cutoff shared a persistent prefix namespace");
     hybrid.buildId = "rebuilt";
     require(persistentCacheNamespace(hybrid, model.stateLayout) == key, "a rebuild lost this mixer's cache");
   }
+  hybrid.mixer = RuntimeCacheIdentity::Mixer{false, 0};
+  const auto gpu = persistentCacheNamespace(hybrid, model.stateLayout);
+  hybrid.mixer->gpuPrefixTokens = 2048;
+  require(persistentCacheNamespace(hybrid, model.stateLayout) == gpu, "the mixer prefix changed the GPU-only cache");
   require(persistentCacheNamespace(identity('a', "another build", kv::Format::Int8),
                                    model.stateLayout) == name,
           "the build changed the cache namespace");
