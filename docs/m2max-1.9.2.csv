@@ -1,0 +1,13 @@
+label,case,prompt_tokens,cached,output_tokens,ttft_s,tok_s,engine_prefill_ms,gpu_prefill_ms,ane_ms,ane_evals,ane_reruns,expert_streaming,thermal_before,thermal_after,memory_before,memory_after,input_sha256_16,output_sha256_16
+A,warmup,1184,0,32,0.921692,1284.5935,903.338,888.401,167.72,40,0,0,nominal,nominal,normal,normal,b351913254c9317c,34f43836f87e46fc
+A,8K,8444,0,32,5.795161,1457.0777,5776.963,5773.222,988.749,160,0,0,nominal,nominal,normal,normal,a755b6fdc9e9fe93,e871014c9c17885e
+A,32K,33172,0,32,23.550929,1408.522,23495.846,23482.09,4032.63,680,0,0,nominal,nominal,normal,normal,feeabf3d1895ef7b,2761c82da38743d6
+A,128K,132359,0,32,98.807596,1339.563,98607.125,98552.534,16003.561,2600,0,0,nominal,nominal,normal,normal,6c4fbd90d2bfa4c1,1211cbb53c1f8c2d
+B,warmup,1184,0,32,0.843631,1403.4568,833.05,831.819,163.374,39,0,0,nominal,nominal,normal,normal,b351913254c9317c,1eff998d47c90af9
+B,8K,8444,0,32,5.449814,1549.4106,5427.35,5422.998,963.237,156,0,0,nominal,nominal,normal,normal,a755b6fdc9e9fe93,b4192b69078ad2c0
+B,32K,33172,0,32,22.089323,1501.721,22025.446,22009.667,3940.262,663,0,0,nominal,nominal,normal,normal,feeabf3d1895ef7b,2761c82da38743d6
+B,128K,132359,0,32,91.470392,1447.0147,91261.052,91199.125,15572.542,2535,0,0,nominal,nominal,normal,normal,6c4fbd90d2bfa4c1,cf855a3b0ac5fb07
+C,warmup,1184,0,32,0.896464,1320.7448,886.454,885.292,0,0,0,0,nominal,nominal,normal,normal,b351913254c9317c,34f43836f87e46fc
+C,8K,8444,0,32,6.032337,1399.7892,6013.588,5983.426,0,0,0,0,nominal,nominal,normal,normal,a755b6fdc9e9fe93,e871014c9c17885e
+C,32K,33172,0,32,23.957158,1384.6383,23898.814,23739.438,0,0,0,0,nominal,nominal,normal,normal,feeabf3d1895ef7b,b4192b69078ad2c0
+C,128K,132359,0,32,99.516549,1330.02,99312.966,98776.475,0,0,0,0,nominal,nominal,normal,normal,6c4fbd90d2bfa4c1,cf855a3b0ac5fb07

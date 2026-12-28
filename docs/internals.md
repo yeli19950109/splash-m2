@@ -2399,8 +2399,15 @@ IOSurfaces, in a pipeline of the planes' format (`ANE_FFN_CONSTANT_FORMAT`), and
 adds the ANE's partial down projection to its own. A shared event for each step
 of the command orders its evaluations between the GPU's packing and that join
 inside the one prefill command (`metal::EventStep`); each signal ends a Metal
-command buffer, so the queue holds 512. MoE targets, the mixers and decode stay on the
-GPU.
+command buffer, so the queue holds 512. MoE experts and decode stay on the GPU.
+
+On the M2 Max branch, eligible Qwen models can instead offload the GDN z and
+attention output gate projections during prefill. This separate FP16 path
+(`runtime/ops/AneMixer.cpp`) runs when the dense FFN split is neither active
+nor pending. The default minimum is 256 rows in a single chunk. The GPU runs
+the other projections and waits for the gate before using it. Set
+`SPLASH_ANE_MIXER=0` to disable just this path. See the
+[Qwen4 measurements](m2max-1.9.2.md).
 
 A dense FFN whose output passes a post norm before it adds to the residual
 (Muse Glimmer's) splits too (`AneFfn::End::PostNorm`, from the layout's
