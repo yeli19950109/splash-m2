@@ -8,10 +8,7 @@
 namespace splash::model {
 namespace {
 
-// The table's first size in slots, 2 KB a request. A 128K-token prompt of
-// this repository's sources doubles it 9 times, in about 14% of the time
-// its append took on an M5 Pro; the 5 doublings from 4096 slots took as
-// long.
+// Slots, 2 KB a request.
 constexpr size_t kInitialSlots = 256;
 
 } // namespace
@@ -55,8 +52,7 @@ void LookupIndex::grow() {
 }
 
 void LookupIndex::extend(uint32_t pos) {
-  // Each token adds at most one table entry. Splitting an existing
-  // edge keeps both new branches inline.
+  // A token adds at most one table entry.
   if ((occupied_ + 1) * 4 > table_.size() * 3)
     grow();
   match_ = {};
@@ -84,12 +80,10 @@ void LookupIndex::extend(uint32_t pos) {
     uint32_t common = parent ? node.depth + 1 : kMinimumMatch;
     while (common < depth && tokens_[pos - common] == tokens_[old - common])
       ++common;
-    // The latest end under this edge wins a tie anywhere along it.
-    // Descending further can only improve the match.
+    // The latest end under this edge wins a tie; descending can only improve the match.
     match_ = {common, old};
     if ((child & kLeaf) && common == depth) {
-      // Even when the earlier occurrence reaches the start of the
-      // request, the newer leaf wins every match the old one could.
+      // The newer leaf wins every match the old one could.
       *link = kLeaf | pos;
       return;
     }
@@ -170,6 +164,19 @@ float LookupAcceptance::rate(bool samples, uint32_t length, uint32_t depth, Look
   const auto a = static_cast<uint32_t>(agreement);
   const Count &count = counts_[samples][l][d][a];
   return static_cast<float>((count.accepted + kPriorLabels * kPrior[l][d][a]) / (count.labels + kPriorLabels));
+}
+
+std::vector<float> LookupAcceptance::chances(bool samples, uint32_t length, uint32_t tokens) const {
+  std::vector<float> chances;
+  float chance = 1.0F;
+  for (uint32_t depth = 0; depth < tokens; ++depth)
+    chances.push_back(chance *= rate(samples, length, depth, LookupAgreement::Unknown));
+  return chances;
+}
+
+bool LookupAcceptance::needsDraft(std::span<const float> chances, uint32_t rows) {
+  const uint32_t tokens = std::max(rows, 2U) - 1;
+  return chances.size() < tokens || chances[tokens - 1] < kSure;
 }
 
 void LookupAcceptance::observe(bool samples, uint32_t length, std::span<const LookupAgreement> verified,

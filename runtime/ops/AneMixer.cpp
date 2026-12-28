@@ -142,7 +142,7 @@ const char *AneMixer::unsupported(std::span<const MixerOffloadLayer> layers, boo
   uint32_t hidden = 0;
   uint32_t gateWidth = 0;
   const auto planes = [](const QuantizedSegment &segment) {
-    return segment.layout == QuantizedSegment::Layout::Planes && !segment.uniformQ4K &&
+    return segment.layout == QuantizedSegment::Layout::Planes && segment.codes == QuantizedSegment::Codes::Whole &&
            segment.formatId < GGUF_FMT_COUNT;
   };
   for (const MixerOffloadLayer &layer : layers) {
