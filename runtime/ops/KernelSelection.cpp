@@ -458,6 +458,9 @@ MoeConfig selectMoe(const KernelCalibration &calibration, Int8Activations int8Ac
                     const MoeShape &shape, uint32_t routerFormat, uint32_t rows) noexcept {
   const uint64_t routes = uint64_t{rows} * shape.expertsPerToken;
   MoeConfig config;
+  config.pairSingleRow = calibration.moe.pairSingleRow && step == StepKind::Decode && rows == 1 &&
+                         shape.sharedSlices == 1 && !shape.gateSoftcap && !shape.trellisExperts &&
+                         shape.hiddenSize % 64 == 0;
   config.router = selectFloatPlan(calibration, rows, shape.experts, routerFormat, shape.hiddenSize);
   if (calibration.matmulLanes == MatmulLanes::Quads && !shape.trellisExperts) {
     config.expertTile = MoeExpertTile::M32;

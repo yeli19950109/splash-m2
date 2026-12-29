@@ -136,6 +136,18 @@ std::array<uint32_t, Count> passFormats(std::array<uint32_t, Count> formats) {
   return formats;
 }
 
+// One row supplies every route. Only these gate/up combinations have a measured win on the 38-core M2 Max.
+// Q5_K routed with Q8_0 shared already splits K and must keep its existing reduction order.
+bool pairedInput(const MoePlan &plan, const BlockMoeWeights &weights) {
+  if (!plan.configuration().pairSingleRow || plan.rows() != 1 || plan.tileRows() != 8 ||
+      plan.configuration().ggufTile != MoeGgufTile::Mma || plan.shape().sharedSlices != 1 ||
+      plan.shape().gateSoftcap || plan.shape().hiddenSize % 64 != 0)
+    return false;
+  const uint32_t shared = weights.gate.shared.formatId;
+  return weights.gate.routed.formatId == GGUF_FMT_Q4K && weights.up.routed.formatId == GGUF_FMT_Q4K &&
+         weights.up.shared.formatId == shared && (shared == GGUF_FMT_Q4K || shared == GGUF_FMT_Q80);
+}
+
 // Which of the expert passes run on int8 rows.
 struct Int8Runs {
   bool gateUp = false, down = false;
@@ -228,8 +240,10 @@ void addExperts(metal::CommandGraph &graph, const MoeBuffers &buffers, const Blo
   } else if (mma) {
     // Without a shared expert the grouped routes of rows read in place take the first shared plane's slot.
     const bool routed8 = readsRouted8(plan, weights) && range == MOE_TILES_ALL;
-    graph.add(kernel + (mixed ? "_gate_up_mixed" : "_gate_up") + slices + activation + (routed8 ? "_routed8" : ""),
-              {routed8 ? buffers.input : scratch.groupedInput, scratch.tileDescriptors, scratch.tileCount,
+    const bool paired = pairedInput(plan, weights);
+    const char *pass = paired ? "_paired_gate_up" : mixed ? "_gate_up_mixed" : "_gate_up";
+    graph.add(kernel + pass + slices + activation + (routed8 ? "_routed8" : ""),
+              {routed8 || paired ? buffers.input : scratch.groupedInput, scratch.tileDescriptors, scratch.tileCount,
                routed8 ? scratch.groupedRoutes : gate.shared.plane0, gate.shared.plane1Slot(), gate.shared.meta,
                up.shared.plane0, up.shared.plane1Slot(), up.shared.meta,
                scratch.expertIntermediate, slots, weights.expertScales},
@@ -312,8 +326,8 @@ MoeGroupParams groupParams(const MoePlan &plan, const BlockMoeWeights &weights, 
     return moe_mma_split_format(p.routed.formatId, plan.tileRows()) &&
            (!shape.sharedSlices || moe_mma_split_format(p.shared.formatId, plan.tileRows()));
   };
-  const bool split = !trellis && plan.configuration().ggufTile == MoeGgufTile::Mma && splits(weights.gate) &&
-                     splits(weights.up);
+  const bool split = !trellis && plan.configuration().ggufTile == MoeGgufTile::Mma &&
+                     (pairedInput(plan, weights) || (splits(weights.gate) && splits(weights.up)));
   MoeGroupParams group{plan.rows(), shape.expertsPerToken, plan.tileRows(), shape.experts,
                        shape.expertIntermediateSize /
                            (int8Runs(plan, weights).gateUp ? GGUF_PREFILL_INT8_GROUP : GGUF_STAGED_COLUMNS) *
@@ -466,7 +480,7 @@ void MoE::addResident(metal::CommandGraph &graph, const MoeBuffers &buffers,
                       const BlockMoeWeights &weights, const MoePlan &plan) {
   if (!weights.stream) throw std::invalid_argument("a resident MoE block's experts run after its routing alone");
   if (weights.gate.routed.isTrellis()) return;
-  addGather(graph, buffers, plan);
+  if (!pairedInput(plan, weights)) addGather(graph, buffers, plan);
   addExperts(graph, buffers, weights, buffers.scratch.expertSlots, plan, groupParams(plan, weights, buffers),
              MOE_TILES_RESIDENT);
 }
@@ -482,7 +496,7 @@ void MoE::addExpertOutputs(metal::CommandGraph &graph, const MoeBuffers &buffers
     // The passes of a store that has come to hold every expert.
     if (graph.preparesAlternates()) addExperts(graph, buffers, weights, weights.slotTable, plan, group, MOE_TILES_ALL);
   } else {
-    if (!readsRouted8(plan, weights)) addGather(graph, buffers, plan);
+    if (!readsRouted8(plan, weights) && !pairedInput(plan, weights)) addGather(graph, buffers, plan);
     addExperts(graph, buffers, weights, weights.slotTable, plan, group, MOE_TILES_ALL);
     // The passes of a store that gives a chunk back.
     if (weights.stream && graph.preparesAlternates())

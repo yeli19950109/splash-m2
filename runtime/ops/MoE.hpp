@@ -331,6 +331,7 @@ struct MoeConfig final {
   bool int8Passes = false;
   // One dispatch over all tiles of a block without loads, at most MOE_CHAINED_MAX_DOWN_COLUMNS down columns.
   bool chainedPasses = false;
+  bool pairSingleRow = false;
   // The passes stage their decoded weights in threadgroup memory.
   bool trellisStaged = false;
   // 32-row tiles run strips of 32 columns (moe_trellis_pass_w32).

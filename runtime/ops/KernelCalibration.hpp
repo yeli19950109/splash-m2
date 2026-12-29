@@ -169,6 +169,7 @@ struct MoeCalibration final {
   // A prefill chunk of a block with a gate softcap runs 8-row expert tiles while an expert averages at most this many
   // routes.
   uint32_t softcapPrefillSmallTileRoutes = 1;
+  bool pairSingleRow = false;
 };
 
 struct GdnKernelCalibration final {
@@ -408,6 +409,9 @@ inline KernelCalibration KernelCalibration::of(const DeviceCapabilities &device)
     if (gpu == GpuClass::Apple11) moe.trellisWideRows = kApple11TrellisWideRows;
   }
   if (gpu == GpuClass::Apple7) {
+    // Only the 38-core Apple8 has measurements for the paired single-row pass.
+    // A missing core count must leave the original grid and kernel in place.
+    moe.pairSingleRow = device.appleGpuFamily == 8 && device.gpuCoreCount == 38;
     attention.registerRelative = true;
     return {cores, lanes, kApple9Projection, kFloatTile, kApple9DenseTile, attention,
             device.appleGpuFamily == 7 ? kApple7Moe : moe, kApple9Gdn, kApple9MessageGate, device.memoryBytesPerSecond,
