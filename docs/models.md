@@ -1417,6 +1417,16 @@ whose step takes up to an eighth of it and could add little; nor does a cycle
 end with the draft layers of the next where every lane will copy on so. A step
 of the anchors alone still drafts, as the draft's chances size the next.
 
+With `--verify-rows auto`, unconstrained text chats can also copy code into
+JSON strings and unified diffs. When the last 4,096 characters of the rendered
+prompt contain an indented line, the server tokenizes that tail with JSON
+escaping and with the three diff line prefixes. The four views share a budget
+of 8,192 words including separators. A second request-local reverse trie
+proposes a continuation only on a longer match than the original history.
+The target verifies the proposed tokens as usual. These views have separate
+acceptance counts and never enter the prompt, KV cache or context length.
+Fixed verification (`--verify-rows all`) skips them.
+
 A constrained lane whose grammar forces the tokens after its anchor proposes
 those instead, each estimated at 1: the server finds, with a cycle's masks,
 the tokens the grammar forces after each row's path, and the next cycle takes

@@ -198,6 +198,7 @@ class Job:
     retained_input: list | None = None
     # Token ids to score; empty for ordinary generation.
     score_tokens: tuple = ()
+    lookup_tokens: tuple = ()
     # Trailing prompt tokens that are the template's generation prompt; zero when unknown.
     generation_prompt_tokens: int = 0
     # Where the system prompt and tools end; zero without them.
@@ -1031,6 +1032,7 @@ class NativeBackend:
             constraint=constraint,
             image_spans=job.image_spans,
             score_tokens=job.score_tokens,
+            lookup_tokens=job.lookup_tokens,
             generation_prompt_tokens=job.generation_prompt_tokens,
             flags=flags,
             cache_salt=job.cache_salt,
